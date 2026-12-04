@@ -123,6 +123,43 @@
   .badge { display: inline-block; border-radius: 6px; padding: 1px 7px; font-size: 12px; font-weight: 600; background: color-mix(in srgb, var(--up) 18%, transparent); color: var(--up); }
   .badge.low { background: var(--surface-2); color: var(--text-2); font-weight: 500; }
   footer { margin-top: 40px; color: var(--text-2); font-size: 12px; text-align: center; }
+
+  /* Views: Stats / Studio */
+  .views { display: flex; gap: 4px; margin: 0 0 18px; border-bottom: 1px solid var(--grid); }
+  .views a { color: var(--text-2); text-decoration: none; padding: 9px 14px; border-bottom: 2px solid transparent; font-weight: 600; }
+  .views a[aria-current=page] { color: var(--text); border-bottom-color: var(--s1); }
+  .subtabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+  .studio-off { line-height: 1.6; }
+  .studio-off code { background: var(--sunken); padding: 1px 6px; border-radius: 5px; }
+  textarea, input[type=text], input[type=number] { width: 100%; background: var(--sunken); border: 1px solid var(--axis); border-radius: 10px; padding: 10px 12px; font: inherit; color: var(--text); }
+  textarea { resize: vertical; min-height: 70px; line-height: 1.5; }
+  .form { display: grid; gap: 10px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .row > * { flex: 1 1 140px; }
+  .row > .btn, .row > .grow-0 { flex: 0 0 auto; }
+  .btn:disabled { opacity: .55; cursor: progress; }
+  .btn.danger { color: var(--down); }
+  .note { color: var(--text-2); font-size: 13px; }
+  .err { color: var(--down); font-size: 14px; min-height: 1.2em; }
+  .chat { display: grid; gap: 10px; max-height: 60vh; overflow-y: auto; padding: 4px 2px 10px; }
+  .msg { max-width: 88%; padding: 10px 13px; border-radius: 14px; line-height: 1.55; overflow-wrap: anywhere; }
+  .msg.user { justify-self: end; background: color-mix(in srgb, var(--s1) 28%, var(--surface-2)); border-bottom-right-radius: 4px; white-space: pre-wrap; }
+  .msg.assistant { justify-self: start; background: var(--surface-2); border-bottom-left-radius: 4px; }
+  .md h1, .md h2, .md h3 { font-size: 15px; margin: 12px 0 4px; } .md p { margin: 6px 0; } .md ul, .md ol { margin: 6px 0; padding-left: 20px; }
+  .md h1:first-child, .md h2:first-child, .md h3:first-child, .md p:first-child { margin-top: 0; }
+  .md code { background: var(--sunken); padding: 0 5px; border-radius: 4px; }
+  .list { display: grid; gap: 10px; }
+  .item { background: var(--surface-2); border-radius: 12px; padding: 12px 14px; display: grid; gap: 6px; }
+  .item-top { display: flex; justify-content: space-between; gap: 10px; align-items: start; }
+  .item-title { font-weight: 600; }
+  .item button.link { background: none; border: 0; color: var(--text); font: inherit; font-weight: 600; text-align: left; padding: 0; cursor: pointer; }
+  .item button.link:hover { text-decoration: underline; }
+  .tag { font-size: 12px; border-radius: 6px; padding: 1px 7px; background: var(--sunken); color: var(--text-2); white-space: nowrap; }
+  .tag.ok { color: var(--up); background: color-mix(in srgb, var(--up) 15%, transparent); }
+  .pre { white-space: pre-wrap; color: var(--text-2); font-size: 14px; }
+  #script-text { min-height: 50vh; font-size: 14px; }
+  .versions { font-size: 13px; color: var(--text-2); display: grid; gap: 3px; margin-top: 6px; }
+  .score { font-size: 40px; font-weight: 700; }
   @media (max-width: 560px) { .vid { min-width: 220px; } .vid img { width: 72px; height: 40px; } .hero { grid-template-columns: 1fr; } main { padding-left: 14px; padding-right: 14px; } }
 </style>
 </head>
@@ -153,6 +190,83 @@
     </div>
   </header>
 
+  <nav class="views" aria-label="Sections">
+    <a href="#stats" id="nav-stats">Stats</a>
+    <a href="#studio" id="nav-studio">Studio</a>
+  </nav>
+
+  <div id="view-studio" hidden>
+    <div class="card studio-off" id="studio-off" hidden></div>
+    <div id="studio-on" hidden>
+      <div class="subtabs seg" id="studio-tabs" role="group" aria-label="Studio"></div>
+
+      <div id="st-chat" class="card">
+        <div class="chat" id="chat-log" aria-live="polite"></div>
+        <form class="form" id="chat-form">
+          <textarea id="chat-input" rows="2" placeholder="Ask anything: what should my next video be? why did my last TikTok do well?" aria-label="Message"></textarea>
+          <div class="row"><div class="note">The AI sees a summary of your numbers.</div><button class="btn" type="button" id="chat-clear">Clear chat</button><button class="btn primary" type="submit" id="chat-send">Send</button></div>
+          <div class="err" id="chat-err" role="alert"></div>
+        </form>
+      </div>
+
+      <div id="st-ideas" hidden>
+        <div class="card form">
+          <strong>Get ideas from the AI</strong>
+          <input type="text" id="idea-topic" placeholder="Topic (optional): e.g. budget desk setups" aria-label="Topic">
+          <div class="row">
+            <label class="grow-0 note" for="idea-count">How many</label><input type="number" id="idea-count" min="1" max="10" value="5" class="grow-0">
+            <select id="idea-lang" aria-label="Language"><option>English</option><option>Spanish</option></select>
+            <button class="btn primary" id="idea-gen">Generate</button>
+          </div>
+          <div class="err" id="idea-err" role="alert"></div>
+        </div>
+        <div class="card form" >
+          <strong>Add your own idea</strong>
+          <div class="row"><input type="text" id="idea-title" placeholder="Idea title" aria-label="Idea title"><button class="btn" id="idea-add">Add</button></div>
+        </div>
+        <section><h2>Ideas</h2><div class="list" id="idea-list"></div></section>
+      </div>
+
+      <div id="st-scripts" hidden>
+        <div id="script-list-view">
+          <div class="card form">
+            <strong>New script</strong>
+            <input type="text" id="sc-title" placeholder="Video title or topic" aria-label="Script title">
+            <div class="row">
+              <select id="sc-platform" aria-label="Platform"><option value="youtube">YouTube video</option><option value="youtube shorts">YouTube Short</option><option value="tiktok">TikTok</option><option value="instagram reels">Instagram Reel</option><option value="facebook">Facebook</option></select>
+              <select id="sc-length" aria-label="Length"><option>30-60 seconds</option><option>1-3 minutes</option><option selected>8-10 minutes</option><option>15-20 minutes</option></select>
+              <select id="sc-lang" aria-label="Language"><option>English</option><option>Spanish</option></select>
+            </div>
+            <textarea id="sc-brief" rows="3" placeholder="What do you want? Style, points to cover, who it's for… (optional)" aria-label="Brief"></textarea>
+            <div class="row"><div class="note">Takes 20–60 seconds.</div><button class="btn primary" id="sc-create">Write script</button></div>
+            <div class="err" id="sc-err" role="alert"></div>
+          </div>
+          <section><h2>Scripts</h2><div class="list" id="script-list"></div></section>
+        </div>
+        <div id="script-view" class="card form" hidden>
+          <div class="row"><button class="btn grow-0" id="sv-back">← Scripts</button><span class="note" id="sv-meta"></span></div>
+          <input type="text" id="sv-title" aria-label="Title">
+          <textarea id="script-text" aria-label="Script"></textarea>
+          <div class="row"><button class="btn" id="sv-save">Save my edits</button><button class="btn" id="sv-copy">Copy</button><button class="btn" id="sv-undo">Undo last change</button><button class="btn" id="sv-status"></button></div>
+          <strong>Ask the AI to change it</strong>
+          <textarea id="sv-note" rows="2" placeholder="e.g. make the hook stronger, cut it to 60 seconds, more jokes" aria-label="Change request"></textarea>
+          <div class="row"><div class="note">Takes 20–60 seconds.</div><button class="btn primary" id="sv-revise">Rewrite with this note</button></div>
+          <div class="err" id="sv-err" role="alert"></div>
+          <details><summary class="note">History</summary><div class="versions" id="sv-versions"></div></details>
+          <div class="row"><button class="btn danger grow-0" id="sv-delete">Delete script</button></div>
+        </div>
+      </div>
+
+      <div id="st-titles" hidden class="card form">
+        <strong>Check a title</strong>
+        <div class="row"><input type="text" id="tc-title" placeholder="Your title" aria-label="Title"><select id="tc-platform" class="grow-0" aria-label="Platform"><option>YouTube</option><option>TikTok</option><option>Instagram</option></select><button class="btn primary" id="tc-go">Check</button></div>
+        <div class="err" id="tc-err" role="alert"></div>
+        <div id="tc-out"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="view-stats">
   <div class="filters" role="group" aria-label="Time range">
     <span class="muted">Range</span>
     <div class="seg" id="range"></div>
@@ -174,6 +288,7 @@
   <section id="goals-sec"><h2>Goals</h2><div class="card" id="goals"></div></section>
 
   <section id="videos-sec"><h2>Latest posts</h2><div class="card videos" id="videos"></div></section>
+  </div>
 
   <footer>Data is encrypted in this page and only opens with your password.</footer>
 </main>
@@ -547,6 +662,195 @@ function drawVideos() {
   $("videos").replaceChildren(t);
 }
 
+// ───────── Studio (AI chat, ideas, scripts, title check) ─────────
+// Talks to the Studio backend (Cloudflare Worker). Its address and token come inside the encrypted data.
+async function api(path, method = "GET", body) {
+  const r = await fetch(D.studio.url.replace(/\/$/, "") + path, {
+    method, cache: "no-store",
+    headers: { authorization: "Bearer " + D.studio.token, ...(body ? { "content-type": "application/json" } : {}) },
+    body: body ? JSON.stringify(body) : undefined
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || "The Studio server answered " + r.status);
+  return j;
+}
+// What the AI knows about your channels: followers, growth and the latest posts
+function aiContext() {
+  const lines = [];
+  for (const c of D.channels) {
+    const pts = series(c.id), last = pts[pts.length - 1];
+    if (!last) continue;
+    lines.push(`${plat(c.platform).label} "${c.name}": ${exactFmt(last.followers)} ${plat(c.platform).unit}; last 7 days ${signed(change(pts, 7 * DAY))}, last 30 days ${signed(change(pts, 30 * DAY))}.`);
+  }
+  const posts = videoRows().sort((a, b) => b.published - a.published).slice(0, 15);
+  if (posts.length) lines.push("Latest posts:", ...posts.map(v => `- [${plat(v.channel.platform).label}] "${v.title}" · ${ago(v.published)} · ${v.views != null ? exactFmt(v.views) + " views" : exactFmt(v.likes || 0) + " likes"}${v.ratio != null ? ` · ${v.ratio.toFixed(1)}× the channel's typical post` : ""}`));
+  return lines.join("\n") || "No numbers yet.";
+}
+// Minimal, safe Markdown (headings, lists, bold, italics, code) built as DOM nodes
+function md(text) {
+  const root = el("div", "md");
+  const inline = (parent, s) => {
+    for (const part of s.split(/(\*\*[^*]+\*\*|`[^`]+`|\*[^*\s][^*]*\*)/g)) {
+      if (!part) continue;
+      if (/^\*\*.*\*\*$/.test(part)) parent.append(el("strong", null, part.slice(2, -2)));
+      else if (/^`.*`$/.test(part)) parent.append(el("code", null, part.slice(1, -1)));
+      else if (/^\*.*\*$/.test(part)) parent.append(el("em", null, part.slice(1, -1)));
+      else parent.append(part);
+    }
+  };
+  let list = null;
+  for (const raw of String(text).split("\n")) {
+    const line = raw.trimEnd(), h = line.match(/^(#{1,3})\s+(.*)/), li = line.match(/^\s*(?:[-*•]|\d+[.)])\s+(.*)/);
+    if (li) { if (!list) { list = el(/^\s*\d/.test(line) ? "ol" : "ul"); root.append(list); } const x = el("li"); inline(x, li[1]); list.append(x); continue; }
+    list = null;
+    if (!line.trim()) continue;
+    if (h) { const x = el("h" + (h[1].length + 1)); inline(x, h[2]); root.append(x); continue; }
+    const p = el("p"); inline(p, line); root.append(p);
+  }
+  return root;
+}
+async function busy(btn, errEl, fn) {
+  const label = btn.textContent; btn.disabled = true; btn.textContent = "Working…"; if (errEl) errEl.textContent = "";
+  try { await fn(); } catch (e) { if (errEl) errEl.textContent = e.message; } finally { btn.disabled = false; if (btn.textContent === "Working…") btn.textContent = label; }
+}
+
+const ST = { tab: "chat", ideas: null, scripts: null, script: null, loaded: false };
+const TABS = [["chat", "Ask AI"], ["ideas", "Ideas"], ["scripts", "Scripts"], ["titles", "Title check"]];
+function drawStudio() {
+  const on = !!D.studio?.url;
+  $("studio-off").hidden = on; $("studio-on").hidden = !on;
+  if (!on) {
+    $("studio-off").replaceChildren(el("strong", null, "Studio isn't connected yet."), el("p", "note", "Studio is your AI assistant for ideas and scripts. It runs on a free Cloudflare account: once the CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets are saved in GitHub, it sets itself up on the next update."));
+    return;
+  }
+  const tabs = $("studio-tabs"); tabs.replaceChildren();
+  for (const [k, label] of TABS) {
+    const b = el("button", null, label); b.setAttribute("aria-pressed", String(ST.tab === k));
+    b.addEventListener("click", () => { ST.tab = k; drawStudio(); });
+    tabs.append(b);
+    $("st-" + k).hidden = ST.tab !== k;
+  }
+  if (!ST.loaded) { ST.loaded = true; loadChat(); loadIdeas(); loadScripts(); }
+}
+
+// Chat
+function drawChat(messages) {
+  const log = $("chat-log"); log.replaceChildren();
+  if (!messages.length) log.append(el("div", "note", "Ask about your channels, ask for hooks, titles, ideas… The conversation is saved for all your devices."));
+  for (const m of messages) { const b = el("div", "msg " + m.role); if (m.role === "assistant") b.append(md(m.content)); else b.textContent = m.content; log.append(b); }
+  log.scrollTop = log.scrollHeight;
+}
+async function loadChat() { try { drawChat((await api("/chat")).messages); } catch (e) { $("chat-err").textContent = e.message; } }
+$("chat-form").addEventListener("submit", e => {
+  e.preventDefault();
+  const text = $("chat-input").value.trim(); if (!text) return;
+  const log = $("chat-log"), mine = el("div", "msg user", text), wait = el("div", "msg assistant note", "Thinking…");
+  log.append(mine, wait); log.scrollTop = log.scrollHeight; $("chat-input").value = "";
+  busy($("chat-send"), $("chat-err"), async () => {
+    try { drawChat((await api("/chat", "POST", { text, context: aiContext() })).messages); }
+    catch (err) { wait.remove(); $("chat-input").value = text; throw err; }
+  });
+});
+$("chat-input").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !matchMedia("(pointer: coarse)").matches) { e.preventDefault(); $("chat-form").requestSubmit(); } });
+$("chat-clear").addEventListener("click", () => { if (confirm("Clear the whole conversation?")) api("/chat", "DELETE").then(() => drawChat([])).catch(e => { $("chat-err").textContent = e.message; }); });
+
+// Ideas
+function drawIdeas() {
+  const box = $("idea-list"); box.replaceChildren();
+  if (!ST.ideas?.length) { box.append(el("div", "note", "No ideas yet: generate some or add your own.")); return; }
+  for (const i of ST.ideas) {
+    const it = el("div", "item"), top = el("div", "item-top"), tags = el("div", "row grow-0");
+    top.append(el("div", "item-title", i.title));
+    tags.append(el("span", "tag", i.by === "ai" ? "AI" : "Mine"));
+    if (i.platform && i.platform !== "any") tags.append(el("span", "tag", plat(i.platform).label));
+    if (i.status === "script") tags.append(el("span", "tag ok", "Has script"));
+    top.append(tags); it.append(top);
+    if (i.notes) it.append(el("div", "pre", i.notes));
+    const acts = el("div", "row"), write = el("button", "btn grow-0", "Write script"), del = el("button", "btn danger grow-0", "Delete");
+    write.addEventListener("click", () => {
+      ST.tab = "scripts"; ST.script = null; drawStudio(); drawScriptView();
+      $("sc-title").value = i.title; $("sc-brief").value = i.notes || ""; $("sc-title").dataset.idea = i.id; $("sc-title").focus();
+      if (i.platform && i.platform !== "any") for (const o of $("sc-platform").options) if (o.value.startsWith(i.platform)) { $("sc-platform").value = o.value; break; }
+    });
+    del.addEventListener("click", () => api("/ideas/" + i.id, "DELETE").then(r => { ST.ideas = r.ideas; drawIdeas(); }).catch(e => { $("idea-err").textContent = e.message; }));
+    acts.append(write, del); it.append(acts); box.append(it);
+  }
+}
+async function loadIdeas() { try { ST.ideas = (await api("/ideas")).ideas; drawIdeas(); } catch (e) { $("idea-err").textContent = e.message; } }
+$("idea-gen").addEventListener("click", () => busy($("idea-gen"), $("idea-err"), async () => {
+  const r = await api("/ideas/generate", "POST", { topic: $("idea-topic").value, count: +$("idea-count").value || 5, language: $("idea-lang").value, context: aiContext() });
+  ST.ideas = r.ideas; drawIdeas();
+}));
+$("idea-add").addEventListener("click", () => busy($("idea-add"), $("idea-err"), async () => {
+  const title = $("idea-title").value.trim(); if (!title) return;
+  ST.ideas = (await api("/ideas", "POST", { title })).ideas; $("idea-title").value = ""; drawIdeas();
+}));
+
+// Scripts
+function drawScripts() {
+  const box = $("script-list"); box.replaceChildren();
+  if (!ST.scripts?.length) { box.append(el("div", "note", "No scripts yet.")); return; }
+  for (const s of ST.scripts) {
+    const it = el("div", "item"), top = el("div", "item-top"), open = el("button", "link", s.title);
+    open.addEventListener("click", () => openScript(s.id));
+    top.append(open, el("span", "tag" + (s.status === "approved" ? " ok" : ""), s.status === "approved" ? "Approved" : "Draft"));
+    it.append(top, el("div", "note", `${s.platform} · ${s.length} · ${s.language} · ${s.words} words · updated ${ago(s.updated)}`));
+    box.append(it);
+  }
+}
+async function loadScripts() { try { ST.scripts = (await api("/scripts")).scripts; drawScripts(); } catch (e) { $("sc-err").textContent = e.message; } }
+function drawScriptView() {
+  const s = ST.script;
+  $("script-list-view").hidden = !!s; $("script-view").hidden = !s;
+  if (!s) return;
+  const cur = s.versions[s.versions.length - 1];
+  $("sv-meta").textContent = `${s.platform} · ${s.length} · ${s.language} · ${s.status === "approved" ? "Approved" : "Draft"}`;
+  $("sv-title").value = s.title; $("script-text").value = cur.text;
+  $("sv-status").textContent = s.status === "approved" ? "Back to draft" : "Approve";
+  $("sv-undo").disabled = s.versions.length < 2;
+  const vs = $("sv-versions"); vs.replaceChildren();
+  for (const v of [...s.versions].reverse()) vs.append(el("div", null, `${dateTime(v.t)} · ${v.by === "ai" ? "AI" : "You"} · ${v.note}`));
+}
+async function openScript(id) {
+  $("sc-err").textContent = "";
+  try { ST.script = (await api("/scripts/" + id)).script; drawScriptView(); scrollTo(0, 0); } catch (e) { $("sc-err").textContent = e.message; }
+}
+const scriptSaved = r => { ST.script = r.script; drawScriptView(); loadScripts(); };
+$("sc-create").addEventListener("click", () => busy($("sc-create"), $("sc-err"), async () => {
+  const title = $("sc-title").value.trim(); if (!title) { $("sc-err").textContent = "Write a title or topic first."; return; }
+  const r = await api("/scripts", "POST", { title, platform: $("sc-platform").value, length: $("sc-length").value, language: $("sc-lang").value, brief: $("sc-brief").value, ideaId: $("sc-title").dataset.idea || null, context: aiContext() });
+  $("sc-title").value = ""; $("sc-brief").value = ""; delete $("sc-title").dataset.idea;
+  scriptSaved(r); loadIdeas();
+}));
+$("sv-back").addEventListener("click", () => { ST.script = null; drawScriptView(); });
+$("sv-save").addEventListener("click", () => busy($("sv-save"), $("sv-err"), async () => scriptSaved(await api("/scripts/" + ST.script.id, "PUT", { text: $("script-text").value, title: $("sv-title").value }))));
+$("sv-status").addEventListener("click", () => busy($("sv-status"), $("sv-err"), async () => scriptSaved(await api("/scripts/" + ST.script.id, "PUT", { text: $("script-text").value, title: $("sv-title").value, status: ST.script.status === "approved" ? "draft" : "approved" }))));
+$("sv-undo").addEventListener("click", () => busy($("sv-undo"), $("sv-err"), async () => scriptSaved(await api("/scripts/" + ST.script.id, "POST", { undo: true }))));
+$("sv-revise").addEventListener("click", () => busy($("sv-revise"), $("sv-err"), async () => {
+  const note = $("sv-note").value.trim(); if (!note) { $("sv-err").textContent = "Write what to change."; return; }
+  if ($("script-text").value !== ST.script.versions[ST.script.versions.length - 1].text) await api("/scripts/" + ST.script.id, "PUT", { text: $("script-text").value });
+  scriptSaved(await api("/scripts/" + ST.script.id + "/revise", "POST", { note, context: aiContext() })); $("sv-note").value = "";
+}));
+$("sv-copy").addEventListener("click", () => navigator.clipboard.writeText($("script-text").value).then(() => { $("sv-copy").textContent = "Copied ✓"; setTimeout(() => { $("sv-copy").textContent = "Copy"; }, 1500); }));
+$("sv-delete").addEventListener("click", () => { if (confirm("Delete this script?")) api("/scripts/" + ST.script.id, "DELETE").then(() => { ST.script = null; drawScriptView(); loadScripts(); }).catch(e => { $("sv-err").textContent = e.message; }); });
+
+// Title check
+$("tc-go").addEventListener("click", () => busy($("tc-go"), $("tc-err"), async () => {
+  const title = $("tc-title").value.trim(); if (!title) return;
+  const r = await api("/titles/check", "POST", { title, platform: $("tc-platform").value, context: aiContext() }), out = $("tc-out");
+  out.replaceChildren(el("div", "score num", (r.score ?? "?") + "/10"), el("p", null, r.why || ""));
+  if (r.better?.length) { out.append(el("strong", null, "Stronger options")); const ul = el("ul"); for (const b of r.better) ul.append(el("li", null, b)); out.append(ul); }
+}));
+
+// Stats ⇄ Studio
+function route() {
+  const studio = location.hash === "#studio";
+  $("view-stats").hidden = studio; $("view-studio").hidden = !studio;
+  $("nav-stats").toggleAttribute("aria-current", !studio); $("nav-studio").toggleAttribute("aria-current", studio);
+  if (studio) { $("nav-studio").setAttribute("aria-current", "page"); drawStudio(); } else $("nav-stats").setAttribute("aria-current", "page");
+}
+addEventListener("hashchange", () => { if (D) route(); });
+
 // ───────── Page ─────────
 function drawRange() {
   const seg = $("range"); seg.replaceChildren();
@@ -571,7 +875,7 @@ function start(data) {
   D = data; TZ = data.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
   document.title = data.title || document.title; $("title").textContent = data.title || "Creator Dashboard";
   $("booting").hidden = true; $("lock").hidden = true; $("app").hidden = false;
-  drawAll();
+  drawAll(); route();
   setInterval(drawUpdated, 60000);
 }
 </script>

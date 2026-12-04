@@ -1,6 +1,6 @@
 // Shared helpers: encryption (same scheme the page uses to decrypt), reading the
 // previous encrypted state back out of docs/index.html, and history bookkeeping.
-import { webcrypto as crypto, createHash } from "node:crypto";
+import { webcrypto as crypto, createHash, createHmac } from "node:crypto";
 import { gzipSync, gunzipSync } from "node:zlib";
 import { readFileSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -91,3 +91,7 @@ export async function writeVault(vault, password) {
   const { writeFileSync } = await import("node:fs");
   writeFileSync(VAULT_FILE, JSON.stringify(await encrypt(vault, password)) + "\n");
 }
+
+// The Studio backend's access token: derived from the dashboard password, so it never has to be stored
+export const studioToken = password => createHmac("sha256", password).update("studio-token-v1").digest("base64url");
+export const readStudio = () => readJSON(path.join(ROOT, "studio.json"), null);

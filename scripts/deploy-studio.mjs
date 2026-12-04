@@ -1,0 +1,38 @@
+// Deploys the Studio backend (worker/) to Cloudflare when it changed, from GitHub Actions.
+// Needs CLOUDFLARE_API_TOKEN + CLOUDFLARE_ACCOUNT_ID; skips quietly without them.
+// The backend's access token is derived from DASHBOARD_PASSWORD, so nothing new has to be stored.
+import { readFileSync, writeFileSync, readdirSync, statSync, existsSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { spawnSync } from "node:child_process";
+import path from "node:path";
+import { ROOT, studioToken } from "./lib.mjs";
+
+const gh = !!process.env.GITHUB_ACTIONS, warn = m => console.log((gh ? "::warning::" : "! ") + m);
+if (!process.env.CLOUDFLARE_API_TOKEN || !process.env.CLOUDFLARE_ACCOUNT_ID) { console.log("Studio: no Cloudflare secrets yet, skipping."); process.exit(0); }
+if (!process.env.DASHBOARD_PASSWORD) { warn("Studio: DASHBOARD_PASSWORD is missing."); process.exit(0); }
+
+const dir = path.join(ROOT, "worker"), file = path.join(ROOT, "studio.json");
+const files = d => readdirSync(d).flatMap(f => { const p = path.join(d, f); return statSync(p).isDirectory() ? (f === "node_modules" || f.startsWith(".") ? [] : files(p)) : [p]; });
+const token = studioToken(process.env.DASHBOARD_PASSWORD);
+const hash = createHash("sha256");
+for (const f of files(dir).sort()) hash.update(f + "\0" + readFileSync(f));
+hash.update(createHash("sha256").update(token).digest("hex"));   // a new password means a new token: redeploy
+const digest = hash.digest("hex").slice(0, 16);
+const prev = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
+if (prev.url && prev.hash === digest) { console.log(`Studio: up to date (${prev.url})`); process.exit(0); }
+
+const run = (args, input) => spawnSync("npx", ["--yes", "wrangler@4", ...args], { cwd: dir, input, encoding: "utf8", env: process.env });
+const d = run(["deploy"]);
+const out = (d.stdout || "") + (d.stderr || "");
+console.log(out.replace(/[A-Za-z0-9_-]{30,}/g, "…"));
+if (d.status !== 0) {
+  if (/workers\.dev subdomain/i.test(out)) warn("Studio: open Cloudflare → Workers & Pages once and choose your workers.dev subdomain, then it will deploy.");
+  else if (/Authentication|10000|token/i.test(out)) warn("Studio: Cloudflare rejected the API token (use the 'Edit Cloudflare Workers' template) or the account ID.");
+  else warn("Studio: deploy failed: " + (out.match(/✘.*|ERROR.*/)?.[0] || "see the log"));
+  process.exit(0);
+}
+const url = out.match(/https:\/\/[a-z0-9.-]+\.workers\.dev/i)?.[0] || prev.url;
+const s = run(["secret", "put", "STUDIO_TOKEN"], token + "\n");
+if (s.status !== 0) { warn("Studio: could not set its access token: " + ((s.stderr || s.stdout || "").split("\n").find(l => l.trim()) || "")); process.exit(0); }
+writeFileSync(file, JSON.stringify({ url, hash: digest, deployed: new Date().toISOString() }, null, 2) + "\n");
+console.log(`Studio deployed: ${url}`);
