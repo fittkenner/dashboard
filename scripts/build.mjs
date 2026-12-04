@@ -25,13 +25,13 @@ const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
 const style = html.match(/<style>([\s\S]*?)<\/style>/)[1];
 const csp = [
   "default-src 'none'", `script-src '${sha256(script)}'`, `style-src '${sha256(style)}'`,
-  "img-src 'self' data: https://i.ytimg.com", "connect-src 'self'", "manifest-src 'self'", "worker-src 'self'",
+  "img-src 'self' data: https://i.ytimg.com https://*.tiktokcdn.com https://*.tiktokcdn-us.com https://*.tiktokcdn-eu.com https://*.cdninstagram.com https://*.fbcdn.net", "connect-src 'self'", "manifest-src 'self'", "worker-src 'self'",
   "base-uri 'none'", "form-action 'none'", "object-src 'none'"
 ].join("; ");
 html = html.replace("__CSP__", csp);
 
 mkdirSync(SITE, { recursive: true });
 writeFileSync(path.join(SITE, "index.html"), html);
-for (const f of ["sw.js", "manifest.webmanifest", "icon.svg"]) copyFileSync(path.join(ROOT, "src", f), path.join(SITE, f));
+for (const f of ["sw.js", "manifest.webmanifest", "icon.svg", "callback.html"]) copyFileSync(path.join(ROOT, "src", f), path.join(SITE, f));
 writeFileSync(path.join(SITE, ".nojekyll"), "");
 console.log(`Built ${path.relative(ROOT, SITE)}/index.html (${(html.length / 1024).toFixed(0)} KB, encrypted)`);

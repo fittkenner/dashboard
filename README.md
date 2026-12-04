@@ -8,7 +8,7 @@ inside the page, so only someone with your password can see the numbers, even th
 - One card per channel with its follower history (7D · 30D · 90D · 1Y · All)
 - New followers per day
 - Goals with an estimated date at the current pace
-- Latest YouTube videos: views, views in the last 24 h, likes, comments, and how each compares with your typical video
+- Latest posts from YouTube, TikTok and Instagram: views, views in the last 24 h, likes, comments, and how each compares with your typical video
 - Installable on your phone (PWA), works offline, "Remember on this device", exact/compact numbers
 
 ## How it works
@@ -25,34 +25,58 @@ The password is never stored. With "Remember on this device" the browser keeps a
 key in IndexedDB; **Lock** deletes it. The page has a strict Content-Security-Policy (only its own
 script and stylesheet can run).
 
-## Setup (about 10 minutes)
+## Setup
 
-1. **Create a repository** on GitHub (public works fine, because the data is encrypted; GitHub Pages
-   on a private repository needs a paid plan) and push this folder to it.
-2. **Edit `config.json`**: your channels, goals and time zone.
-   - YouTube: `"youtubeHandle": "@yourhandle"` (or `"youtubeChannelId": "UC..."`).
-   - Instagram (Business/Creator account): `"instagramUserId": "1784..."`.
-   - Facebook page: `"facebookPageId": "1234..."`.
-   - Anything else (TikTok, X, Twitch…): just list it; you enter its numbers by hand (see below).
-3. **Get a YouTube API key**: Google Cloud Console → new project → enable *YouTube Data API v3* →
-   Credentials → *Create API key* (restrict it to that API). The hourly updates use about 70 of the 10,000 free daily quota units per channel.
-4. **Add the secrets**: repository → Settings → Secrets and variables → Actions → *New repository secret*:
-   | Secret | Needed for |
-   |---|---|
-   | `DASHBOARD_PASSWORD` | always: the page password, **at least 12 characters**; a long passphrase is best |
-   | `YOUTUBE_API_KEY` | YouTube channels |
-   | `INSTAGRAM_TOKEN` | optional: long-lived Instagram Graph API token |
-   | `FACEBOOK_TOKEN` | optional: Facebook page access token |
-5. **Turn on Pages**: Settings → Pages → *Deploy from a branch* → `main` / `/docs`.
-6. **Run it once**: Actions → *Update dashboard* → *Run workflow*. Your dashboard will be at
-   `https://<your-user>.github.io/<repo>/`. After that it runs every hour on its own.
+You need [Node.js 20+](https://nodejs.org) on your computer (only for the one-time connection steps)
+and, optionally, the [GitHub CLI](https://cli.github.com) (`gh auth login`), so the scripts can save the secrets for you.
 
-### Numbers by hand (TikTok and others)
+### 1. Put it on GitHub
 
-Actions → *Update dashboard* → *Run workflow*, and paste into **manual** a JSON object keyed by the channel `id` from `config.json`:
+1. Create a repository (public is fine, because everything is encrypted; GitHub Pages on a private repository needs a paid plan) and push this folder.
+2. Settings → Secrets and variables → Actions → **New repository secret** → `DASHBOARD_PASSWORD`:
+   your page password, **at least 12 characters** (a long passphrase is best; keep it in a password manager).
+3. Settings → Pages → *Deploy from a branch* → `main` / `/docs`.
+4. Actions → *Update dashboard* → **Run workflow** once. Your dashboard is now at `https://YOUR-USER.github.io/YOUR-REPO/`.
+
+### 2. Connect your accounts
+
+Run each one from this folder. They explain every step, check that the connection really works,
+update `config.json` and save the secrets. Then commit `config.json` and push.
+
+| Account | Command | What you need | Lasts |
+|---|---|---|---|
+| YouTube | `npm run connect:youtube` | a free API key from Google Cloud (YouTube Data API v3) | forever |
+| Facebook + Instagram | `npm run connect:meta` | a Meta developer app (no review needed for your own accounts); Instagram must be a **Business or Creator** account linked to your **Facebook Page** | forever* |
+| TikTok | `npm run connect:tiktok` | a TikTok developer app in **Sandbox** mode with your account as a target user, with Login Kit + Display API | about a year; the dashboard warns you a month before |
+
+\* A Meta page token stops working if you change your Facebook password or remove the app: run `connect:meta` again.
+
+| Secret | Set by |
+|---|---|
+| `DASHBOARD_PASSWORD` | you |
+| `YOUTUBE_API_KEY` | `connect:youtube` |
+| `META_PAGE_TOKEN` | `connect:meta` (one token for both the page and Instagram) |
+| `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET`, `TIKTOK_REFRESH_TOKEN` | `connect:tiktok` |
+
+What each platform gives:
+
+| | Followers | Total views / likes | Latest posts |
+|---|---|---|---|
+| YouTube | subscribers | channel views | last 25 videos: views, likes, comments |
+| TikTok | followers | total likes | last 20 videos: views, likes, comments |
+| Instagram | followers | — | last 20 posts: likes, comments (views need extra insights permissions) |
+| Facebook | page followers | — | — |
+
+TikTok's access token only lasts a day, so every run trades the refresh token for a new one; TikTok may hand
+back a new refresh token, which is kept in `vault.enc.json` (encrypted with your password, committed by the workflow,
+and never part of the page your browser loads).
+
+### Numbers by hand
+
+For any channel, Actions → *Update dashboard* → *Run workflow*, and paste into **manual** a JSON object keyed by the channel `id` from `config.json`:
 
 ```json
-{"tiktok": {"followers": 31250, "views": 8400000}}
+{"tiktok": {"followers": 31250}}
 ```
 
 ## Try it locally
@@ -65,14 +89,14 @@ npx serve demo                # or: python3 -m http.server -d demo
 With real data:
 
 ```bash
-export DASHBOARD_PASSWORD='your long password' YOUTUBE_API_KEY='...'
+export DASHBOARD_PASSWORD='your long password' YOUTUBE_API_KEY='...'   # plus META_PAGE_TOKEN, TIKTOK_* if you use them
 npm run update                # fetch + build into docs/
 ```
 
 ## Good to know
 
-- **Changing the password**: update the secret. The next run cannot read the old history, so the history starts over.
-  Every device will ask for the new password.
+- **Changing the password**: update the secret. The next run cannot read the old history or vault, so the history starts over
+  and you need to run `connect:tiktok` again. Every device will ask for the new password.
 - **Losing the password** means losing the history: keep it in a password manager.
 - Each hourly run commits about 60–300 KB, so the repository grows over time. If it ever gets big, squash
   the history (`git checkout --orphan fresh && git add -A && git commit -m reset && git branch -M main && git push -f`):

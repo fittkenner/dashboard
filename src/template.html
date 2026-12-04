@@ -173,7 +173,7 @@
 
   <section id="goals-sec"><h2>Goals</h2><div class="card" id="goals"></div></section>
 
-  <section id="videos-sec"><h2>Latest videos</h2><div class="card videos" id="videos"></div></section>
+  <section id="videos-sec"><h2>Latest posts</h2><div class="card videos" id="videos"></div></section>
 
   <footer>Data is encrypted in this page and only opens with your password.</footer>
 </main>
@@ -497,11 +497,13 @@ function videoRows() {
   for (const c of D.channels) {
     const vids = D.videos?.[c.id] || [];
     // Compare each video with the channel's typical video that is at least 3 days old
-    const base = median(vids.filter(v => Date.now() - v.published > 3 * DAY).map(v => v.views)) || median(vids.map(v => v.views));
+    // Views where the platform gives them, likes otherwise (Instagram)
+    const metric = v => v.views ?? v.likes ?? null, known = vids.filter(v => metric(v) != null);
+    const base = median(known.filter(v => Date.now() - v.published > 3 * DAY).map(metric)) || median(known.map(metric));
     for (const v of vids) {
       const h = (v.hist || []).sort((a, b) => a.t - b.t), then = valueAt(h, (h[h.length - 1]?.t ?? 0) - DAY);
       const last24 = then && h[h.length - 1].t - then.t >= DAY * 0.75 ? v.views - then.views : null;
-      rows.push({ ...v, channel: c, last24, ratio: base ? v.views / base : null });
+      rows.push({ ...v, channel: c, last24, ratio: base && metric(v) != null ? metric(v) / base : null });
     }
   }
   return rows;
@@ -511,13 +513,14 @@ function drawVideos() {
   $("videos-sec").hidden = !rows.length;
   if (!rows.length) return;
   rows.sort((a, b) => ((a[VSORT.key] ?? -Infinity) - (b[VSORT.key] ?? -Infinity)) * VSORT.dir);
-  const cols = [["title", "Video"], ["published", "Published"], ["views", "Views"], ["last24", "Last 24 h"], ["likes", "Likes"], ["comments", "Comments"], ["ratio", "Vs. typical"]];
+  const cols = [["title", "Post"], ["published", "Published"], ["views", "Views"], ["last24", "Last 24 h"], ["likes", "Likes"], ["comments", "Comments"], ["ratio", "Vs. typical"]]; const tipRatio = "Compared with this channel's median post (views; likes on Instagram)";
   const t = el("table"), hr = el("tr");
   for (const [k, label] of cols) {
     const th = el("th");
     if (k === "title") th.textContent = label;
     else {
       const b = el("button", null, label + (VSORT.key === k ? (VSORT.dir < 0 ? " ↓" : " ↑") : ""));
+      if (k === "ratio") b.title = tipRatio;
       if (VSORT.key === k) th.setAttribute("aria-sort", VSORT.dir < 0 ? "descending" : "ascending");
       b.addEventListener("click", () => { VSORT.dir = VSORT.key === k ? -VSORT.dir : -1; VSORT.key = k; drawVideos(); });
       th.append(b);
@@ -528,9 +531,11 @@ function drawVideos() {
   const tb = el("tbody");
   for (const v of rows.slice(0, 40)) {
     const tr = el("tr"), td = el("td"), vid = el("div", "vid"), img = el("img"), txt = el("div");
-    img.src = v.thumb; img.alt = ""; img.loading = "lazy"; img.referrerPolicy = "no-referrer";
+    img.alt = ""; img.loading = "lazy"; img.referrerPolicy = "no-referrer";
+    if (v.thumb) img.src = v.thumb; else img.src = "icon.svg";
+    img.addEventListener("error", () => { img.src = "icon.svg"; }, { once: true });
     const a = Object.assign(el("a", null, v.title), { href: v.url, target: "_blank", rel: "noopener noreferrer" });
-    const sub = el("div", "sub"), sw = el("span", "swatch"); sw.style.background = colorOf(v.channel.id); sub.append(sw, v.channel.name);
+    const sub = el("div", "sub"), sw = el("span", "swatch"); sw.style.background = colorOf(v.channel.id); sub.append(sw, v.channel.name + " · " + plat(v.channel.platform).label);
     txt.append(a, sub); vid.append(img, txt); td.append(vid); tr.append(td);
     const pub = el("td", null, ago(v.published)); pub.title = dateTime(v.published); tr.append(pub);
     for (const k of ["views", "last24", "likes", "comments"]) { const c = el("td", "num", v[k] == null ? "—" : (k === "last24" ? "+" : "") + compact(v[k])); if (v[k] != null) c.title = exactFmt(v[k]); tr.append(c); }

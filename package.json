@@ -9,6 +9,9 @@
     "fetch": "node scripts/fetch.mjs",
     "build": "node scripts/build.mjs",
     "update": "node scripts/fetch.mjs && node scripts/build.mjs",
-    "demo": "node scripts/demo.mjs"
+    "demo": "node scripts/demo.mjs",
+    "connect:youtube": "node scripts/connect-youtube.mjs",
+    "connect:meta": "node scripts/connect-meta.mjs",
+    "connect:tiktok": "node scripts/connect-tiktok.mjs"
   }
 }
