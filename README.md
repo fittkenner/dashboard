@@ -34,7 +34,7 @@ and, optionally, the [GitHub CLI](https://cli.github.com) (`gh auth login`), so 
 
 1. Create a repository (public is fine, because everything is encrypted; GitHub Pages on a private repository needs a paid plan) and push this folder.
 2. Settings → Secrets and variables → Actions → **New repository secret** → `DASHBOARD_PASSWORD`:
-   your page password, **at least 12 characters** (a long passphrase is best; keep it in a password manager).
+   your page password, **at least 10 characters (12+ recommended)** (a long passphrase is best; keep it in a password manager).
 3. Settings → Pages → *Deploy from a branch* → `main` / `/docs`.
 4. Actions → *Update dashboard* → **Run workflow** once. Your dashboard is now at `https://YOUR-USER.github.io/YOUR-REPO/`.
 
