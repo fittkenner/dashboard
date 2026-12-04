@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#0b0b0b">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-1+gmgquF6YDL/D9KgVNyNDsWX1TQcpGl8vVT7UBjHIs='; style-src 'sha256-ZEVw2KkSDHKqFzcaUiuADXkxx8gJxPvcE4JkFKpBn2U='; img-src 'self' data: https://i.ytimg.com https://*.tiktokcdn.com https://*.tiktokcdn-us.com https://*.tiktokcdn-eu.com https://*.cdninstagram.com https://*.fbcdn.net; connect-src 'self' https://studio.samuelfitt02.workers.dev; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-nHYOHNOyJZTQUQI6n4/iTeWG1aUH+ByY7YHE4fYicm8='; style-src 'sha256-6X5KhmbWDoGMebr9LKSzdTTfxPrVOcrK8PdDNjXYVWo='; img-src 'self' data: https://i.ytimg.com https://*.tiktokcdn.com https://*.tiktokcdn-us.com https://*.tiktokcdn-eu.com https://*.cdninstagram.com https://*.fbcdn.net; connect-src 'self' https://studio.samuelfitt02.workers.dev; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon.svg">
@@ -197,6 +197,22 @@
   @media (max-width: 560px) { .tr { grid-template-columns: 96px 1fr; } .tr img { width: 96px; height: 54px; } .tr img.short { width: 54px; height: 96px; } .tr .x { grid-column: 1 / -1; display: flex; gap: 12px; align-items: baseline; justify-content: space-between; text-align: left; } }
   label.field { display: grid; gap: 5px; font-size: 14px; }
   label.field .note { font-size: 12px; }
+
+  /* The AI's virus avatar */
+  .virus { flex: none; overflow: visible; }
+  .virus .v-spikes { transform-origin: 50px 50px; animation: v-spin 24s linear infinite; }
+  .virus .v-body { transform-origin: 50px 50px; animation: v-breathe 3.2s ease-in-out infinite; }
+  .virus .v-eyes { transform-origin: 50px 47px; animation: v-blink 5s infinite; }
+  .virus.thinking .v-spikes { animation-duration: 2.4s; }
+  .virus.thinking .v-body { animation-duration: .9s; }
+  @keyframes v-spin { to { transform: rotate(360deg); } }
+  @keyframes v-breathe { 50% { transform: scale(1.05); } }
+  @keyframes v-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
+  @media (prefers-reduced-motion: reduce) { .virus * { animation: none !important; } }
+  .ai-head { display: flex; gap: 12px; align-items: center; margin-bottom: 12px; }
+  .ai-head strong { font-size: 18px; display: block; }
+  .msg-row { display: flex; gap: 8px; align-items: flex-end; }
+  .msg-row .msg { max-width: calc(88% - 36px); }
   @media (max-width: 560px) { .vid { min-width: 220px; } .vid img { width: 72px; height: 40px; } .hero { grid-template-columns: 1fr; } main { padding-left: 14px; padding-right: 14px; } }
 </style>
 </head>
@@ -231,13 +247,14 @@
     <a href="#home" id="nav-home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Home</a>
     <a href="#hub" id="nav-hub"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="m3 7 3-4h4l-3 4m6 0 3-4h4l-3 4"/></svg>Video Hub</a>
     <a href="#trending" id="nav-trending"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg>Trending</a>
-    <a href="#studio" id="nav-studio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 4.6L18.5 9l-4.7 1.4L12 15l-1.8-4.6L5.5 9l4.7-1.4z"/><path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg><span id="nav-ai-label">AI</span></a>
+    <a href="#studio" id="nav-studio"><span id="nav-ai-icon"></span><span id="nav-ai-label">AI</span></a>
     <a href="#settings" id="nav-settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</a>
   </nav>
 
   <div id="view-studio" hidden>
     <div class="card studio-off" id="studio-off" hidden></div>
     <div id="studio-on" hidden>
+      <div class="ai-head" id="ai-head"></div>
       <div class="subtabs seg" id="studio-tabs" role="group" aria-label="Studio"></div>
 
       <div id="st-chat" class="card">
@@ -401,7 +418,7 @@
 
 <script>
 "use strict";
-const BOX = {"v":1,"it":600000,"salt":"Toyov+R664tyc9yUSsEeEQ==","iv":"3zZdxz3bWVijQcjs","data":"Nbbxfzt8H3NX9O1sI/V8Fjs+1iIdN2b30onEiC77o13u6z3oNZYiuAIEPdLqr+NbY74xl3vUNjxdqeftg5jlYxc9xuJmxDl2OHXlmpoU7mzfqUIR0z5ywtph/pdHttMscObyR7OO6Gb7CtPEBowosVg0C0Xp6S1j0XkLGfNbKvJzhMzkNMWU+hNEl75Zc1logWoCxRAl7wbPs5NnpmgNInUwP11vvMmKlgmhVgP1ul6HGgT3rcTWBp7l53Kt/Tjlkanwc/MQrOhIKQJcIQdikMJqZ+qSW+S11wEB8Jqz4hSneWkQO166hLJLtDFzb65RvAXmmPrUgxdvq3NvMVuihm0L5Zf+TiNYukk+YXJPtx+y/hhNRFNbzfO8IRIuZiDtxbEEE0YTo/ePoQyKKjTutTgAtf9waqmY6fCLfsYHZL0hpIB5nE0iWXwOC3JZzmFN1s7fWhMVAkxCOUz7JF0ARqY+q34ab9nkw6I3BxYc0KUxiuci4FJTLITPytm6AqSMK9Gcbi9HqBHCWDgeRp0fmApvw57HIA3k9bRWWNJYf/tJAq4UXFciApSMVgA0Be0CpAGgaxNqwWuvZJiipjGRkCStZAaXlxcS8sR7BhnqlsVetqXzzQS25i6iMYuAk35JS3l5CatUcCxqdRytEJE3mqFc1DHJvndEE0iaJgO1/dPIK+g4o5oYQKONPNYll4ndNaw0/5Z8WvvK3b1GXeMrFLvJu6ydJJ/wsD2OP7JWMGXz97vRDBsSzks9kDKhfgRFYoyVaj1HTO3Dl8wgQg=="};
+const BOX = {"v":1,"it":600000,"salt":"Toyov+R664tyc9yUSsEeEQ==","iv":"oKkHO9GMCOFtE9rT","data":"jLHI43cYCaBzOTMao4snO8VM3PIHuHgxtUT+aRvidNXNX0kIu+y5mgj0RBej7uazm+YSEHflyHFTiepY1uVa6lm0cvwdRXJh2l4bbCMHoekNWhIwhFAqAQ0EimcpJxfsPlx96ZDW7dONyiJhgPkfYIUUjedgXjw0TMNdcttUbsEaRWT00JB9H8454IjcSYLsaQ5rq1oKHEgxrMEVW+rsBS4fYaUr3IgrZwGHri8MBdeBGvQFntPbU8/XSO0LB+mexMPrFQ8aRYJGnAdDa/cyq3nRI8/IBPQGl4P1tiOPUvpz5ivjka21gEXsMiMAdJkpmAa4NWSua1svvL1PRGmiqCuB8FM4Q4yUrBEQaqPqwLgPHHO7d7PFUpnO8pCNKMlKLmGdry3mfoKQNRiiwuICnFLV6mkkF7RWZYgZ4Bj4nldIpQTxsMaFlUqIIWcL+xvp645xPzIXdw/dJCSCrLU/wRcelSvjUBXqJPisbv0an0Gvx95MSocXBNpzULfL2Nc6crRDlYtXcP6FKBDaUV61oDQ9bFPayCrCh/ue6U072CztKzu7jmPSlHmy7KOg/zkdDU/9p0NRozuTlM9IRoOYpEsC34CLP7ysaq7OmW1JXbxCVtA5mKScQk+FtdVJ37xqtHYRjizh2OBwdMhnrn3FsXL9RV6pguRAfuGCeyEBpAZKFzoYGS/VCdLqIYVJG96N0vfY9pfrllbN3K2Ncl8WxGrsj+E+1QUEioZC4jgJ+Y5kGujtKz39pqEEfoVl16NOweVUkC4/U2ll++IhhA=="};
 const DB_NAME = "creator-dashboard", KEY_NAME = "key";
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -767,6 +784,27 @@ function drawVideos() {
   $("videos").replaceChildren(t);
 }
 
+// The AI's face: a little virus — round body, ten knobbed spikes that turn slowly, eyes that blink.
+function virusAvatar(size = 40, mood = "idle") {
+  const s = sv("svg", { viewBox: "0 0 100 100", width: size, height: size, class: "virus " + mood, role: "img", "aria-label": (D?.settings?.assistantName || "AI") });
+  const defs = sv("defs", {}), g = sv("radialGradient", { id: "vg" + size, cx: "38%", cy: "32%", r: "70%" });
+  g.append(sv("stop", { offset: "0%", "stop-color": "#7CF5C8" }), sv("stop", { offset: "60%", "stop-color": "#1FB58A" }), sv("stop", { offset: "100%", "stop-color": "#0B6B52" }));
+  defs.append(g); s.append(defs);
+  const spikes = sv("g", { class: "v-spikes" });
+  for (let i = 0; i < 10; i++) {
+    const a = i * 36 * Math.PI / 180, x1 = 50 + Math.cos(a) * 28, y1 = 50 + Math.sin(a) * 28, x2 = 50 + Math.cos(a) * 43, y2 = 50 + Math.sin(a) * 43;
+    spikes.append(sv("line", { x1, y1, x2, y2, stroke: "#1FB58A", "stroke-width": 4, "stroke-linecap": "round" }), sv("circle", { cx: x2, cy: y2, r: 5, fill: "#7CF5C8", stroke: "#0B6B52", "stroke-width": 2 }));
+  }
+  const body = sv("g", { class: "v-body" });
+  body.append(sv("circle", { cx: 50, cy: 50, r: 31, fill: `url(#vg${size})`, stroke: "#0B6B52", "stroke-width": 2.5 }));
+  for (const [cx, cy, r] of [[36, 64, 3.2], [64, 66, 2.4], [70, 40, 2.8], [32, 40, 2]]) body.append(sv("circle", { cx, cy, r, fill: "#0B6B52", opacity: .35 }));
+  const eyes = sv("g", { class: "v-eyes" });
+  for (const x of [41, 59]) { eyes.append(sv("ellipse", { cx: x, cy: 47, rx: 5.5, ry: 7, fill: "#0b0b0b" }), sv("circle", { cx: x + 1.8, cy: 44.5, r: 1.8, fill: "#fff" })); }
+  body.append(eyes, sv("path", { d: "M44 59q6 5 12 0", fill: "none", stroke: "#0b0b0b", "stroke-width": 2.6, "stroke-linecap": "round", class: "v-mouth" }));
+  s.append(spikes, body);
+  return s;
+}
+
 // ───────── Studio (AI chat, ideas, scripts, title check) ─────────
 // Talks to the Studio backend (Cloudflare Worker). Its address and token come inside the encrypted data.
 async function api(path, method = "GET", body) {
@@ -830,6 +868,9 @@ function drawStudio() {
     $("studio-off").replaceChildren(el("strong", null, "Studio isn't connected yet."), el("p", "note", "Studio is your AI assistant for ideas and scripts. It runs on a free Cloudflare account: once the CLOUDFLARE_API_TOKEN secret is saved in GitHub, it sets itself up on the next update."));
     return;
   }
+  const head = $("ai-head"), who = el("div");
+  who.append(el("strong", null, D.settings?.assistantName || "Your AI"), el("span", "note", "Ideas, scripts and advice from your numbers"));
+  head.replaceChildren(virusAvatar(56), who);
   const tabs = $("studio-tabs"); tabs.replaceChildren();
   for (const [k, label] of TABS) {
     const b = el("button", null, label); b.setAttribute("aria-pressed", String(ST.tab === k));
@@ -844,14 +885,19 @@ function drawStudio() {
 function drawChat(messages) {
   const log = $("chat-log"); log.replaceChildren();
   if (!messages.length) log.append(el("div", "note", "Ask about your channels, ask for hooks, titles, ideas… The conversation is saved for all your devices."));
-  for (const m of messages) { const b = el("div", "msg " + m.role); if (m.role === "assistant") b.append(md(m.content)); else b.textContent = m.content; log.append(b); }
+  for (const m of messages) {
+    const b = el("div", "msg " + m.role);
+    if (m.role === "assistant") { b.append(md(m.content)); const r = el("div", "msg-row"); r.append(virusAvatar(28), b); log.append(r); }
+    else { b.textContent = m.content; log.append(b); }
+  }
   log.scrollTop = log.scrollHeight;
 }
 async function loadChat() { try { drawChat((await api("/chat")).messages); } catch (e) { $("chat-err").textContent = e.message; } }
 $("chat-form").addEventListener("submit", e => {
   e.preventDefault();
   const text = $("chat-input").value.trim(); if (!text) return;
-  const log = $("chat-log"), mine = el("div", "msg user", text), wait = el("div", "msg assistant note", "Thinking…");
+  const log = $("chat-log"), mine = el("div", "msg user", text), wait = el("div", "msg-row");
+  wait.append(virusAvatar(28, "thinking"), el("div", "msg assistant note", "Thinking…"));
   log.append(mine, wait); log.scrollTop = log.scrollHeight; $("chat-input").value = "";
   busy($("chat-send"), $("chat-err"), async () => {
     try { drawChat((await api("/chat", "POST", { text, context: aiContext() })).messages); }
@@ -1119,7 +1165,7 @@ $("se-save").addEventListener("click", () => busy($("se-save"), $("se-err"), asy
   D.settings = { ...D.settings, ...r.settings }; aiName();
   $("se-save").textContent = "Saved ✓"; setTimeout(() => { $("se-save").textContent = "Save"; }, 1800);
 }));
-const aiName = () => { $("nav-ai-label").textContent = D.settings?.assistantName || "AI"; };
+const aiName = () => { $("nav-ai-label").textContent = D.settings?.assistantName || "AI"; $("nav-ai-icon").replaceChildren(virusAvatar(24)); };
 
 // ───────── Navigation ─────────
 const VIEWS = ["home", "hub", "trending", "studio", "settings"];
