@@ -44,7 +44,7 @@ function parseJSON(text) {
 
 async function writeScript(job) {
   const prompt = `Write a faceless short-form video (YouTube Shorts / TikTok / Reels) about: ${job.topic}
-Language of the narration: ${job.language}. Target length: ${job.length} of narration.${job.style ? `\nStyle: ${job.style}` : ""}${job.context ? `\nAbout the channel: ${job.context}` : ""}
+Language of the narration: ${job.language}. Target length: ${job.length} of narration, which is about ${{ "15-25 seconds": 60, "30-45 seconds": 110, "50-60 seconds": 150 }[job.length] || 110} words in total: hit that word count.${job.style ? `\nStyle: ${job.style}` : ""}${job.context ? `\nAbout the channel: ${job.context}` : ""}
 
 Rules: the first scene is a scroll-stopping hook (max 12 words). Short spoken sentences, no stage directions, no emojis, no hashtags in the narration. 5 to 8 scenes. End with a quick payoff or call to follow.
 Each scene gets an image prompt in English describing ONE vivid vertical picture (subject, setting, lighting, style: cinematic, high detail). No text or letters in the pictures.
