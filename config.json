@@ -3,12 +3,13 @@
   "timezone": "America/Los_Angeles",
   "updateEveryMinutes": 60,
   "channels": [
-    { "id": "yt-main",  "platform": "youtube",   "name": "My YouTube channel", "youtubeHandle": "@YourHandle" },
-    { "id": "tiktok",   "platform": "tiktok",    "name": "My TikTok",          "url": "https://www.tiktok.com/@yourhandle" },
-    { "id": "insta",    "platform": "instagram", "name": "My Instagram",       "url": "https://www.instagram.com/yourhandle" }
+    { "id": "youtube",   "platform": "youtube",   "name": "YouTube",   "youtubeHandle": "@YourHandle" },
+    { "id": "tiktok",    "platform": "tiktok",    "name": "TikTok" },
+    { "id": "instagram", "platform": "instagram", "name": "Instagram" },
+    { "id": "facebook",  "platform": "facebook",  "name": "Facebook" }
   ],
   "goals": [
-    { "channel": "yt-main", "target": 10000 },
+    { "channel": "youtube", "target": 10000 },
     { "channel": "tiktok",  "target": 50000 }
   ]
 }

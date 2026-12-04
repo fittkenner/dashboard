@@ -75,3 +75,17 @@ export function compactHistory(points, now = Date.now()) {
   }
   return [...byDay.values(), ...out];
 }
+
+// Tokens that change by themselves (TikTok refresh token) are kept here, encrypted with the same password.
+// The file is committed by the workflow; it is never part of the page, so the browser never sees a token.
+export const VAULT_FILE = path.join(ROOT, "vault.enc.json");
+export async function readVault(password) {
+  if (!existsSync(VAULT_FILE)) return {};
+  try { return await decrypt(JSON.parse(readFileSync(VAULT_FILE, "utf8")), password); }
+  catch { console.warn("Could not open vault.enc.json with this password: starting an empty vault."); return {}; }
+}
+export async function writeVault(vault, password) {
+  if (!Object.keys(vault).length) return;
+  const { writeFileSync } = await import("node:fs");
+  writeFileSync(VAULT_FILE, JSON.stringify(await encrypt(vault, password)) + "\n");
+}

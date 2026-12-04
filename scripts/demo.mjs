@@ -10,7 +10,8 @@ let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 214748364
 const channels = [
   { id: "yt-main", platform: "youtube", name: "Demo YouTube", url: "https://www.youtube.com", start: 6200, perDay: 38, views: 1.9e6 },
   { id: "tiktok", platform: "tiktok", name: "Demo TikTok", url: "https://www.tiktok.com", start: 31000, perDay: 140, views: 8.4e6 },
-  { id: "insta", platform: "instagram", name: "Demo Instagram", url: "https://www.instagram.com", start: 4100, perDay: 9 }
+  { id: "insta", platform: "instagram", name: "Demo Instagram", url: "https://www.instagram.com", start: 4100, perDay: 9 },
+  { id: "facebook", platform: "facebook", name: "Demo Facebook", url: "https://www.facebook.com", start: 2300, perDay: 3 }
 ];
 const history = {}, videos = {};
 for (const c of channels) {
@@ -32,13 +33,19 @@ videos["yt-main"] = titles.map((title, i) => {
   for (let t = Math.max(published, now - 3 * DAY); t <= now; t += HOUR) hist.push({ t, views: Math.round(views * Math.min(1, Math.sqrt(((t - published) / DAY) / 5)) / Math.min(1, Math.sqrt(age / 5))) });
   return { id: "demo" + i, title, published, thumb: "", url: "https://www.youtube.com", views, likes: Math.round(views * 0.045), comments: Math.round(views * 0.006), hist };
 });
+videos["tiktok"] = ["Desk build in 60 seconds", "POV: your first sponsor email", "Rating my old videos"].map((title, i) => {
+  const published = now - (i * 2 + 1.2) * DAY, views = [48000, 9100, 22500][i];
+  return { id: "tt" + i, title, published, thumb: "", url: "https://www.tiktok.com", views, likes: Math.round(views * 0.08), comments: Math.round(views * 0.004),
+    hist: [{ t: now - DAY, views: Math.round(views * 0.8) }, { t: now, views }] };
+});
+videos["insta"] = ["Before / after of the desk", "New merch drop"].map((title, i) => ({ id: "ig" + i, title, published: now - (i * 4 + 2) * DAY, thumb: "", url: "https://www.instagram.com", views: null, likes: [410, 260][i], comments: [22, 9][i], hist: [] }));
 const state = { title: "Creator Dashboard (demo)", timezone: "America/Los_Angeles", updateEveryMinutes: 60, generatedAt: now - 17 * 6e4,
   channels: channels.map(({ id, platform, name, url }) => ({ id, platform, name, url })), history, videos,
   goals: [{ channel: "yt-main", target: 15000 }, { channel: "tiktok", target: 60000 }], errors: [] };
 
 // Thumbnails: a plain placeholder (data: URL) so the demo works offline
 const ph = encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 9"><rect width="16" height="9" fill="#2a2a2a"/><path d="M6.5 3v3l2.6-1.5z" fill="#666"/></svg>');
-for (const v of state.videos["yt-main"]) v.thumb = "data:image/svg+xml," + ph;
+for (const v of Object.values(state.videos).flat()) v.thumb = "data:image/svg+xml," + ph;
 
 const dir = path.join(ROOT, "demo"); mkdirSync(dir, { recursive: true });
 const stateFile = path.join(ROOT, ".demo-state.json");   // kept outside the served folder
