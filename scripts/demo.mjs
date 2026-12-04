@@ -1,0 +1,47 @@
+// Builds demo/index.html with made-up numbers so you can try the dashboard.
+// Password: demo-password
+import { writeFileSync, mkdirSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import path from "node:path";
+import { ROOT, compactHistory } from "./lib.mjs";
+
+const now = Date.now(), HOUR = 36e5, DAY = 864e5;
+let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const channels = [
+  { id: "yt-main", platform: "youtube", name: "Demo YouTube", url: "https://www.youtube.com", start: 6200, perDay: 38, views: 1.9e6 },
+  { id: "tiktok", platform: "tiktok", name: "Demo TikTok", url: "https://www.tiktok.com", start: 31000, perDay: 140, views: 8.4e6 },
+  { id: "insta", platform: "instagram", name: "Demo Instagram", url: "https://www.instagram.com", start: 4100, perDay: 9 }
+];
+const history = {}, videos = {};
+for (const c of channels) {
+  const pts = []; let f = c.start, v = c.views || 0;
+  for (let t = now - 180 * DAY; t <= now; t += HOUR) {
+    const spike = rnd() < 0.004 ? c.perDay * (3 + rnd() * 8) : 0;   // the odd video that takes off
+    f += Math.max(-2, (c.perDay / 24) * (0.2 + rnd() * 1.6) + spike / 24 * 6 - (rnd() < 0.02 ? 3 : 0));
+    v += (c.perDay * 45 / 24) * (0.5 + rnd());
+    pts.push({ t, followers: Math.round(f), views: c.views ? Math.round(v) : undefined, posts: 100 });
+  }
+  history[c.id] = compactHistory(pts, now);
+}
+const titles = ["I tried building a desk in 24 hours", "The cheapest setup that actually works", "Answering your questions (Q&A)", "Why nobody talks about this tool",
+  "Day in the life: editing 3 videos", "My honest review after 6 months", "5 mistakes I made starting out", "Testing viral life hacks", "Room makeover on a budget", "Behind the scenes of my last video"];
+videos["yt-main"] = titles.map((title, i) => {
+  const published = now - (i * 3.2 + 0.4) * DAY - rnd() * DAY, age = (now - published) / DAY;
+  const views = Math.round((i === 2 ? 3.2 : 0.6 + rnd()) * 4200 * Math.min(1, Math.sqrt(age / 5)));
+  const hist = [];
+  for (let t = Math.max(published, now - 3 * DAY); t <= now; t += HOUR) hist.push({ t, views: Math.round(views * Math.min(1, Math.sqrt(((t - published) / DAY) / 5)) / Math.min(1, Math.sqrt(age / 5))) });
+  return { id: "demo" + i, title, published, thumb: "", url: "https://www.youtube.com", views, likes: Math.round(views * 0.045), comments: Math.round(views * 0.006), hist };
+});
+const state = { title: "Creator Dashboard (demo)", timezone: "America/Los_Angeles", updateEveryMinutes: 60, generatedAt: now - 17 * 6e4,
+  channels: channels.map(({ id, platform, name, url }) => ({ id, platform, name, url })), history, videos,
+  goals: [{ channel: "yt-main", target: 15000 }, { channel: "tiktok", target: 60000 }], errors: [] };
+
+// Thumbnails: a plain placeholder (data: URL) so the demo works offline
+const ph = encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 9"><rect width="16" height="9" fill="#2a2a2a"/><path d="M6.5 3v3l2.6-1.5z" fill="#666"/></svg>');
+for (const v of state.videos["yt-main"]) v.thumb = "data:image/svg+xml," + ph;
+
+const dir = path.join(ROOT, "demo"); mkdirSync(dir, { recursive: true });
+const stateFile = path.join(ROOT, ".demo-state.json");   // kept outside the served folder
+writeFileSync(stateFile, JSON.stringify(state));
+execFileSync(process.execPath, [path.join(ROOT, "scripts", "build.mjs")], { stdio: "inherit", env: { ...process.env, DASHBOARD_PASSWORD: "demo-password", OUT_DIR: dir, STATE_FILE: stateFile } });
+console.log("Open demo/index.html (serve it over http, e.g. `npx serve demo`). Password: demo-password");

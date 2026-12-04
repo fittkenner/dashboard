@@ -1,0 +1,14 @@
+{
+  "name": "creator-dashboard",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A private, encrypted, auto-updating stats dashboard for your social channels, hosted free on GitHub Pages.",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "fetch": "node scripts/fetch.mjs",
+    "build": "node scripts/build.mjs",
+    "update": "node scripts/fetch.mjs && node scripts/build.mjs",
+    "demo": "node scripts/demo.mjs"
+  }
+}
