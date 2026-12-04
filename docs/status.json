@@ -1,0 +1,29 @@
+{
+  "updated": "2026-12-04T16:05:59.654Z",
+  "channels": [
+    {
+      "id": "youtube",
+      "platform": "youtube",
+      "ok": false,
+      "error": "not connected yet: add the YOUTUBE_API_KEY secret"
+    },
+    {
+      "id": "tiktok",
+      "platform": "tiktok",
+      "ok": false,
+      "error": "not connected yet: add the TIKTOK_CLIENT_KEY and TIKTOK_CLIENT_SECRET secrets"
+    },
+    {
+      "id": "instagram",
+      "platform": "instagram",
+      "ok": false,
+      "error": "not connected yet: add the META_APP_ID, META_APP_SECRET and META_USER_TOKEN secrets"
+    },
+    {
+      "id": "facebook",
+      "platform": "facebook",
+      "ok": false,
+      "error": "not connected yet: add the META_APP_ID, META_APP_SECRET and META_USER_TOKEN secrets"
+    }
+  ]
+}
