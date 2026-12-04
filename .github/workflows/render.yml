@@ -1,0 +1,38 @@
+name: Make AI videos
+
+# Checks Studio for video orders every 5 minutes and makes them (scripts/render.mjs).
+# The repo is public, so these minutes are free. Logs only show order IDs and steps.
+on:
+  schedule:
+    - cron: "*/5 * * * *"       # GitHub may start it a few minutes late
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: render
+  cancel-in-progress: false
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      DASHBOARD_PASSWORD: ${{ secrets.DASHBOARD_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Anything to make?
+        id: check
+        run: node scripts/render.mjs --check
+      - name: Install ffmpeg
+        if: steps.check.outputs.waiting != '0' && steps.check.outputs.waiting != ''
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core > /dev/null
+      - name: Make the videos
+        if: steps.check.outputs.waiting != '0' && steps.check.outputs.waiting != ''
+        run: node scripts/render.mjs
