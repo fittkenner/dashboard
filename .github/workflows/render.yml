@@ -6,6 +6,11 @@ on:
   schedule:
     - cron: "*/5 * * * *"       # GitHub may start it a few minutes late
   workflow_dispatch:
+    inputs:
+      test_topic:
+        description: "Optional: order a test video about this topic first"
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -25,6 +30,11 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
+      - name: Test order
+        if: inputs.test_topic != ''
+        env:
+          TEST_TOPIC: ${{ inputs.test_topic }}
+        run: node scripts/render.mjs --order
       - name: Anything to make?
         id: check
         run: node scripts/render.mjs --check
