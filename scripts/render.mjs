@@ -108,7 +108,15 @@ async function make(job) {
       s.voice = duration(s.audio); s.dur = s.voice + (i === n - 1 ? 0.6 : 0.15);
       let img;
       try { img = await api("/ai/image", { method: "POST", body: { prompt: `${s.image}. Centered subject, cinematic, high detail, no text.` } }); }
-      catch (e) { if (i === 0) throw e; img = readFileSync(script.scenes[i - 1].img); }
+      catch (e) {
+        if (i > 0) img = readFileSync(script.scenes[i - 1].img);
+        else {
+          console.log(`::warning::Pictures unavailable (${String(e.message).slice(0, 160)}): using a plain background.`);
+          const g = path.join(dir, "bg.png");
+          run("ffmpeg", ["-y", "-f", "lavfi", "-i", `gradients=s=1080x1920:c0=0x0f2027:c1=0x2c5364:x0=0:y0=0:x1=1080:y1=1920:seed=${i}`, "-frames:v", "1", g]);
+          img = readFileSync(g);
+        }
+      }
       s.img = path.join(dir, `p${i}.img`); writeFileSync(s.img, img);
     }
 
