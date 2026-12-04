@@ -1,0 +1,47 @@
+name: Update dashboard
+
+on:
+  schedule:
+    - cron: "17 * * * *"        # every hour (GitHub may run it a few minutes late)
+  workflow_dispatch:
+    inputs:
+      manual:
+        description: 'Numbers for channels without an API, as JSON. Example: {"tiktok":{"followers":31250,"views":8400000}}'
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: dashboard
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Fetch the latest numbers
+        run: npm run fetch
+        env:
+          DASHBOARD_PASSWORD: ${{ secrets.DASHBOARD_PASSWORD }}
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+          INSTAGRAM_TOKEN: ${{ secrets.INSTAGRAM_TOKEN }}
+          FACEBOOK_TOKEN: ${{ secrets.FACEBOOK_TOKEN }}
+          MANUAL_STATS: ${{ inputs.manual }}
+      - name: Encrypt and build the page
+        run: npm run build
+        env:
+          DASHBOARD_PASSWORD: ${{ secrets.DASHBOARD_PASSWORD }}
+      - name: Publish
+        run: |
+          git config user.name "dashboard-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs
+          git diff --cached --quiet || git commit -m "Dashboard $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push
