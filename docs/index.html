@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#0b0b0b">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-y4+e6+nW1n93Ef+HyIQ1BXnI7UsVQA8nlseh0lq40w8='; style-src 'sha256-9mtNlNaGa4WT27PwjzZ3rV8qAbEP+0dqtv3i1cLSXu8='; img-src 'self' data: https://i.ytimg.com https://*.tiktokcdn.com https://*.tiktokcdn-us.com https://*.tiktokcdn-eu.com https://*.cdninstagram.com https://*.fbcdn.net; connect-src 'self' https://studio.samuelfitt02.workers.dev; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-1+gmgquF6YDL/D9KgVNyNDsWX1TQcpGl8vVT7UBjHIs='; style-src 'sha256-ZEVw2KkSDHKqFzcaUiuADXkxx8gJxPvcE4JkFKpBn2U='; img-src 'self' data: https://i.ytimg.com https://*.tiktokcdn.com https://*.tiktokcdn-us.com https://*.tiktokcdn-eu.com https://*.cdninstagram.com https://*.fbcdn.net; connect-src 'self' https://studio.samuelfitt02.workers.dev; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon.svg">
@@ -160,6 +160,43 @@
   #script-text { min-height: 50vh; font-size: 14px; }
   .versions { font-size: 13px; color: var(--text-2); display: grid; gap: 3px; margin-top: 6px; }
   .score { font-size: 40px; font-weight: 700; }
+
+  /* App navigation: tabs on top, a bottom bar on phones */
+  .views a { display: inline-flex; gap: 7px; align-items: center; }
+  .views svg { width: 18px; height: 18px; }
+  @media (max-width: 700px) {
+    .views { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; margin: 0; justify-content: space-around; background: color-mix(in srgb, var(--page) 92%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-top: 1px solid var(--grid); border-bottom: 0; padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); }
+    .views a { flex-direction: column; gap: 3px; font-size: 11px; padding: 4px 6px; border: 0; }
+    .views a[aria-current=page] { color: var(--s1); }
+    .views svg { width: 22px; height: 22px; }
+    main { padding-bottom: 96px; }
+  }
+  .stages { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; margin: 10px 0 8px; }
+  .stages span { height: 6px; border-radius: 3px; background: var(--grid); }
+  .stages span.done { background: var(--axis); } .stages span.now { background: var(--s2); }
+  .proj { border-left: 3px solid var(--s2); }
+  .proj.finished { border-left-color: var(--up); }
+  .status { display: flex; gap: 8px; align-items: center; font-size: 14px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--s2); flex: none; }
+  .dot.ok { background: var(--up); }
+  .panel { background: var(--sunken); border-radius: 12px; padding: 12px 14px; }
+  .thumbs { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+  .thumb-card { background: var(--surface-2); border: 2px solid transparent; border-radius: 12px; padding: 12px; cursor: pointer; text-align: left; font: inherit; color: inherit; }
+  .thumb-card[aria-pressed=true] { border-color: var(--s1); }
+  .thumb-card .big { font-weight: 800; font-size: 20px; text-transform: uppercase; margin-bottom: 6px; }
+  .cap { display: grid; gap: 6px; }
+  .cap + .cap { margin-top: 14px; }
+  .cap .pre { background: var(--sunken); border-radius: 10px; padding: 10px 12px; color: var(--text); }
+  .tr { display: grid; grid-template-columns: 120px 1fr auto; gap: 12px; align-items: center; background: var(--surface-2); border-radius: 12px; padding: 10px; }
+  .tr img { width: 120px; height: 68px; object-fit: cover; border-radius: 8px; background: var(--sunken); }
+  .tr img.short { width: 68px; height: 120px; justify-self: center; }
+  .tr a { color: var(--text); text-decoration: none; font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .tr .x { text-align: right; }
+  .tr .x .mult { font-size: 22px; font-weight: 800; color: var(--s2); }
+  .tr .x .mult.hot { color: var(--up); }
+  @media (max-width: 560px) { .tr { grid-template-columns: 96px 1fr; } .tr img { width: 96px; height: 54px; } .tr img.short { width: 54px; height: 96px; } .tr .x { grid-column: 1 / -1; display: flex; gap: 12px; align-items: baseline; justify-content: space-between; text-align: left; } }
+  label.field { display: grid; gap: 5px; font-size: 14px; }
+  label.field .note { font-size: 12px; }
   @media (max-width: 560px) { .vid { min-width: 220px; } .vid img { width: 72px; height: 40px; } .hero { grid-template-columns: 1fr; } main { padding-left: 14px; padding-right: 14px; } }
 </style>
 </head>
@@ -191,8 +228,11 @@
   </header>
 
   <nav class="views" aria-label="Sections">
-    <a href="#stats" id="nav-stats">Stats</a>
-    <a href="#studio" id="nav-studio">Studio</a>
+    <a href="#home" id="nav-home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Home</a>
+    <a href="#hub" id="nav-hub"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="m3 7 3-4h4l-3 4m6 0 3-4h4l-3 4"/></svg>Video Hub</a>
+    <a href="#trending" id="nav-trending"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg>Trending</a>
+    <a href="#studio" id="nav-studio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 4.6L18.5 9l-4.7 1.4L12 15l-1.8-4.6L5.5 9l4.7-1.4z"/><path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg><span id="nav-ai-label">AI</span></a>
+    <a href="#settings" id="nav-settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</a>
   </nav>
 
   <div id="view-studio" hidden>
@@ -266,7 +306,72 @@
     </div>
   </div>
 
+  <div id="view-hub" hidden>
+    <div class="card studio-off needs-studio" hidden></div>
+    <div class="has-studio">
+      <div id="hub-list-view">
+        <div class="row"><h2 class="grow-0">Video Hub</h2><div class="note">Your videos from idea to published. Orange waits for you; the AI does its part when you move to the next step.</div></div>
+        <section><h2>In progress</h2><div class="list" id="hub-active"></div></section>
+        <details class="card" id="hub-new">
+          <summary><strong>＋ New video</strong></summary>
+          <div class="form">
+            <input type="text" id="hn-title" placeholder="Video title or idea" aria-label="Video title">
+            <div class="row">
+              <select id="hn-platform" aria-label="Platform"><option value="youtube">YouTube video</option><option value="youtube shorts">YouTube Short</option><option value="tiktok">TikTok</option><option value="instagram reels">Instagram Reel</option><option value="facebook">Facebook</option></select>
+              <select id="hn-length" aria-label="Length"><option>30-60 seconds</option><option>1-3 minutes</option><option selected>8-10 minutes</option><option>15-20 minutes</option></select>
+              <select id="hn-lang" aria-label="Language"><option>English</option><option>Spanish</option></select>
+              <input type="date" id="hn-due" aria-label="Publish date (optional)">
+            </div>
+            <textarea id="hn-notes" rows="2" placeholder="Notes: angle, points to cover, who it's for (optional)" aria-label="Notes"></textarea>
+            <div class="row"><div class="note">Starts at the Idea step.</div><button class="btn primary" id="hn-create">Add video</button></div>
+            <div class="err" id="hn-err" role="alert"></div>
+          </div>
+        </details>
+        <section><h2>Published</h2><div class="list" id="hub-done"></div></section>
+      </div>
+      <div id="hub-project" hidden>
+        <div class="row"><button class="btn grow-0" id="hp-back">← Video Hub</button><span class="note" id="hp-meta"></span></div>
+        <h2 id="hp-title"></h2>
+        <div class="stages" id="hp-stages"></div>
+        <div class="status" id="hp-status"></div>
+        <div class="card form" id="hp-panel"></div>
+        <div class="err" id="hp-err" role="alert"></div>
+        <div class="row">
+          <button class="btn grow-0" id="hp-prev">← Previous step</button>
+          <button class="btn grow-0" id="hp-redo">Redo the AI part</button>
+          <button class="btn danger grow-0" id="hp-delete">Delete video</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="view-trending" hidden>
+    <div class="row"><h2 class="grow-0">Trending</h2><div class="note" id="tr-note"></div></div>
+    <div class="filters">
+      <div class="seg" id="tr-source"></div>
+      <div class="seg" id="tr-format"></div>
+    </div>
+    <div class="card studio-off" id="tr-setup" hidden></div>
+    <div class="list" id="tr-list"></div>
+  </div>
+
+  <div id="view-settings" hidden>
+    <h2>Settings</h2>
+    <div class="card studio-off needs-studio" hidden></div>
+    <div class="card form has-studio">
+      <label class="field">Your YouTube channel<input type="text" id="se-handle" placeholder="@yourhandle"><span class="note">Used for your stats (needs the YOUTUBE_API_KEY secret).</span></label>
+      <label class="field">Country for YouTube Trending<input type="text" id="se-region" placeholder="US" maxlength="2"><span class="note">Two letters: US, MX, ES, AR, CO…</span></label>
+      <label class="field">Your niche: up to 3 searches<input type="text" id="se-keywords" placeholder="desk setup, diy furniture, woodworking"><span class="note">Comma separated. Each search runs every 3 hours.</span></label>
+      <label class="field">Competitors to watch<textarea id="se-competitors" rows="5" placeholder="@channel1&#10;@channel2"></textarea><span class="note">One YouTube @handle per line. Their new videos are scored against their normal.</span></label>
+      <label class="field">Time zone<select id="se-tz"></select></label>
+      <label class="field">Your AI's name<input type="text" id="se-name" placeholder="AI"></label>
+      <div class="row"><div class="note">Changes reach the numbers at the next hourly update.</div><button class="btn primary" id="se-save">Save</button></div>
+      <div class="err" id="se-err" role="alert"></div>
+    </div>
+  </div>
+
   <div id="view-stats">
+  <div id="next-up"></div>
   <div class="filters" role="group" aria-label="Time range">
     <span class="muted">Range</span>
     <div class="seg" id="range"></div>
@@ -296,7 +401,7 @@
 
 <script>
 "use strict";
-const BOX = {"v":1,"it":600000,"salt":"Toyov+R664tyc9yUSsEeEQ==","iv":"jceydNP6mxZ26Rle","data":"pKhDcUOHQF9p9pYUkFo7fqqHbV2oZFl9YwTKHdYQzucMiNl+MN8/ou89bWZEToJK1AGNhnv2Ro30DLkc4+tXcFFh801Td1YCdY3ct8jj1RzFXwfTiDEYJYG2fgUsk8vLX9OVeYkE+RtvE6zyYhKGVXIUJRyFO67ii34RwmPCgm1+b6zxI4yWZ1TMHS5PMx48GkX7w4MXkFZxAsU0ejEcauarKWGi3G9oAyqURHRCOAWdarU5c9aw6AhyimTcdlr8FINyE2pjRZJkp45jUNe5bkJqW9oHuhSA5njdvlMmgBW5ljEvRhVs6WhP1aIWXopo4n7YycXvbNz3u5OnkEnrxtD2Uo7tWxNftMF2ThWv8BVqbTZ3QgZGlRqKiaiXAxwDiOvqeAS84MgvMcYitaZaGkvpb/u8Lb09qeHSgmSqaKzkEYpjSR+gLUDtxv0FPI2HD3F7Gq7f9FkScHUzVtdGgShd43VC+xi1IjkHirAxPbEa9+it/50qUY0reay5rQiHKytXi7zIHVEqBUM2cAhlgT+Qa9pR35EKv545KuRE4MfyIfwOIUqqjh8XBccnUWfYOIZjeuD1rgKs42szr1XF1jcV4v+5lzcjDSxgT+ay/5o4eo3QZh1gACyoUY9on/fLBngPvH1IeMHesg/T95Pc0nfrjQl++ZVeIAWVEYk25v3p1T075el1aJcwqjVUeg=="};
+const BOX = {"v":1,"it":600000,"salt":"Toyov+R664tyc9yUSsEeEQ==","iv":"3zZdxz3bWVijQcjs","data":"Nbbxfzt8H3NX9O1sI/V8Fjs+1iIdN2b30onEiC77o13u6z3oNZYiuAIEPdLqr+NbY74xl3vUNjxdqeftg5jlYxc9xuJmxDl2OHXlmpoU7mzfqUIR0z5ywtph/pdHttMscObyR7OO6Gb7CtPEBowosVg0C0Xp6S1j0XkLGfNbKvJzhMzkNMWU+hNEl75Zc1logWoCxRAl7wbPs5NnpmgNInUwP11vvMmKlgmhVgP1ul6HGgT3rcTWBp7l53Kt/Tjlkanwc/MQrOhIKQJcIQdikMJqZ+qSW+S11wEB8Jqz4hSneWkQO166hLJLtDFzb65RvAXmmPrUgxdvq3NvMVuihm0L5Zf+TiNYukk+YXJPtx+y/hhNRFNbzfO8IRIuZiDtxbEEE0YTo/ePoQyKKjTutTgAtf9waqmY6fCLfsYHZL0hpIB5nE0iWXwOC3JZzmFN1s7fWhMVAkxCOUz7JF0ARqY+q34ab9nkw6I3BxYc0KUxiuci4FJTLITPytm6AqSMK9Gcbi9HqBHCWDgeRp0fmApvw57HIA3k9bRWWNJYf/tJAq4UXFciApSMVgA0Be0CpAGgaxNqwWuvZJiipjGRkCStZAaXlxcS8sR7BhnqlsVetqXzzQS25i6iMYuAk35JS3l5CatUcCxqdRytEJE3mqFc1DHJvndEE0iaJgO1/dPIK+g4o5oYQKONPNYll4ndNaw0/5Z8WvvK3b1GXeMrFLvJu6ydJJ/wsD2OP7JWMGXz97vRDBsSzks9kDKhfgRFYoyVaj1HTO3Dl8wgQg=="};
 const DB_NAME = "creator-dashboard", KEY_NAME = "key";
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -684,6 +789,8 @@ function aiContext() {
   }
   const posts = videoRows().sort((a, b) => b.published - a.published).slice(0, 15);
   if (posts.length) lines.push("Latest posts:", ...posts.map(v => `- [${plat(v.channel.platform).label}] "${v.title}" · ${ago(v.published)} · ${v.views != null ? exactFmt(v.views) + " views" : exactFmt(v.likes || 0) + " likes"}${v.ratio != null ? ` · ${v.ratio.toFixed(1)}× the channel's typical post` : ""}`));
+  const hot = (D.trending?.niche || []).slice(0, 6);
+  if (hot.length) lines.push("Taking off in my niche right now:", ...hot.map(v => `- "${v.title}" (${v.channel}) · ${compact(v.views)} views in ${ago(v.published).replace(" ago", "")}${v.score ? ` · ${v.score}× ${v.scoreKind === "normal" ? "their normal" : "their subscribers"}` : ""}`));
   return lines.join("\n") || "No numbers yet.";
 }
 // Minimal, safe Markdown (headings, lists, bold, italics, code) built as DOM nodes
@@ -720,7 +827,7 @@ function drawStudio() {
   const on = !!D.studio?.url;
   $("studio-off").hidden = on; $("studio-on").hidden = !on;
   if (!on) {
-    $("studio-off").replaceChildren(el("strong", null, "Studio isn't connected yet."), el("p", "note", "Studio is your AI assistant for ideas and scripts. It runs on a free Cloudflare account: once the CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets are saved in GitHub, it sets itself up on the next update."));
+    $("studio-off").replaceChildren(el("strong", null, "Studio isn't connected yet."), el("p", "note", "Studio is your AI assistant for ideas and scripts. It runs on a free Cloudflare account: once the CLOUDFLARE_API_TOKEN secret is saved in GitHub, it sets itself up on the next update."));
     return;
   }
   const tabs = $("studio-tabs"); tabs.replaceChildren();
@@ -773,6 +880,9 @@ function drawIdeas() {
       if (i.platform && i.platform !== "any") for (const o of $("sc-platform").options) if (o.value.startsWith(i.platform)) { $("sc-platform").value = o.value; break; }
     });
     del.addEventListener("click", () => api("/ideas/" + i.id, "DELETE").then(r => { ST.ideas = r.ideas; drawIdeas(); }).catch(e => { $("idea-err").textContent = e.message; }));
+    const vid = el("button", "btn grow-0", "Make a video");
+    vid.addEventListener("click", () => { location.hash = "#hub"; $("hub-new").open = true; $("hn-title").value = i.title; $("hn-notes").value = i.notes || ""; $("hn-title").dataset.idea = i.id; $("hn-title").focus(); });
+    if (i.status !== "project") acts.append(vid);
     acts.append(write, del); it.append(acts); box.append(it);
   }
 }
@@ -842,12 +952,191 @@ $("tc-go").addEventListener("click", () => busy($("tc-go"), $("tc-err"), async (
   if (r.better?.length) { out.append(el("strong", null, "Stronger options")); const ul = el("ul"); for (const b of r.better) ul.append(el("li", null, b)); out.append(ul); }
 }));
 
-// Stats ⇄ Studio
+// ───────── Video Hub ─────────
+const STAGES = [["idea", "Idea"], ["script", "Script"], ["record", "Record"], ["edit", "Edit"], ["thumbnail", "Thumbnail"], ["publish", "Publish"], ["done", "Published"]];
+const NEXT_LABEL = { idea: "Start: write the script", script: "Approve script", record: "I recorded it", edit: "It's edited", thumbnail: "Use this thumbnail", publish: "I published it" };
+const WAITING = { idea: "Idea: waiting for your OK", script: "Script: waiting for your review", record: "Record: your turn to film", edit: "Edit: your turn to edit", thumbnail: "Thumbnail: pick one", publish: "Publish: copy the texts and post", done: "Published" };
+const HUB = { projects: null, open: null };
+function stageBar(stage) {
+  const bar = el("div", "stages");
+  for (let i = 0; i < 6; i++) bar.append(el("span", i < stage ? "done" : i === stage ? "now" : ""));
+  bar.setAttribute("aria-label", `Step ${Math.min(stage + 1, 6)} of 6`);
+  return bar;
+}
+function projectCard(pr) {
+  const st = STAGES[pr.stage][0], it = el("div", "item proj" + (st === "done" ? " finished" : "")), top = el("div", "item-top");
+  const open = el("button", "link", pr.title); open.addEventListener("click", () => openProject(pr.id));
+  top.append(open, el("span", "note", pr.due ? "Due " + pr.due : "No date"));
+  const status = el("div", "status"); status.append(el("span", "dot" + (st === "done" ? " ok" : "")), WAITING[st]);
+  it.append(top, stageBar(pr.stage), status);
+  if (st !== "done") { const b = el("button", "btn primary grow-0", st === "idea" ? "Start" : "Open"); b.addEventListener("click", () => openProject(pr.id)); const r = el("div", "row"); r.append(b); it.append(r); }
+  return it;
+}
+async function loadHub() {
+  try { HUB.projects = (await api("/projects")).projects; } catch (e) { HUB.projects = []; $("hn-err").textContent = e.message; }
+  drawHub(); drawNextUp();
+}
+function drawHub() {
+  const act = $("hub-active"), done = $("hub-done"); act.replaceChildren(); done.replaceChildren();
+  const ps = HUB.projects || [];
+  for (const pr of ps) (STAGES[pr.stage][0] === "done" ? done : act).append(projectCard(pr));
+  if (!act.children.length) act.append(el("div", "note", "Nothing in progress. Add a video below, or turn an idea from the AI tab into a video."));
+  if (!done.children.length) done.append(el("div", "note", "Nothing published yet."));
+}
+// Home: what's waiting for you
+function drawNextUp() {
+  const box = $("next-up"); box.replaceChildren();
+  const ps = (HUB.projects || []).filter(p => STAGES[p.stage][0] !== "done").slice(0, 3);
+  if (!ps.length) return;
+  box.append(el("h2", null, "Waiting for you"));
+  const list = el("div", "list"); for (const p of ps) list.append(projectCard(p)); box.append(list);
+}
+$("hn-create").addEventListener("click", () => busy($("hn-create"), $("hn-err"), async () => {
+  const title = $("hn-title").value.trim(); if (!title) { $("hn-err").textContent = "Write a title first."; return; }
+  const r = await api("/projects", "POST", { title, platform: $("hn-platform").value, length: $("hn-length").value, language: $("hn-lang").value, due: $("hn-due").value.trim() || null, notes: $("hn-notes").value, ideaId: $("hn-title").dataset.idea || null });
+  $("hn-title").value = ""; $("hn-notes").value = ""; $("hn-due").value = ""; delete $("hn-title").dataset.idea; $("hub-new").open = false;
+  await loadHub(); openProject(r.project.id);
+}));
+async function openProject(id) {
+  if (location.hash !== "#hub") location.hash = "#hub";
+  $("hp-err").textContent = "";
+  try { HUB.open = (await api("/projects/" + id)).project; drawProject(); scrollTo(0, 0); } catch (e) { $("hn-err").textContent = e.message; }
+}
+function copyBtn(text, label = "Copy") {
+  const b = el("button", "btn grow-0", label);
+  b.addEventListener("click", () => navigator.clipboard.writeText(text).then(() => { b.textContent = "Copied ✓"; setTimeout(() => { b.textContent = label; }, 1500); }));
+  return b;
+}
+async function drawProject() {
+  const pr = HUB.open;
+  $("hub-list-view").hidden = !!pr; $("hub-project").hidden = !pr;
+  if (!pr) return;
+  const st = STAGES[pr.stage][0];
+  $("hp-title").textContent = pr.title;
+  $("hp-meta").textContent = `${pr.platform} · ${pr.length} · ${pr.language}${pr.due ? " · due " + pr.due : ""}`;
+  $("hp-stages").replaceWith(Object.assign(stageBar(pr.stage), { id: "hp-stages" }));
+  const s = $("hp-status"); s.replaceChildren(el("span", "dot" + (st === "done" ? " ok" : "")), WAITING[st]);
+  $("hp-prev").hidden = pr.stage === 0; $("hp-redo").hidden = !["script", "record", "edit", "thumbnail", "publish"].includes(st);
+  const panel = $("hp-panel"); panel.replaceChildren();
+  const next = () => { const b = el("button", "btn primary grow-0", NEXT_LABEL[st]); b.addEventListener("click", () => advance(b)); return b; };
+  const row = (...xs) => { const r = el("div", "row"); r.append(...xs); return r; };
+  if (st === "idea") {
+    const notes = el("textarea"); notes.rows = 4; notes.value = pr.notes || ""; notes.placeholder = "Angle, points to cover, who it's for…"; notes.setAttribute("aria-label", "Notes");
+    const save = el("button", "btn grow-0", "Save notes");
+    save.addEventListener("click", () => busy(save, $("hp-err"), async () => { HUB.open = (await api("/projects/" + pr.id, "PUT", { notes: notes.value })).project; }));
+    panel.append(el("strong", null, "The idea"), notes, row(el("div", "note", "Next, the AI writes the full script (20–60 s)."), save, next()));
+  } else if (st === "script") {
+    let sc = null; try { sc = (await api("/scripts/" + pr.scriptId)).script; } catch {}
+    const text = sc ? sc.versions[sc.versions.length - 1].text : "The script isn't there: use “Redo the AI part”.";
+    const view = el("div", "panel"); view.append(md(text));
+    const edit = el("button", "btn grow-0", "Edit or ask for changes");
+    edit.addEventListener("click", () => { location.hash = "#studio"; ST.tab = "scripts"; drawStudio(); openScript(pr.scriptId); });
+    panel.append(el("strong", null, "Script"), view, row(edit, sc ? copyBtn(text) : el("span"), next()));
+  } else if (st === "record" || st === "edit") {
+    const plan = st === "record" ? pr.shotList : pr.editPlan, v = el("div", "panel"); v.append(md(plan || "Use “Redo the AI part” to make it."));
+    panel.append(el("strong", null, st === "record" ? "What to film" : "Editing plan"), v, row(plan ? copyBtn(plan) : el("span"), next()));
+  } else if (st === "thumbnail") {
+    const grid = el("div", "thumbs");
+    (pr.thumbs || []).forEach((t, i) => {
+      const c = el("button", "thumb-card"); c.setAttribute("aria-pressed", String(String(pr.thumbChoice) === String(i)));
+      c.append(el("div", "big", t.text || "—"), el("div", null, t.image), el("div", "note", t.why));
+      c.addEventListener("click", () => api("/projects/" + pr.id, "PUT", { thumbChoice: String(i) }).then(r => { HUB.open = r.project; drawProject(); }).catch(e => { $("hp-err").textContent = e.message; }));
+      grid.append(c);
+    });
+    panel.append(el("strong", null, "Thumbnail ideas: tap one"), grid, row(el("div", "note", "Make it in Canva or CapCut with the words and picture you chose."), next()));
+  } else if (st === "publish") {
+    const c = pr.captions || {}, add = (label, text) => { if (!text) return; const b = el("div", "cap"); b.append(row(el("strong", null, label), copyBtn(text)), el("div", "pre", text)); panel.append(b); };
+    panel.append(el("strong", null, "Ready to paste"));
+    if (c.youtube) { add("YouTube title", c.youtube.title); add("YouTube description", c.youtube.description); add("YouTube tags", c.youtube.tags); }
+    add("TikTok", c.tiktok); add("Instagram", c.instagram); add("Facebook", c.facebook);
+    panel.append(row(el("div", "note", "Post it on each app, then mark it as published."), next()));
+  } else {
+    panel.append(el("strong", null, "Published 🎉"), el("div", "note", "It's in the Published list. Its numbers show up on Home with the next update."));
+  }
+}
+async function advance(btn, kind = "next") {
+  const pr = HUB.open;
+  await busy(btn, $("hp-err"), async () => {
+    HUB.open = (await api(`/projects/${pr.id}/${kind}`, "POST", { context: aiContext() })).project;
+    await drawProject(); loadHub();
+  });
+}
+$("hp-back").addEventListener("click", () => { HUB.open = null; drawProject(); });
+$("hp-prev").addEventListener("click", () => advance($("hp-prev"), "back"));
+$("hp-redo").addEventListener("click", () => advance($("hp-redo"), "redo"));
+$("hp-delete").addEventListener("click", () => { if (confirm("Delete this video from the hub?")) api("/projects/" + HUB.open.id, "DELETE").then(() => { HUB.open = null; drawProject(); loadHub(); }).catch(e => { $("hp-err").textContent = e.message; }); });
+
+// ───────── Trending ─────────
+const TR = { source: "niche", format: "all" };
+function seg(id, options, key) {
+  const box = $(id); box.replaceChildren();
+  for (const [k, label] of options) { const b = el("button", null, label); b.setAttribute("aria-pressed", String(TR[key] === k)); b.addEventListener("click", () => { TR[key] = k; drawTrending(); }); box.append(b); }
+}
+function drawTrending() {
+  const t = D.trending;
+  seg("tr-source", [["niche", "Your niche"], ["popular", "YouTube " + (t?.region || "US")]], "source");
+  seg("tr-format", [["all", "All"], ["short", "Shorts"], ["long", "Long"]], "format");
+  const setup = $("tr-setup"), list = $("tr-list"); list.replaceChildren();
+  $("tr-note").textContent = t ? `Measured every hour · updated ${ago(t.updated)}` : "";
+  if (!t) { setup.hidden = false; setup.replaceChildren(el("strong", null, "Trending needs your YouTube key."), el("p", "note", "Save the YOUTUBE_API_KEY secret in GitHub; it is the same key your YouTube stats use.")); return; }
+  const rows = (TR.source === "niche" ? t.niche : t.popular).filter(v => TR.format === "all" || (TR.format === "short") === v.short);
+  setup.hidden = !(TR.source === "niche" && !t.niche.length);
+  if (!setup.hidden) {
+    const go = Object.assign(el("a", null, "Open Settings"), { href: "#settings" });
+    setup.replaceChildren(el("strong", null, "Tell it what your niche is."), el("p", "note", "In Settings add up to 3 searches and the competitor channels you want to watch. They show up here after the next hourly update."), go);
+  }
+  for (const v of rows.slice(0, 60)) {
+    const r = el("div", "tr"), img = el("img", v.short ? "short" : null), info = el("div"), x = el("div", "x");
+    img.src = v.thumb; img.alt = ""; img.loading = "lazy"; img.referrerPolicy = "no-referrer";
+    const a = Object.assign(el("a", null, v.title), { href: v.url, target: "_blank", rel: "noopener noreferrer" });
+    info.append(a, el("div", "note", `${v.channel} · ${ago(v.published)} · ${compact(v.views)} views${v.keyword ? " · “" + v.keyword + "”" : ""}`));
+    const use = el("button", "btn grow-0", "Use as idea");
+    use.addEventListener("click", () => busy(use, null, async () => {
+      ST.ideas = (await api("/ideas", "POST", { title: "Inspired by: " + v.title, notes: `${v.url}\n${v.channel} · ${compact(v.views)} views${v.score ? ` · ${v.score}× ${v.scoreKind === "normal" ? "their normal" : "their subscribers"}` : ""}` })).ideas;
+      use.textContent = "Added to Ideas ✓";
+    }));
+    if (D.studio?.url) { const rr = el("div", "row"); rr.append(use); info.append(rr); }
+    if (v.score != null && TR.source === "niche") { const m = el("div", "mult num" + (v.score >= 3 ? " hot" : ""), v.score + "×"); m.title = v.scoreKind === "normal" ? "Views compared with this channel's typical video" : "Views compared with the channel's subscribers"; x.append(m, el("div", "note", v.scoreKind === "normal" ? "their normal" : "their subs")); }
+    x.append(el("div", "note num", v.lastHour != null ? `+${compact(v.lastHour)} last hour` : `${compact(v.perHour)}/h avg`));
+    r.append(img, info, x); list.append(r);
+  }
+  if (!rows.length && setup.hidden) list.append(el("div", "note", "Nothing here yet."));
+}
+
+// ───────── Settings ─────────
+const ZONES = ["America/Los_Angeles", "America/Denver", "America/Phoenix", "America/Chicago", "America/New_York", "America/Mexico_City", "America/Tijuana", "America/Bogota", "America/Lima", "America/Argentina/Buenos_Aires", "America/Santiago", "Europe/Madrid", "Europe/London", "UTC"];
+async function drawSettings() {
+  const tz = $("se-tz");
+  if (!tz.options.length) for (const z of ZONES) tz.append(Object.assign(el("option", null, z.replace(/_/g, " ")), { value: z }));
+  let s = D.settings || {};
+  try { s = { ...s, ...(await api("/settings")).settings }; } catch (e) { $("se-err").textContent = e.message; }
+  $("se-handle").value = s.youtubeHandle || ""; $("se-region").value = s.region || "US";
+  $("se-keywords").value = (s.keywords || []).join(", "); $("se-competitors").value = (s.competitors || []).join("\n");
+  tz.value = s.timezone || D.timezone || "America/Los_Angeles"; $("se-name").value = s.assistantName || "";
+}
+$("se-save").addEventListener("click", () => busy($("se-save"), $("se-err"), async () => {
+  const r = await api("/settings", "PUT", { youtubeHandle: $("se-handle").value, region: $("se-region").value || "US", keywords: $("se-keywords").value, competitors: $("se-competitors").value, timezone: $("se-tz").value, assistantName: $("se-name").value });
+  D.settings = { ...D.settings, ...r.settings }; aiName();
+  $("se-save").textContent = "Saved ✓"; setTimeout(() => { $("se-save").textContent = "Save"; }, 1800);
+}));
+const aiName = () => { $("nav-ai-label").textContent = D.settings?.assistantName || "AI"; };
+
+// ───────── Navigation ─────────
+const VIEWS = ["home", "hub", "trending", "studio", "settings"];
 function route() {
-  const studio = location.hash === "#studio";
-  $("view-stats").hidden = studio; $("view-studio").hidden = !studio;
-  $("nav-stats").toggleAttribute("aria-current", !studio); $("nav-studio").toggleAttribute("aria-current", studio);
-  if (studio) { $("nav-studio").setAttribute("aria-current", "page"); drawStudio(); } else $("nav-stats").setAttribute("aria-current", "page");
+  const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : location.hash === "#stats" ? "home" : "home";
+  $("view-stats").hidden = v !== "home";
+  for (const k of VIEWS.slice(1)) $("view-" + k).hidden = v !== k;
+  for (const k of VIEWS) { const a = $("nav-" + k); if (k === v) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); }
+  const on = !!D.studio?.url;
+  for (const e of document.querySelectorAll(".needs-studio")) { e.hidden = on; if (!on) e.replaceChildren(el("strong", null, "Connect Studio first."), el("p", "note", "This part runs on your free Cloudflare account: save the CLOUDFLARE_API_TOKEN secret in GitHub and it sets itself up.")); }
+  for (const e of document.querySelectorAll(".has-studio")) e.hidden = !on;
+  if (v === "studio") drawStudio();
+  if (v === "trending") drawTrending();
+  if (v === "settings" && on) drawSettings();
+  if (v === "hub" && on && !HUB.projects) loadHub();
+  if (v !== "hub" && HUB.open) { HUB.open = null; drawProject(); }
+  scrollTo(0, 0);
 }
 addEventListener("hashchange", () => { if (D) route(); });
 
@@ -875,7 +1164,8 @@ function start(data) {
   D = data; TZ = data.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
   document.title = data.title || document.title; $("title").textContent = data.title || "Creator Dashboard";
   $("booting").hidden = true; $("lock").hidden = true; $("app").hidden = false;
-  drawAll(); route();
+  drawAll(); aiName(); route();
+  if (data.studio?.url) loadHub();
   setInterval(drawUpdated, 60000);
 }
 </script>
