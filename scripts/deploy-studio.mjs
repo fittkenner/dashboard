@@ -8,7 +8,9 @@ import path from "node:path";
 import { ROOT, studioToken } from "./lib.mjs";
 
 const gh = !!process.env.GITHUB_ACTIONS, warn = m => console.log((gh ? "::warning::" : "! ") + m);
-if (!process.env.CLOUDFLARE_API_TOKEN || !process.env.CLOUDFLARE_ACCOUNT_ID) { console.log("Studio: no Cloudflare secrets yet, skipping."); process.exit(0); }
+// The account ID lives in worker/wrangler.toml (it isn't secret); only the API token is a secret
+if (!process.env.CLOUDFLARE_API_TOKEN) { console.log((gh ? "::notice::" : "") + "Studio: waiting for the CLOUDFLARE_API_TOKEN secret."); process.exit(0); }
+if (!process.env.CLOUDFLARE_ACCOUNT_ID) delete process.env.CLOUDFLARE_ACCOUNT_ID;
 if (!process.env.DASHBOARD_PASSWORD) { warn("Studio: DASHBOARD_PASSWORD is missing."); process.exit(0); }
 
 const dir = path.join(ROOT, "worker"), file = path.join(ROOT, "studio.json");

@@ -4,6 +4,7 @@ name = "studio"
 main = "src/index.js"
 compatibility_date = "2026-11-01"
 workers_dev = true
+account_id = "ffac32dc0314d4e0aba552d97a207307"
 
 [ai]
 binding = "AI"
