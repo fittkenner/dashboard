@@ -79,6 +79,20 @@ For any channel, Actions → *Update dashboard* → *Run workflow*, and paste in
 {"tiktok": {"followers": 31250}}
 ```
 
+## Studio (AI ideas & scripts)
+
+The **Studio** tab is an AI assistant: chat about your channels, generate video ideas, have it write full scripts,
+revise them with notes, edit and approve them, and check titles. It runs on a free Cloudflare account
+(a Worker with Workers AI's free daily allowance and a Durable Object for storage) and deploys itself:
+
+1. Sign up at https://dash.cloudflare.com (free). Open **Workers & Pages** once and pick your `workers.dev` subdomain.
+2. Copy your **Account ID** (Workers & Pages overview, right side) → GitHub secret `CLOUDFLARE_ACCOUNT_ID`.
+3. My Profile → API Tokens → **Create Token** → template **Edit Cloudflare Workers** → create → GitHub secret `CLOUDFLARE_API_TOKEN`.
+4. The next update deploys `worker/` and connects it to the page. Its access token is derived from your dashboard password.
+
+The free AI allowance is about a few dozen scripts or chats a day and resets at 00:00 UTC. Models are tried in the
+order of `AI_MODELS` in `worker/wrangler.toml`.
+
 ## Try it locally
 
 ```bash

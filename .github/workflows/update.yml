@@ -3,7 +3,7 @@ name: Update dashboard
 on:
   push:
     branches: [main]
-    paths-ignore: ["docs/**", "vault.enc.json", "README.md"]
+    paths-ignore: ["docs/**", "vault.enc.json", "studio.json", "README.md"]
   schedule:
     - cron: "17 * * * *"        # every hour (GitHub may run it a few minutes late)
   workflow_dispatch:
@@ -29,6 +29,12 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
+      - name: Deploy the Studio backend (when it changed)
+        run: node scripts/deploy-studio.mjs
+        env:
+          DASHBOARD_PASSWORD: ${{ secrets.DASHBOARD_PASSWORD }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       - name: Fetch the latest numbers
         run: npm run fetch
         env:
@@ -52,7 +58,7 @@ jobs:
           git config user.name "dashboard-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add docs
-          if [ -f vault.enc.json ]; then git add vault.enc.json; fi
+          for f in vault.enc.json studio.json; do if [ -f $f ]; then git add $f; fi; done
           git diff --cached --quiet || git commit -m "Dashboard $(date -u +%Y-%m-%dT%H:%MZ)"
           git pull --rebase -q || true
           git push

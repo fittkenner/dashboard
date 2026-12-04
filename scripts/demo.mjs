@@ -39,7 +39,7 @@ videos["tiktok"] = ["Desk build in 60 seconds", "POV: your first sponsor email",
     hist: [{ t: now - DAY, views: Math.round(views * 0.8) }, { t: now, views }] };
 });
 videos["insta"] = ["Before / after of the desk", "New merch drop"].map((title, i) => ({ id: "ig" + i, title, published: now - (i * 4 + 2) * DAY, thumb: "", url: "https://www.instagram.com", views: null, likes: [410, 260][i], comments: [22, 9][i], hist: [] }));
-const state = { title: "Creator Dashboard (demo)", timezone: "America/Los_Angeles", updateEveryMinutes: 60, generatedAt: now - 17 * 6e4,
+const state = { studio: process.env.DEMO_STUDIO_URL ? { url: process.env.DEMO_STUDIO_URL, token: "demo-token" } : null, title: "Creator Dashboard (demo)", timezone: "America/Los_Angeles", updateEveryMinutes: 60, generatedAt: now - 17 * 6e4,
   channels: channels.map(({ id, platform, name, url }) => ({ id, platform, name, url })), history, videos,
   goals: [{ channel: "yt-main", target: 15000 }, { channel: "tiktok", target: 60000 }], errors: [] };
 

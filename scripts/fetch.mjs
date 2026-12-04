@@ -9,7 +9,7 @@
 //   instagram  same token as facebook; IDs are found automatically
 //   anything   MANUAL_STATS  JSON like {"tiktok":{"followers":12345,"views":678900}}  (overrides the API for that run)
 import { writeFileSync } from "node:fs";
-import { loadConfig, requirePassword, readPublishedState, compactHistory, readVault, writeVault, STATE_FILE } from "./lib.mjs";
+import { loadConfig, requirePassword, readPublishedState, compactHistory, readVault, writeVault, studioToken, readStudio, STATE_FILE } from "./lib.mjs";
 
 const GRAPH = `https://graph.facebook.com/${process.env.GRAPH_API_VERSION || "v24.0"}`;
 const YT = "https://www.googleapis.com/youtube/v3";
@@ -145,7 +145,7 @@ try { manual = JSON.parse(process.env.MANUAL_STATS || "{}"); } catch { console.e
 
 const state = {
   title: config.title, timezone: config.timezone, updateEveryMinutes: config.updateEveryMinutes ?? 60,
-  generatedAt: now, channels: [], history: prev?.history || {}, videos: prev?.videos || {}, goals: config.goals || [], errors: []
+  generatedAt: now, studio: readStudio()?.url ? { url: readStudio().url, token: studioToken(password) } : null, channels: [], history: prev?.history || {}, videos: prev?.videos || {}, goals: config.goals || [], errors: []
 };
 
 for (const ch of config.channels) {
