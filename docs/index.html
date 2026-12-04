@@ -1,0 +1,579 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0b0b0b">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ZmJNtOsyIKMFFvpwNL8IgirD4aE4irgoAXsroS2X6Vs='; style-src 'sha256-biEI/RqTr3HUWEbaD6J430RSai4WBftPIA5JMxKu/uE='; img-src 'self' data: https://i.ytimg.com https://*.tiktokcdn.com https://*.tiktokcdn-us.com https://*.tiktokcdn-eu.com https://*.cdninstagram.com https://*.fbcdn.net; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Creator Dashboard</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --page: #0b0b0b; --surface: #191919; --surface-2: #222222; --sunken: #121212;
+    --text: #efefef; --text-2: #9c9c9c; --grid: #303030; --axis: #474747; --ring: rgba(255,255,255,.10);
+    --up: #53c556; --down: #f07171; --warn: #fbb315; --focus: #84b9f3;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263;
+    --radius: 14px;
+    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--text); -webkit-font-smoothing: antialiased; }
+  [hidden] { display: none !important; }
+  button, input, select { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .num { font-variant-numeric: tabular-nums; }
+  .muted { color: var(--text-2); }
+
+  /* Lock screen */
+  #lock { min-height: 100dvh; display: grid; place-items: center; padding: 24px; }
+  #lock form { width: min(380px, 100%); background: var(--surface); border: 1px solid var(--ring); border-radius: 20px; padding: 32px 28px; display: grid; gap: 14px; }
+  #lock h1 { margin: 0; font-size: 22px; }
+  #lock p { margin: 0; }
+  #lock input[type=password] { width: 100%; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--axis); background: var(--sunken); font-size: 16px; }
+  #lock label { display: flex; gap: 8px; align-items: center; color: var(--text-2); font-size: 14px; }
+  .btn { border: 1px solid var(--axis); background: var(--surface-2); border-radius: 10px; padding: 8px 14px; cursor: pointer; }
+  .btn:hover { border-color: var(--text-2); }
+  .btn.primary { background: var(--s1); border-color: var(--s1); color: #fff; font-weight: 600; padding: 11px 14px; }
+  #lock-error { min-height: 1.5em; color: var(--down); font-size: 14px; }
+  #booting { min-height: 100dvh; display: grid; place-items: center; color: var(--text-2); }
+
+  /* App */
+  main { max-width: 1180px; margin: 0 auto; padding: max(20px, env(safe-area-inset-top)) 20px 60px; }
+  header.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+  header.top h1 { margin: 0; font-size: 22px; }
+  #updated { font-size: 13px; }
+  .tools { display: flex; gap: 8px; flex-wrap: wrap; }
+  .toggle[aria-pressed=true] { border-color: var(--s1); background: color-mix(in srgb, var(--s1) 22%, var(--surface-2)); }
+
+  .filters { display: flex; gap: 12px; align-items: center; margin: 4px 0 18px; flex-wrap: wrap; }
+  .seg { display: inline-flex; background: var(--surface); border: 1px solid var(--ring); border-radius: 10px; padding: 3px; }
+  .seg button { border: 0; background: none; padding: 6px 12px; border-radius: 7px; cursor: pointer; color: var(--text-2); }
+  .seg button[aria-pressed=true] { background: var(--surface-2); color: var(--text); box-shadow: inset 0 0 0 1px var(--axis); }
+
+  .card { background: var(--surface); border: 1px solid var(--ring); border-radius: var(--radius); padding: 18px 18px 14px; }
+  section { margin-top: 28px; }
+  section > h2 { font-size: 16px; margin: 0 0 12px; font-weight: 600; }
+
+  .hero { display: grid; grid-template-columns: auto 1fr; gap: 8px 28px; align-items: end; }
+  .hero .label { color: var(--text-2); font-size: 13px; }
+  .hero .big { font-size: clamp(40px, 7vw, 64px); font-weight: 700; line-height: 1; letter-spacing: -0.02em; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+  .chip { display: inline-flex; gap: 6px; align-items: baseline; background: var(--surface-2); border-radius: 999px; padding: 4px 11px; font-size: 13px; }
+  .chip .k { color: var(--text-2); }
+  .delta { font-weight: 600; }
+  .delta.up { color: var(--up); } .delta.down { color: var(--down); } .delta.flat { color: var(--text-2); }
+
+  .alert { border: 1px solid color-mix(in srgb, var(--warn) 50%, transparent); background: color-mix(in srgb, var(--warn) 9%, var(--surface)); border-radius: 12px; padding: 10px 14px; font-size: 14px; margin-top: 16px; }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; }
+  .ch-head { display: flex; justify-content: space-between; align-items: start; gap: 10px; }
+  .ch-name { display: flex; gap: 9px; align-items: center; font-weight: 600; }
+  .ch-name a { color: inherit; text-decoration: none; } .ch-name a:hover { text-decoration: underline; }
+  .swatch { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+  .ch-plat { color: var(--text-2); font-size: 13px; }
+  .ch-val { font-size: 30px; font-weight: 700; line-height: 1.1; margin-top: 6px; }
+  .ch-unit { color: var(--text-2); font-size: 13px; }
+  .ch-stats { display: flex; gap: 16px; font-size: 13px; margin: 8px 0 4px; flex-wrap: wrap; }
+
+  .chart { position: relative; margin-top: 6px; touch-action: pan-y; }
+  .chart svg { display: block; width: 100%; overflow: visible; }
+  .chart text { fill: var(--text-2); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .empty { color: var(--text-2); font-size: 13px; padding: 26px 0; text-align: center; }
+  details.table-view { margin-top: 6px; font-size: 13px; }
+  details.table-view summary { color: var(--text-2); cursor: pointer; width: fit-content; }
+  details.table-view .scroll { max-height: 240px; overflow: auto; margin-top: 6px; }
+  details.table-view table { width: 100%; border-collapse: collapse; }
+  details.table-view td, details.table-view th { padding: 3px 8px; text-align: right; border-bottom: 1px solid var(--grid); }
+  details.table-view th:first-child, details.table-view td:first-child { text-align: left; }
+
+  #tip { position: fixed; z-index: 10; pointer-events: none; background: #2a2a2a; border: 1px solid var(--axis); border-radius: 9px; padding: 7px 10px; font-size: 13px; box-shadow: 0 6px 20px rgba(0,0,0,.4); white-space: nowrap; }
+  #tip .t { color: var(--text-2); font-size: 12px; }
+  #tip .v { font-weight: 600; }
+
+  select { background: var(--surface-2); border: 1px solid var(--axis); border-radius: 9px; padding: 6px 10px; }
+
+  .goal { display: grid; gap: 6px; }
+  .goal + .goal { margin-top: 16px; }
+  .goal-top { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 14px; }
+  .track { height: 10px; background: var(--sunken); border-radius: 999px; overflow: hidden; box-shadow: inset 0 0 0 1px var(--ring); }
+  .fill { height: 100%; border-radius: 999px; }
+  .goal-note { color: var(--text-2); font-size: 13px; }
+
+  .videos { overflow-x: auto; padding: 4px 0; }
+  .videos table { width: 100%; border-collapse: collapse; min-width: 760px; }
+  .videos th { text-align: right; font-weight: 600; font-size: 12px; color: var(--text-2); padding: 10px 12px; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+  .videos th button { background: none; border: 0; color: inherit; font: inherit; cursor: pointer; padding: 0; }
+  .videos th[aria-sort] button { color: var(--text); }
+  .videos th:first-child { text-align: left; }
+  .videos td { padding: 10px 12px; border-bottom: 1px solid var(--grid); text-align: right; font-variant-numeric: tabular-nums; vertical-align: middle; }
+  .videos tr:last-child td { border-bottom: 0; }
+  .vid { display: flex; gap: 12px; align-items: center; text-align: left; min-width: 300px; }
+  .vid img { width: 96px; height: 54px; object-fit: cover; border-radius: 6px; background: var(--sunken); flex: none; }
+  .vid a { color: var(--text); text-decoration: none; font-weight: 500; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .vid a:hover { text-decoration: underline; }
+  .vid .sub { font-size: 12px; color: var(--text-2); display: flex; gap: 6px; align-items: center; margin-top: 2px; }
+  .badge { display: inline-block; border-radius: 6px; padding: 1px 7px; font-size: 12px; font-weight: 600; background: color-mix(in srgb, var(--up) 18%, transparent); color: var(--up); }
+  .badge.low { background: var(--surface-2); color: var(--text-2); font-weight: 500; }
+  footer { margin-top: 40px; color: var(--text-2); font-size: 12px; text-align: center; }
+  @media (max-width: 560px) { .vid { min-width: 220px; } .vid img { width: 72px; height: 40px; } .hero { grid-template-columns: 1fr; } main { padding-left: 14px; padding-right: 14px; } }
+</style>
+</head>
+<body>
+<div id="booting">Opening…</div>
+
+<div id="lock" hidden>
+  <form id="lock-form" autocomplete="off">
+    <h1>Creator Dashboard</h1>
+    <p class="muted">This dashboard is encrypted. Enter the password to open it.</p>
+    <input id="password" type="password" placeholder="Password" aria-label="Password" autocomplete="current-password" required>
+    <label><input id="remember" type="checkbox" checked> Remember on this device</label>
+    <button class="btn primary" type="submit">Unlock</button>
+    <div id="lock-error" role="alert"></div>
+  </form>
+</div>
+
+<main id="app" hidden>
+  <header class="top">
+    <div>
+      <h1 id="title"></h1>
+      <div id="updated" class="muted"></div>
+    </div>
+    <div class="tools">
+      <button class="btn toggle" id="exact" aria-pressed="false" title="Show full numbers instead of 12.4K">Exact numbers</button>
+      <button class="btn" id="refresh" title="Load the latest version of this page">Refresh</button>
+      <button class="btn" id="lock-btn" title="Forget the key on this device">Lock</button>
+    </div>
+  </header>
+
+  <div class="filters" role="group" aria-label="Time range">
+    <span class="muted">Range</span>
+    <div class="seg" id="range"></div>
+  </div>
+
+  <div class="card hero" id="hero"></div>
+  <div id="alerts"></div>
+
+  <section><h2>Channels</h2><div class="grid" id="channels"></div></section>
+
+  <section>
+    <h2>New followers per day</h2>
+    <div class="card">
+      <div class="filters"><label class="muted" for="daily-ch">Channel</label><select id="daily-ch"></select></div>
+      <div id="daily"></div>
+    </div>
+  </section>
+
+  <section id="goals-sec"><h2>Goals</h2><div class="card" id="goals"></div></section>
+
+  <section id="videos-sec"><h2>Latest posts</h2><div class="card videos" id="videos"></div></section>
+
+  <footer>Data is encrypted in this page and only opens with your password.</footer>
+</main>
+<div id="tip" role="status" hidden></div>
+
+<script>
+"use strict";
+const BOX = {"v":1,"it":600000,"salt":"Toyov+R664tyc9yUSsEeEQ==","iv":"d2W8UbUMGK6ljx/e","data":"vC0d08WUK7+LuJPFoVIzcaNhVLeg6x2HUoJZt4WrUD57Z8kgDbZ5pT3a3CJw0c9dUeVC2i9D3ThuKV9Ubm5hytDxFiKD8LTuHOUSdV1BJxLeoA14xyJkwMJ7ELYFtRzjx9SvPnujv3FVbjt1RJ3tKOjPz1H1F9RPdA8ovzkaBMAj7jwWSlXFrDiNLrL/A47dwOSiLgi8lqU0vj2V31k8Dd8S9BYsb1EmzXyPuJ4sJh43I7WPKzClbBN02fvyaeNIXf//wRsb4hWMdLje7YndHlQhDR7w0MogLZ92Ag+LoPikh27d/ml7Khq4bhcjr4ES5nTOX422gmzONv09PkWGJc0WhMv/+7AA3oVUQ9DSX2uouY6WeOqyRKw9A5xRfcckg75qQfFuQSluVW7C2pD80QkXbl/bFkgQCiKYoq8G45TbDlKRheckri3gGOycFpxgL1TBT6NO1FDTildpgqL3mqTO3YUk46G6oKWVXgl4Zlsx59l8Vl797icafF5F4SyVkxElqQmBZ/PLsaMFD11+GlK575l2XAmJBRaBpZPWwBpRwwFJOG7s+A/ATc41tGj2bmkfzA0i7w=="};
+const DB_NAME = "creator-dashboard", KEY_NAME = "key";
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const SVGNS = "http://www.w3.org/2000/svg";
+const sv = (tag, attrs) => { const e = document.createElementNS(SVGNS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
+const DAY = 864e5, HOUR = 36e5;
+
+// ───────── Preferences (this device only) ─────────
+const PREF = { exact: false, range: "30" };
+try { Object.assign(PREF, JSON.parse(localStorage.getItem("cd-prefs") || "{}")); } catch {}
+const savePrefs = () => { try { localStorage.setItem("cd-prefs", JSON.stringify(PREF)); } catch {} };
+
+// ───────── Numbers & dates ─────────
+const exactFmt = n => Math.round(n).toLocaleString("en-US");
+// Rounds down like the platforms do: 4,958 is "4.9K", never "5K" (which would look like a goal reached)
+function compact(n) {
+  if (n == null || !isFinite(n)) return "—";
+  const a = Math.abs(n), s = n < 0 ? "−" : "";
+  if (PREF.exact || a < 1000) return s + exactFmt(a);
+  const f = (v, u) => { const d = v < 100 ? 1 : 0, p = 10 ** d; let t = (Math.floor(v * p + 1e-9) / p).toFixed(d); if (t.endsWith(".0")) t = t.slice(0, -2); return s + t + u; };
+  return a < 1e6 ? f(a / 1e3, "K") : a < 1e9 ? f(a / 1e6, "M") : f(a / 1e9, "B");
+}
+const signed = n => n == null ? "—" : (n > 0 ? "+" : n < 0 ? "" : "±") + compact(n);
+let TZ = "UTC";
+const fmtDate = (t, o) => new Date(t).toLocaleString("en-US", { timeZone: TZ, ...o });
+const shortDate = t => fmtDate(t, { month: "short", day: "numeric" });
+const dateTime = t => fmtDate(t, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+function ago(t) {
+  const m = Math.round((Date.now() - t) / 6e4);
+  if (m < 1) return "just now"; if (m < 60) return m + " min ago";
+  const h = Math.round(m / 60); if (h < 48) return h + " h ago";
+  return Math.round(h / 24) + " days ago";
+}
+const dayKey = t => fmtDate(t, { year: "numeric", month: "2-digit", day: "2-digit" });
+
+// ───────── Unlocking ─────────
+const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+async function deriveKey(password) {
+  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveKey"]);
+  // Non-extractable: the browser can use it to open this page, but nobody can read it out
+  return crypto.subtle.deriveKey({ name: "PBKDF2", salt: b64(BOX.salt), iterations: BOX.it, hash: "SHA-256" }, base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+}
+async function openBox(key) {
+  const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64(BOX.iv) }, key, b64(BOX.data));
+  const stream = new Blob([plain]).stream().pipeThrough(new DecompressionStream("gzip"));
+  return JSON.parse(await new Response(stream).text());
+}
+function db(mode, fn) {
+  return new Promise(resolve => {
+    try {
+      const req = indexedDB.open(DB_NAME, 1);
+      req.onupgradeneeded = () => req.result.createObjectStore("keys");
+      req.onerror = () => resolve(null);
+      req.onsuccess = () => { const tx = req.result.transaction("keys", mode), q = fn(tx.objectStore("keys")); tx.oncomplete = () => resolve(q && q.result); tx.onerror = () => resolve(null); };
+    } catch { resolve(null); }
+  });
+}
+const savedKey = () => db("readonly", s => s.get(KEY_NAME));
+const saveKey = k => db("readwrite", s => s.put(k, KEY_NAME));
+const forgetKey = () => db("readwrite", s => s.delete(KEY_NAME));
+
+function showLock() { $("booting").hidden = true; $("lock").hidden = false; $("password").focus(); }
+$("lock-form").addEventListener("submit", async e => {
+  e.preventDefault();
+  $("lock-error").textContent = "Unlocking…";
+  try {
+    const key = await deriveKey($("password").value), data = await openBox(key);
+    if ($("remember").checked) await saveKey(key);
+    $("password").value = ""; $("lock-error").textContent = "";
+    start(data);
+  } catch { $("lock-error").textContent = "That password doesn't open this dashboard."; $("password").select(); }
+});
+$("lock-btn").addEventListener("click", async () => { await forgetKey(); location.reload(); });
+$("refresh").addEventListener("click", () => { location.href = location.pathname + "?v=" + Date.now(); });
+
+(async () => {
+  const key = await savedKey();
+  if (key) { try { return start(await openBox(key)); } catch { await forgetKey(); } }
+  showLock();
+})();
+if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+
+// ───────── Data helpers ─────────
+let D = null;
+const PLATFORM = {
+  youtube: { label: "YouTube", unit: "subscribers" }, tiktok: { label: "TikTok", unit: "followers" },
+  instagram: { label: "Instagram", unit: "followers" }, facebook: { label: "Facebook", unit: "followers" },
+  x: { label: "X", unit: "followers" }, twitch: { label: "Twitch", unit: "followers" }, threads: { label: "Threads", unit: "followers" }
+};
+const plat = p => PLATFORM[p] || { label: p, unit: "followers" };
+// Color follows the channel (its place in config.json), never its rank
+const colorOf = id => `var(--s${(D.channels.findIndex(c => c.id === id) % 8) + 1})`;
+const series = id => (D.history[id] || []).filter(p => p.followers != null).sort((a, b) => a.t - b.t);
+const valueAt = (pts, t) => { let v = null; for (const p of pts) { if (p.t <= t) v = p; else break; } return v; };
+function change(pts, ms) {
+  const last = pts[pts.length - 1]; if (!last) return null;
+  const then = valueAt(pts, last.t - ms);
+  // Only report a change when there is a snapshot close enough to the start of the window
+  if (!then || last.t - then.t < ms * 0.75) return null;
+  return last.followers - then.followers;
+}
+const rangeMs = () => PREF.range === "all" ? Infinity : +PREF.range * DAY;
+const inRange = pts => { const end = pts.length ? pts[pts.length - 1].t : 0, ms = rangeMs(); return pts.filter(p => end - p.t <= ms); };
+function dailyGains(pts) {
+  const last = new Map();
+  for (const p of pts) last.set(dayKey(p.t), p);
+  const days = [...last.values()], out = [];
+  for (let i = 1; i < days.length; i++) {
+    const gap = Math.round((days[i].t - days[i - 1].t) / DAY);
+    if (gap <= 1) out.push({ t: days[i].t, v: days[i].followers - days[i - 1].followers });
+  }
+  return out;
+}
+
+// ───────── Tooltip ─────────
+const TIP = $("tip");
+function showTip(x, y, title, value) {
+  TIP.replaceChildren(el("div", "t", title), el("div", "v num", value));
+  TIP.hidden = false;
+  const w = TIP.offsetWidth, h = TIP.offsetHeight;
+  TIP.style.left = Math.min(Math.max(8, x - w / 2), innerWidth - w - 8) + "px";
+  TIP.style.top = (y - h - 14 < 8 ? y + 18 : y - h - 14) + "px";
+}
+const hideTip = () => { TIP.hidden = true; };
+
+// ───────── Charts ─────────
+function niceTicks(min, max, count) {
+  if (min === max) { min -= 1; max += 1; }
+  const raw = (max - min) / count, mag = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => s >= raw);
+  const lo = Math.floor(min / step) * step, hi = Math.ceil(max / step) * step, ticks = [];
+  for (let v = lo; v <= hi + step / 2; v += step) ticks.push(+v.toFixed(10));
+  return ticks;
+}
+// Charts redraw themselves to their container's width
+const sized = new ResizeObserver(entries => { for (const e of entries) e.target._draw?.(); });
+function chartBox(draw, rows, headers) {
+  const box = el("div", "chart");
+  box._draw = () => { const w = Math.floor(box.clientWidth); if (w && w !== box._w) { box._w = w; box.replaceChildren(draw(w)); } };
+  sized.observe(box);
+  const wrap = el("div"); wrap.append(box);
+  if (rows.length) {
+    const det = el("details", "table-view"), sc = el("div", "scroll"), tb = el("table"), hr = el("tr");
+    det.append(el("summary", null, "Show as table"));
+    for (const h of headers) hr.append(el("th", null, h));
+    tb.append(hr);
+    for (const r of [...rows].reverse()) { const tr = el("tr"); r.forEach((c, i) => tr.append(el("td", i ? "num" : null, c))); tb.append(tr); }
+    sc.append(tb); det.append(sc); wrap.append(det);
+  }
+  return wrap;
+}
+const PAD = { l: 44, r: 10, t: 10, b: 22 };
+
+// A single-series line over time (followers). Not a zero-based area: a line can start where the data starts.
+function lineChart(pts, color, label) {
+  if (pts.length < 2) return el("div", "empty", pts.length ? "One snapshot so far — the line appears after the next update." : "No data yet.");
+  const draw = W => {
+    const H = 150, iw = W - PAD.l - PAD.r, ih = H - PAD.t - PAD.b;
+    const t0 = pts[0].t, t1 = pts[pts.length - 1].t, vs = pts.map(p => p.followers);
+    const ticks = niceTicks(Math.min(...vs), Math.max(...vs), 3), y0 = ticks[0], y1 = ticks[ticks.length - 1];
+    const X = t => PAD.l + (t1 === t0 ? iw / 2 : (t - t0) / (t1 - t0) * iw), Y = v => PAD.t + ih - (v - y0) / (y1 - y0 || 1) * ih;
+    const s = sv("svg", { width: W, height: H, role: "img", "aria-label": `${label}: ${compact(vs[0])} to ${compact(vs[vs.length - 1])}` });
+    for (const v of ticks) {
+      s.append(sv("line", { x1: PAD.l, x2: W - PAD.r, y1: Y(v), y2: Y(v), stroke: v === y0 ? "var(--axis)" : "var(--grid)", "stroke-width": 1 }));
+      const tx = sv("text", { x: PAD.l - 8, y: Y(v) + 4, "text-anchor": "end" }); tx.textContent = compact(v); s.append(tx);
+    }
+    for (const [t, a] of [[t0, "start"], [t1, "end"]]) { const tx = sv("text", { x: X(t), y: H - 4, "text-anchor": a }); tx.textContent = shortDate(t); s.append(tx); }
+    s.append(sv("path", { d: pts.map((p, i) => (i ? "L" : "M") + X(p.t).toFixed(1) + " " + Y(p.followers).toFixed(1)).join(""), fill: "none", stroke: color, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }));
+    const last = pts[pts.length - 1];
+    s.append(sv("circle", { cx: X(last.t), cy: Y(last.followers), r: 4, fill: color, stroke: "var(--surface)", "stroke-width": 2 }));
+    // Hover layer: crosshair + marker + tooltip, hit area is the whole plot
+    const cross = sv("line", { y1: PAD.t, y2: PAD.t + ih, stroke: "var(--text-2)", "stroke-width": 1, "stroke-dasharray": "3 3", visibility: "hidden" });
+    const dot = sv("circle", { r: 5, fill: color, stroke: "var(--surface)", "stroke-width": 2, visibility: "hidden" });
+    const hit = sv("rect", { x: PAD.l, y: 0, width: iw, height: H, fill: "transparent" });
+    s.append(cross, dot, hit);
+    const move = e => {
+      const r = s.getBoundingClientRect(), t = t0 + (e.clientX - r.left - PAD.l) / iw * (t1 - t0);
+      let p = pts[0]; for (const q of pts) if (Math.abs(q.t - t) < Math.abs(p.t - t)) p = q;
+      const x = X(p.t), y = Y(p.followers);
+      cross.setAttribute("x1", x); cross.setAttribute("x2", x); dot.setAttribute("cx", x); dot.setAttribute("cy", y);
+      cross.setAttribute("visibility", "visible"); dot.setAttribute("visibility", "visible");
+      showTip(r.left + x, r.top + y, dateTime(p.t), exactFmt(p.followers) + " " + label);
+    };
+    const leave = () => { cross.setAttribute("visibility", "hidden"); dot.setAttribute("visibility", "hidden"); hideTip(); };
+    hit.addEventListener("pointermove", move); hit.addEventListener("pointerdown", move); hit.addEventListener("pointerleave", leave);
+    return s;
+  };
+  return chartBox(draw, pts.map(p => [dateTime(p.t), exactFmt(p.followers)]), ["Time", label]);
+}
+
+// Daily gains: zero-based bars, rounded data end, 2px gaps
+function barChart(days, color, label) {
+  if (!days.length) return el("div", "empty", "Needs at least two days of snapshots.");
+  const draw = W => {
+    const H = 200, iw = W - PAD.l - PAD.r, ih = H - PAD.t - PAD.b, vs = days.map(d => d.v);
+    const ticks = niceTicks(Math.min(0, ...vs), Math.max(0, ...vs), 4), y0 = ticks[0], y1 = ticks[ticks.length - 1];
+    const Y = v => PAD.t + ih - (v - y0) / (y1 - y0 || 1) * ih, slot = iw / days.length, bw = Math.max(1, Math.min(28, slot - 2));
+    const s = sv("svg", { width: W, height: H, role: "img", "aria-label": `${label} per day` });
+    for (const v of ticks) {
+      s.append(sv("line", { x1: PAD.l, x2: W - PAD.r, y1: Y(v), y2: Y(v), stroke: v === 0 ? "var(--axis)" : "var(--grid)", "stroke-width": 1 }));
+      const tx = sv("text", { x: PAD.l - 8, y: Y(v) + 4, "text-anchor": "end" }); tx.textContent = compact(v); s.append(tx);
+    }
+    const every = Math.ceil(days.length / Math.max(1, Math.floor(iw / 64)));
+    days.forEach((d, i) => {
+      const x = PAD.l + i * slot + (slot - bw) / 2, top = Y(Math.max(0, d.v)), h = Math.max(Math.abs(Y(d.v) - Y(0)), d.v ? 1 : 0), r = Math.min(4, bw / 2, h);
+      // Square at the baseline, rounded at the data end
+      const up = d.v >= 0, yb = up ? top + h : top;
+      const path = up
+        ? `M${x} ${yb}V${top + r}Q${x} ${top} ${x + r} ${top}H${x + bw - r}Q${x + bw} ${top} ${x + bw} ${top + r}V${yb}Z`
+        : `M${x} ${yb}V${yb + h - r}Q${x} ${yb + h} ${x + r} ${yb + h}H${x + bw - r}Q${x + bw} ${yb + h} ${x + bw} ${yb + h - r}V${yb}Z`;
+      const bar = sv("path", { d: path, fill: color });
+      const hit = sv("rect", { x: PAD.l + i * slot, y: PAD.t, width: slot, height: ih, fill: "transparent" });
+      const on = () => { bar.setAttribute("opacity", ".75"); const b = s.getBoundingClientRect(); showTip(b.left + x + bw / 2, b.top + (up ? top : yb + h), fmtDate(d.t, { weekday: "short", month: "short", day: "numeric" }) + (dayKey(d.t) === dayKey(Date.now()) ? " (so far)" : ""), (d.v > 0 ? "+" : "") + exactFmt(d.v) + " " + label); };
+      const off = () => { bar.removeAttribute("opacity"); hideTip(); };
+      hit.addEventListener("pointerenter", on); hit.addEventListener("pointerdown", on); hit.addEventListener("pointerleave", off);
+      s.append(bar, hit);
+      if (i % every === 0) { const tx = sv("text", { x: x + bw / 2, y: H - 4, "text-anchor": "middle" }); tx.textContent = shortDate(d.t); s.append(tx); }
+    });
+    return s;
+  };
+  return chartBox(draw, days.map(d => [shortDate(d.t), (d.v > 0 ? "+" : "") + exactFmt(d.v)]), ["Day", "New " + label]);
+}
+
+// ───────── Pieces ─────────
+function deltaEl(n, tag = "span") {
+  const e = el(tag, "delta num " + (n == null || n === 0 ? "flat" : n > 0 ? "up" : "down"));
+  e.textContent = n == null ? "—" : (n > 0 ? "▲ " : n < 0 ? "▼ " : "") + signed(n);
+  if (n != null) e.title = (n > 0 ? "+" : "") + exactFmt(n);
+  return e;
+}
+function chip(k, n) { const c = el("span", "chip"); c.append(el("span", "k", k), deltaEl(n)); return c; }
+
+function drawHero() {
+  const hero = $("hero"), lasts = D.channels.map(c => series(c.id)).filter(p => p.length);
+  const total = lasts.reduce((a, p) => a + p[p.length - 1].followers, 0);
+  const sum = ms => { const v = lasts.map(p => change(p, ms)); return v.some(x => x == null) ? null : v.reduce((a, b) => a + b, 0); };
+  const left = el("div"); left.append(el("div", "label", "Total followers · all channels"));
+  const big = el("div", "big num", compact(total)); big.title = exactFmt(total); left.append(big);
+  const chips = el("div", "chips"); chips.append(chip("24 h", sum(DAY)), chip("7 days", sum(7 * DAY)), chip("30 days", sum(30 * DAY)));
+  hero.replaceChildren(left, chips);
+}
+
+function drawAlerts() {
+  const box = $("alerts"); box.replaceChildren();
+  const stale = Date.now() - D.generatedAt > (D.updateEveryMinutes || 60) * 6e4 * 3;
+  if (stale) box.append(el("div", "alert", `⚠ The data hasn't updated since ${dateTime(D.generatedAt)}. Check the GitHub Actions runs.`));
+  for (const e of D.errors || []) {
+    const ch = D.channels.find(c => c.id === e.channel);
+    box.append(el("div", "alert", `⚠ ${ch ? ch.name : e.channel}: couldn't update (${e.message}).`));
+  }
+}
+
+function drawChannels() {
+  const grid = $("channels"); grid.replaceChildren();
+  for (const c of D.channels) {
+    const pts = series(c.id), last = pts[pts.length - 1], card = el("div", "card"), head = el("div", "ch-head"), name = el("div", "ch-name");
+    const sw = el("span", "swatch"); sw.style.background = colorOf(c.id);
+    const nm = c.url ? Object.assign(el("a", null, c.name), { href: c.url, target: "_blank", rel: "noopener noreferrer" }) : el("span", null, c.name);
+    name.append(sw, nm); head.append(name, el("span", "ch-plat", plat(c.platform).label)); card.append(head);
+    const val = el("div", "ch-val num", last ? compact(last.followers) : "—"); if (last) val.title = exactFmt(last.followers);
+    card.append(val, el("div", "ch-unit", plat(c.platform).unit + (last ? " · " + ago(last.t) : "")));
+    const st = el("div", "ch-stats");
+    for (const [k, ms] of [["24 h", DAY], ["7 d", 7 * DAY], ["30 d", 30 * DAY]]) { const s = el("span"); s.append(el("span", "muted", k + " "), deltaEl(change(pts, ms))); st.append(s); }
+    if (last?.views != null) { const s = el("span"); s.append(el("span", "muted", "Total views "), el("span", "num", compact(last.views))); st.append(s); }
+    card.append(st, lineChart(inRange(pts), colorOf(c.id), plat(c.platform).unit));
+    grid.append(card);
+  }
+}
+
+function drawDaily() {
+  const sel = $("daily-ch");
+  if (!sel.options.length) {
+    for (const c of D.channels) sel.append(Object.assign(el("option", null, c.name), { value: c.id }));
+    sel.value = PREF.daily && D.channels.some(c => c.id === PREF.daily) ? PREF.daily : D.channels[0]?.id;
+    sel.addEventListener("change", () => { PREF.daily = sel.value; savePrefs(); drawDaily(); });
+  }
+  const c = D.channels.find(x => x.id === sel.value);
+  if (!c) return $("daily").replaceChildren();
+  const days = dailyGains(series(c.id)), end = days.length ? days[days.length - 1].t : 0;
+  $("daily").replaceChildren(barChart(days.filter(d => end - d.t <= rangeMs()), colorOf(c.id), plat(c.platform).unit));
+}
+
+function drawGoals() {
+  const goals = (D.goals || []).filter(g => D.channels.some(c => c.id === g.channel));
+  $("goals-sec").hidden = !goals.length;
+  const box = $("goals"); box.replaceChildren();
+  for (const g of goals) {
+    const c = D.channels.find(x => x.id === g.channel), pts = series(c.id), now = pts[pts.length - 1]?.followers ?? 0, pct = Math.min(1, now / g.target);
+    const row = el("div", "goal"), top = el("div", "goal-top"), left = el("span");
+    left.append(el("strong", null, c.name), el("span", "muted", ` · ${compact(g.target)} ${plat(c.platform).unit}`));
+    top.append(left, el("span", "num", `${exactFmt(now)} / ${exactFmt(g.target)} · ${Math.floor(pct * 100)}%`));
+    const track = el("div", "track"), fill = el("div", "fill");
+    fill.style.width = (pct * 100).toFixed(1) + "%"; fill.style.background = colorOf(c.id);
+    track.setAttribute("role", "progressbar"); track.setAttribute("aria-valuemin", 0); track.setAttribute("aria-valuemax", g.target); track.setAttribute("aria-valuenow", now); track.setAttribute("aria-label", c.name + " goal");
+    track.append(fill);
+    let note;
+    if (now >= g.target) note = "🎉 Goal reached!";
+    else {
+      const d30 = change(pts, 30 * DAY) ?? change(pts, 7 * DAY), span = change(pts, 30 * DAY) != null ? 30 : 7;
+      if (d30 == null) note = "Not enough history yet to estimate a date.";
+      else if (d30 <= 0) note = `No growth over the last ${span} days — no estimate.`;
+      else { const perDay = d30 / span, eta = Date.now() + (g.target - now) / perDay * DAY; note = `At the current pace (${signed(Math.round(perDay))}/day over ${span} days): around ${fmtDate(eta, { month: "short", day: "numeric", year: "numeric" })}.`; }
+    }
+    row.append(top, track, el("div", "goal-note", note));
+    box.append(row);
+  }
+}
+
+// ───────── Videos ─────────
+const VSORT = { key: "published", dir: -1 };
+const median = a => { const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length ? (s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2) : 0; };
+function videoRows() {
+  const rows = [];
+  for (const c of D.channels) {
+    const vids = D.videos?.[c.id] || [];
+    // Compare each video with the channel's typical video that is at least 3 days old
+    // Views where the platform gives them, likes otherwise (Instagram)
+    const metric = v => v.views ?? v.likes ?? null, known = vids.filter(v => metric(v) != null);
+    const base = median(known.filter(v => Date.now() - v.published > 3 * DAY).map(metric)) || median(known.map(metric));
+    for (const v of vids) {
+      const h = (v.hist || []).sort((a, b) => a.t - b.t), then = valueAt(h, (h[h.length - 1]?.t ?? 0) - DAY);
+      const last24 = then && h[h.length - 1].t - then.t >= DAY * 0.75 ? v.views - then.views : null;
+      rows.push({ ...v, channel: c, last24, ratio: base && metric(v) != null ? metric(v) / base : null });
+    }
+  }
+  return rows;
+}
+function drawVideos() {
+  const rows = videoRows();
+  $("videos-sec").hidden = !rows.length;
+  if (!rows.length) return;
+  rows.sort((a, b) => ((a[VSORT.key] ?? -Infinity) - (b[VSORT.key] ?? -Infinity)) * VSORT.dir);
+  const cols = [["title", "Post"], ["published", "Published"], ["views", "Views"], ["last24", "Last 24 h"], ["likes", "Likes"], ["comments", "Comments"], ["ratio", "Vs. typical"]]; const tipRatio = "Compared with this channel's median post (views; likes on Instagram)";
+  const t = el("table"), hr = el("tr");
+  for (const [k, label] of cols) {
+    const th = el("th");
+    if (k === "title") th.textContent = label;
+    else {
+      const b = el("button", null, label + (VSORT.key === k ? (VSORT.dir < 0 ? " ↓" : " ↑") : ""));
+      if (k === "ratio") b.title = tipRatio;
+      if (VSORT.key === k) th.setAttribute("aria-sort", VSORT.dir < 0 ? "descending" : "ascending");
+      b.addEventListener("click", () => { VSORT.dir = VSORT.key === k ? -VSORT.dir : -1; VSORT.key = k; drawVideos(); });
+      th.append(b);
+    }
+    hr.append(th);
+  }
+  const thead = el("thead"); thead.append(hr); t.append(thead);
+  const tb = el("tbody");
+  for (const v of rows.slice(0, 40)) {
+    const tr = el("tr"), td = el("td"), vid = el("div", "vid"), img = el("img"), txt = el("div");
+    img.alt = ""; img.loading = "lazy"; img.referrerPolicy = "no-referrer";
+    if (v.thumb) img.src = v.thumb; else img.src = "icon.svg";
+    img.addEventListener("error", () => { img.src = "icon.svg"; }, { once: true });
+    const a = Object.assign(el("a", null, v.title), { href: v.url, target: "_blank", rel: "noopener noreferrer" });
+    const sub = el("div", "sub"), sw = el("span", "swatch"); sw.style.background = colorOf(v.channel.id); sub.append(sw, v.channel.name + " · " + plat(v.channel.platform).label);
+    txt.append(a, sub); vid.append(img, txt); td.append(vid); tr.append(td);
+    const pub = el("td", null, ago(v.published)); pub.title = dateTime(v.published); tr.append(pub);
+    for (const k of ["views", "last24", "likes", "comments"]) { const c = el("td", "num", v[k] == null ? "—" : (k === "last24" ? "+" : "") + compact(v[k])); if (v[k] != null) c.title = exactFmt(v[k]); tr.append(c); }
+    const r = el("td");
+    if (v.ratio != null) r.append(el("span", "badge" + (v.ratio >= 1.5 ? "" : " low"), (v.ratio >= 1.5 ? "▲ " : "") + v.ratio.toFixed(1) + "×"));
+    tr.append(r); tb.append(tr);
+  }
+  t.append(tb);
+  $("videos").replaceChildren(t);
+}
+
+// ───────── Page ─────────
+function drawRange() {
+  const seg = $("range"); seg.replaceChildren();
+  for (const [k, label] of [["7", "7D"], ["30", "30D"], ["90", "90D"], ["365", "1Y"], ["all", "All"]]) {
+    const b = el("button", null, label); b.setAttribute("aria-pressed", String(PREF.range === k));
+    b.addEventListener("click", () => { PREF.range = k; savePrefs(); drawAll(); });
+    seg.append(b);
+  }
+}
+function drawUpdated() {
+  const next = D.generatedAt + (D.updateEveryMinutes || 60) * 6e4, mins = Math.round((next - Date.now()) / 6e4);
+  $("updated").textContent = `Updated ${ago(D.generatedAt)} · ${mins > 0 ? "next update in ~" + mins + " min" : "next update any minute"}`;
+  $("updated").title = dateTime(D.generatedAt);
+}
+function drawAll() {
+  $("exact").setAttribute("aria-pressed", String(PREF.exact));
+  drawRange(); drawUpdated(); drawHero(); drawAlerts(); drawChannels(); drawDaily(); drawGoals(); drawVideos();
+}
+$("exact").addEventListener("click", () => { PREF.exact = !PREF.exact; savePrefs(); drawAll(); });
+
+function start(data) {
+  D = data; TZ = data.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
+  document.title = data.title || document.title; $("title").textContent = data.title || "Creator Dashboard";
+  $("booting").hidden = true; $("lock").hidden = true; $("app").hidden = false;
+  drawAll();
+  setInterval(drawUpdated, 60000);
+}
+</script>
+</body>
+</html>
