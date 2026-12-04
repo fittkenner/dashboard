@@ -109,6 +109,13 @@ export class Store extends DurableObject {
     }
   }
 
+  async dropFiles(v) {
+    const keys = [];
+    for (let i = 0; i < (v.parts || 0); i++) keys.push(`vbin:${v.id}:file:${i}`);
+    for (let i = 0; i < (v.thumbParts || 0); i++) keys.push(`vbin:${v.id}:thumb:${i}`);
+    for (let i = 0; i < keys.length; i += 128) await this.ctx.storage.delete(keys.slice(i, i + 128));
+  }
+
   async makeScript(body) {
     const title = String(body.title || "").trim().slice(0, 200);
     const spec = { platform: body.platform || "youtube", length: body.length || "8-10 minutes", language: body.language || "English", brief: String(body.brief || "").slice(0, 3000) };
@@ -130,7 +137,8 @@ Add at the end 3 title options and a thumbnail idea.` }
 
   async fetch(req) {
     const url = new URL(req.url), p = url.pathname.replace(/\/+$/, ""), m = req.method;
-    const body = m === "POST" || m === "PUT" ? await req.json().catch(() => ({})) : {};
+    const binary = /^\/jobs\/[\w-]+\/(file|thumb)\/\d+$/.test(p);
+    const body = !binary && (m === "POST" || m === "PUT") ? await req.json().catch(() => ({})) : {};
     try {
       // Chat (the conversation is shared between your devices)
       if (p === "/chat" && m === "GET") return json({ messages: await this.get("chat", []) });
@@ -220,6 +228,90 @@ Answer ONLY with a JSON array: [{"title": "...", "hook": "first 3 seconds", "why
         return json({ script: s });
       }
 
+      // ───────── AI videos: you order, the cloud runner (GitHub Actions) makes them ─────────
+      if (p === "/videos" && m === "GET") {
+        const ids = await this.get("videos", []), all = await this.ctx.storage.get(ids.map(id => "video:" + id));
+        return json({ videos: ids.map(id => all.get("video:" + id)).filter(Boolean) });
+      }
+      if (p === "/videos" && m === "POST") {
+        const topic = String(body.topic || "").trim().slice(0, 500);
+        if (!topic) return json({ error: "tell it what the video is about" }, 400);
+        const v = { id: uid(), topic, language: body.language || "English", length: body.length || "30-45 seconds", style: String(body.style || "").slice(0, 300),
+          context: String(body.context || "").slice(0, 4000), status: "queued", step: "In line", pct: 0, t: Date.now(), updated: Date.now() };
+        await this.put("video:" + v.id, v);
+        await this.put("videos", [v.id, ...(await this.get("videos", []))].slice(0, 100));
+        return json({ video: v });
+      }
+      mm = p.match(/^\/videos\/([\w-]+)(?:\/(file|thumb|retry))?$/);
+      if (mm) {
+        const key = "video:" + mm[1], v = await this.get(key, null);
+        if (!v) return json({ error: "not found" }, 404);
+        if (mm[2] === "file" || mm[2] === "thumb") {
+          const n = mm[2] === "file" ? v.parts : v.thumbParts, prefix = `vbin:${v.id}:${mm[2]}:`;
+          if (!n) return json({ error: "not ready" }, 404);
+          const self = this;
+          const stream = new ReadableStream({ async start(c) { for (let i = 0; i < n; i++) { const b = await self.ctx.storage.get(prefix + i); if (b) c.enqueue(new Uint8Array(b)); } c.close(); } });
+          return new Response(stream, { headers: { "content-type": mm[2] === "file" ? "video/mp4" : "image/jpeg", "content-disposition": `inline; filename="${v.id}.${mm[2] === "file" ? "mp4" : "jpg"}"` } });
+        }
+        if (mm[2] === "retry" && m === "POST") { Object.assign(v, { status: "queued", step: "In line", pct: 0, error: null, claimedAt: null, updated: Date.now() }); await this.put(key, v); return json({ video: v }); }
+        if (m === "GET") return json({ video: v });
+        if (m === "DELETE") { await this.dropFiles(v); await this.ctx.storage.delete(key); await this.put("videos", (await this.get("videos", [])).filter(id => id !== v.id)); return json({ ok: true }); }
+        return json({ error: "not found" }, 404);
+      }
+
+      // The runner's side: take the next order, report progress, upload the result
+      if (p === "/jobs/next" && m === "POST") {
+        const ids = await this.get("videos", []), all = await this.ctx.storage.get(ids.map(id => "video:" + id));
+        const list = ids.map(id => all.get("video:" + id)).filter(Boolean).reverse();
+        const v = list.find(x => x.status === "queued") || list.find(x => x.status === "working" && Date.now() - (x.claimedAt || 0) > 40 * 60e3);
+        if (!v) return json({ job: null });
+        Object.assign(v, { status: "working", claimedAt: Date.now(), step: "Starting", pct: 2, updated: Date.now() });
+        await this.put("video:" + v.id, v);
+        return json({ job: v });
+      }
+      mm = p.match(/^\/jobs\/([\w-]+)\/(progress|done|fail)$/);
+      if (mm && m === "POST") {
+        const key = "video:" + mm[1], v = await this.get(key, null);
+        if (!v) return json({ error: "not found" }, 404);
+        if (mm[2] === "progress") Object.assign(v, pick(body, ["step"]), { pct: Math.max(0, Math.min(99, +body.pct || 0)), claimedAt: Date.now() });
+        if (mm[2] === "fail") Object.assign(v, { status: "failed", error: String(body.error || "failed").slice(0, 500), step: "Failed" });
+        if (mm[2] === "done") Object.assign(v, { status: "done", step: "Ready", pct: 100, title: String(body.title || v.topic).slice(0, 200), caption: String(body.caption || "").slice(0, 2200),
+          script: String(body.script || "").slice(0, 8000), duration: +body.duration || 0, size: +body.size || 0, parts: +body.parts || 0, thumbParts: +body.thumbParts || 0, done: Date.now() });
+        v.updated = Date.now(); await this.put(key, v);
+        return json({ video: v });
+      }
+      mm = p.match(/^\/jobs\/([\w-]+)\/(file|thumb)\/(\d+)$/);
+      if (mm && m === "PUT") {
+        const buf = await req.arrayBuffer();
+        if (buf.byteLength > 1.9 * 1024 * 1024) return json({ error: "chunk too big" }, 413);
+        await this.ctx.storage.put(`vbin:${mm[1]}:${mm[2]}:${mm[3]}`, buf);
+        return json({ ok: true });
+      }
+
+      // AI for the runner: text (JSON), voice (mp3) and pictures (jpeg/png)
+      if (p === "/ai/chat" && m === "POST") {
+        const a = await ask(this.env, (body.messages || []).slice(-20), { maxTokens: Math.min(+body.maxTokens || 1800, 3500), temperature: body.temperature ?? 0.8 });
+        return json({ text: a.text, model: a.model });
+      }
+      if (p === "/ai/tts" && m === "POST") {
+        const r = await this.env.AI.run(this.env.TTS_MODEL || "@cf/myshell-ai/melotts", { prompt: String(body.text || "").slice(0, 1500), lang: body.lang || "en" });
+        const bytes = await toBytes(r?.audio ?? r);
+        if (!bytes?.length) return json({ error: "no audio" }, 502);
+        return new Response(bytes, { headers: { "content-type": "audio/mpeg" } });
+      }
+      if (p === "/ai/image" && m === "POST") {
+        const models = (this.env.IMAGE_MODELS || "@cf/black-forest-labs/flux-1-schnell").split(",").map(s => s.trim());
+        let last;
+        for (const model of models) {
+          try {
+            const r = await this.env.AI.run(model, model.includes("flux") ? { prompt: String(body.prompt || "").slice(0, 2000), steps: 6 } : { prompt: String(body.prompt || "").slice(0, 2000), width: 768, height: 1344 });
+            const bytes = await toBytes(r?.image ?? r);
+            if (bytes?.length) return new Response(bytes, { headers: { "content-type": "image/" + (bytes[0] === 0x89 ? "png" : "jpeg"), "x-model": model } });
+          } catch (e) { last = e; }
+        }
+        return json({ error: "image failed: " + (last?.message || "no image") }, 502);
+      }
+
       // Settings you change from the dashboard (the hourly update reads them too)
       if (p === "/settings" && m === "GET") return json({ settings: await this.get("settings", {}) });
       if (p === "/settings" && m === "PUT") {
@@ -290,6 +382,15 @@ Answer ONLY with JSON: {"score": 7, "why": "one or two sentences", "better": ["3
       return json({ error: e.message || String(e) }, 500);
     }
   }
+}
+// Workers AI returns base64 strings, byte arrays or streams depending on the model
+async function toBytes(x) {
+  if (!x) return null;
+  if (typeof x === "string") { const bin = atob(x); const out = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i); return out; }
+  if (x instanceof Uint8Array) return x;
+  if (x instanceof ArrayBuffer) return new Uint8Array(x);
+  if (typeof x.getReader === "function") return new Uint8Array(await new Response(x).arrayBuffer());
+  return null;
 }
 const STAGES = ["idea", "script", "record", "edit", "thumbnail", "publish", "done"];
 const pick = (o, keys) => Object.fromEntries(keys.filter(k => o[k] !== undefined).map(k => [k, String(o[k]).slice(0, 2000)]));

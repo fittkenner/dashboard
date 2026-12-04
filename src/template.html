@@ -139,6 +139,11 @@
   .row > .btn, .row > .grow-0 { flex: 0 0 auto; }
   .btn:disabled { opacity: .55; cursor: progress; }
   .btn.danger { color: var(--down); }
+  .aivid { display: grid; grid-template-columns: 96px 1fr; gap: 12px; align-items: start; }
+  .aivid .thumb { width: 96px; height: auto; aspect-ratio: 9/16; border-radius: 10px; background: var(--surface-2); object-fit: cover; display: grid; place-items: center; overflow: hidden; }
+  .aivid video { width: 100%; max-width: 360px; aspect-ratio: 9/16; border-radius: 12px; background: #000; grid-column: 1 / -1; }
+  .bar { height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; } .bar > span { display: block; height: 100%; background: var(--s1); transition: width .4s; }
+  .aivid a.btn { text-decoration: none; color: inherit; }
   .note { color: var(--text-2); font-size: 13px; }
   .err { color: var(--down); font-size: 14px; min-height: 1.2em; }
   .chat { display: grid; gap: 10px; max-height: 60vh; overflow-y: auto; padding: 4px 2px 10px; }
@@ -328,6 +333,18 @@
     <div class="has-studio">
       <div id="hub-list-view">
         <div class="row"><h2 class="grow-0">Video Hub</h2><div class="note">Your videos from idea to published. Orange waits for you; the AI does its part when you move to the next step.</div></div>
+        <section class="card form" id="av">
+          <div class="row" id="av-head"></div>
+          <input type="text" id="av-topic" placeholder="What's the video about? e.g. 5 facts about octopuses nobody knows" aria-label="Video topic">
+          <div class="row">
+            <select id="av-lang" aria-label="Language"><option>English</option><option>Spanish</option></select>
+            <select id="av-length" aria-label="Length"><option>15-25 seconds</option><option selected>30-45 seconds</option><option>50-60 seconds</option></select>
+            <input type="text" id="av-style" placeholder="Style (optional): funny, dark mystery, calm…" aria-label="Style">
+          </div>
+          <div class="row"><div class="note">AI voice, AI pictures and subtitles, 9:16. It's made in the cloud (usually 5–20 min): you can close the app.</div><button class="btn primary" id="av-go">Make video</button></div>
+          <div class="err" id="av-err" role="alert"></div>
+          <div class="list" id="av-list"></div>
+        </section>
         <section><h2>In progress</h2><div class="list" id="hub-active"></div></section>
         <details class="card" id="hub-new">
           <summary><strong>＋ New video</strong></summary>
@@ -1043,6 +1060,62 @@ $("hn-create").addEventListener("click", () => busy($("hn-create"), $("hn-err"),
   $("hn-title").value = ""; $("hn-notes").value = ""; $("hn-due").value = ""; delete $("hn-title").dataset.idea; $("hub-new").open = false;
   await loadHub(); openProject(r.project.id);
 }));
+// ───────── AI videos: order one, the cloud makes it, watch/download it here ─────────
+const AV = { list: null, timer: null, urls: new Map() };
+async function blobOf(path) {
+  if (AV.urls.has(path)) return AV.urls.get(path);
+  const r = await fetch(D.studio.url.replace(/\/$/, "") + path, { cache: "no-store", headers: { authorization: "Bearer " + D.studio.token } });
+  if (!r.ok) throw new Error("Couldn't load the file (" + r.status + ")");
+  const u = URL.createObjectURL(await r.blob()); AV.urls.set(path, u); return u;
+}
+async function loadVideos() {
+  try { AV.list = (await api("/videos")).videos; } catch (e) { $("av-err").textContent = e.message; AV.list = AV.list || []; }
+  drawVideos2();
+  clearTimeout(AV.timer);
+  if (AV.list.some(v => v.status === "queued" || v.status === "working")) AV.timer = setTimeout(() => { if (location.hash === "#hub") loadVideos(); }, 20000);
+}
+function videoCard(v) {
+  const it = el("div", "item aivid"), th = el("div", "thumb"), info = el("div");
+  th.append(virusAvatar(48, v.status === "done" ? "" : "thinking"));
+  info.append(el("strong", null, v.title || v.topic));
+  if (v.status === "done") {
+    blobOf(`/videos/${v.id}/thumb`).then(u => { const i = el("img", "thumb"); i.src = u; i.alt = ""; th.replaceWith(i); }).catch(() => {});
+    info.append(el("div", "note", `${v.duration || "?"} s · ${(v.size / 1048576).toFixed(1)} MB · ${ago(v.done)}`));
+    const row = el("div", "row"), play = el("button", "btn primary grow-0", "▶ Watch"), dl = el("button", "btn grow-0", "Download"), del = el("button", "btn danger grow-0", "Delete");
+    play.addEventListener("click", () => busy(play, null, async () => {
+      const u = await blobOf(`/videos/${v.id}/file`), vid = el("video"); vid.controls = true; vid.playsInline = true; vid.src = u;
+      it.querySelector("video")?.remove(); it.append(vid); vid.play().catch(() => {});
+    }));
+    dl.addEventListener("click", () => busy(dl, null, async () => { const a = el("a"); a.href = await blobOf(`/videos/${v.id}/file`); a.download = (v.title || "video").replace(/[^\w\- ]+/g, "").trim().slice(0, 60) + ".mp4"; document.body.append(a); a.click(); a.remove(); }));
+    del.addEventListener("click", () => { if (confirm("Delete this video?")) busy(del, null, async () => { await api("/videos/" + v.id, "DELETE"); await loadVideos(); }); });
+    row.append(play, dl, copyBtn(`${v.title}\n\n${v.caption || ""}`, "Copy caption"), copyBtn(v.script || "", "Copy script"), del);
+    info.append(row);
+  } else if (v.status === "failed") {
+    info.append(el("div", "err", "Didn't work: " + (v.error || "unknown error")));
+    const row = el("div", "row"), again = el("button", "btn grow-0", "Try again"), del = el("button", "btn danger grow-0", "Delete");
+    again.addEventListener("click", () => busy(again, null, async () => { await api(`/videos/${v.id}/retry`, "POST", {}); await loadVideos(); }));
+    del.addEventListener("click", () => busy(del, null, async () => { await api("/videos/" + v.id, "DELETE"); await loadVideos(); }));
+    row.append(again, del); info.append(row);
+  } else {
+    const bar = el("div", "bar"), fill = el("span"); fill.style.width = Math.max(3, v.pct || 0) + "%"; bar.append(fill);
+    info.append(el("div", "note", v.status === "queued" ? `In line since ${ago(v.t)}: the cloud checks for new orders every few minutes` : v.step || "Working"), bar);
+    if (v.status === "queued") { const del = el("button", "btn grow-0", "Cancel"); del.addEventListener("click", () => busy(del, null, async () => { await api("/videos/" + v.id, "DELETE"); await loadVideos(); })); const row = el("div", "row"); row.append(del); info.append(row); }
+  }
+  it.append(th, info);
+  return it;
+}
+function drawVideos2() {
+  const head = $("av-head"), who = el("div");
+  who.append(el("strong", null, `Ask ${D.settings?.assistantName || "your AI"} for a video`), el("div", "note", "Faceless short, ready to post"));
+  head.replaceChildren(virusAvatar(44), who);
+  const list = $("av-list"); list.replaceChildren(...(AV.list || []).map(videoCard));
+}
+$("av-go").addEventListener("click", () => busy($("av-go"), $("av-err"), async () => {
+  const topic = $("av-topic").value.trim(); if (!topic) { $("av-err").textContent = "Write what the video is about."; return; }
+  await api("/videos", "POST", { topic, language: $("av-lang").value, length: $("av-length").value, style: $("av-style").value.trim(), context: aiContext().slice(0, 1500) });
+  $("av-topic").value = ""; $("av-style").value = "";
+  await loadVideos();
+}));
 async function openProject(id) {
   if (location.hash !== "#hub") location.hash = "#hub";
   $("hp-err").textContent = "";
@@ -1181,6 +1254,7 @@ function route() {
   if (v === "trending") drawTrending();
   if (v === "settings" && on) drawSettings();
   if (v === "hub" && on && !HUB.projects) loadHub();
+  if (v === "hub" && on) loadVideos();
   if (v !== "hub" && HUB.open) { HUB.open = null; drawProject(); }
   scrollTo(0, 0);
 }

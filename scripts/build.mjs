@@ -25,7 +25,7 @@ const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
 const style = html.match(/<style>([\s\S]*?)<\/style>/)[1];
 const csp = [
   "default-src 'none'", `script-src '${sha256(script)}'`, `style-src '${sha256(style)}'`,
-  "img-src 'self' data: https://i.ytimg.com https://*.tiktokcdn.com https://*.tiktokcdn-us.com https://*.tiktokcdn-eu.com https://*.cdninstagram.com https://*.fbcdn.net", `connect-src 'self'${state.studio?.url ? " " + new URL(state.studio.url).origin : ""}`, "manifest-src 'self'", "worker-src 'self'",
+  "img-src 'self' data: blob: https://i.ytimg.com https://*.tiktokcdn.com https://*.tiktokcdn-us.com https://*.tiktokcdn-eu.com https://*.cdninstagram.com https://*.fbcdn.net", `connect-src 'self'${state.studio?.url ? " " + new URL(state.studio.url).origin : ""}`, "media-src blob:", "manifest-src 'self'", "worker-src 'self'",
   "base-uri 'none'", "form-action 'none'", "object-src 'none'"
 ].join("; ");
 html = html.replace("__CSP__", csp);
