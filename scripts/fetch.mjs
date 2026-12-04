@@ -9,6 +9,7 @@
 //   instagram  same token as facebook; IDs are found automatically
 //   anything   MANUAL_STATS  JSON like {"tiktok":{"followers":12345,"views":678900}}  (overrides the API for that run)
 import { writeFileSync } from "node:fs";
+import { collectTrending } from "./trending.mjs";
 import { loadConfig, requirePassword, readPublishedState, compactHistory, readVault, writeVault, studioToken, readStudio, STATE_FILE } from "./lib.mjs";
 
 const GRAPH = `https://graph.facebook.com/${process.env.GRAPH_API_VERSION || "v24.0"}`;
@@ -143,6 +144,19 @@ await connectMeta(vault, config);
 let manual = {};
 try { manual = JSON.parse(process.env.MANUAL_STATS || "{}"); } catch { console.error("MANUAL_STATS is not valid JSON, ignoring it."); }
 
+// Settings saved from the dashboard (Settings screen) live in the Studio backend and win over config.json
+let settings = {};
+const studio = readStudio();
+if (studio?.url) {
+  try {
+    const r = await fetch(studio.url.replace(/\/$/, "") + "/settings", { headers: { authorization: "Bearer " + studioToken(password) } });
+    if (r.ok) settings = (await r.json()).settings || {};
+    else console.warn("Could not read settings from Studio: " + r.status);
+  } catch (e) { console.warn("Could not reach Studio: " + e.message); }
+}
+if (settings.timezone) config.timezone = settings.timezone;
+if (settings.youtubeHandle) for (const c of config.channels) if (c.platform === "youtube" && !c.youtubeChannelId) c.youtubeHandle = settings.youtubeHandle;
+
 const state = {
   title: config.title, timezone: config.timezone, updateEveryMinutes: config.updateEveryMinutes ?? 60,
   generatedAt: now, studio: readStudio()?.url ? { url: readStudio().url, token: studioToken(password) } : null, channels: [], history: prev?.history || {}, videos: prev?.videos || {}, goals: config.goals || [], errors: []
@@ -175,6 +189,16 @@ for (const ch of config.channels) {
   state.history[ch.id] = compactHistory(hist, now);
   state.channels.push(entry);
 }
+// Trending (needs only the YouTube key)
+if (process.env.YOUTUBE_API_KEY) {
+  try {
+    const { trending, warnings } = await collectTrending({ key: process.env.YOUTUBE_API_KEY, settings, prev: prev?.trending, now });
+    state.trending = trending;
+    for (const w of warnings) { console.warn((process.env.GITHUB_ACTIONS ? "::warning::" : "") + "Trending: " + w); state.errors.push({ channel: "trending", message: w, t: now }); }
+  } catch (e) { console.warn("Trending failed: " + e.message); state.trending = prev?.trending || null; }
+} else state.trending = null;
+state.settings = { region: settings.region || "US", keywords: settings.keywords || [], competitors: settings.competitors || [], youtubeHandle: settings.youtubeHandle || "", assistantName: settings.assistantName || "" };
+
 // Channels removed from config.json drop out of the dashboard
 for (const k of Object.keys(state.history)) if (!config.channels.some(c => c.id === k)) { delete state.history[k]; delete state.videos[k]; }
 // Warn a month before the TikTok login runs out

@@ -40,7 +40,7 @@ export default {
 };
 
 // ───────── AI ─────────
-const SYSTEM = `You are Studio, the creative assistant of a content creator who posts on YouTube, TikTok, Instagram and Facebook.
+const SYSTEM = `You are the creative assistant of a content creator who posts on YouTube, TikTok, Instagram and Facebook.
 You help with video ideas, hooks, titles and scripts, and you read their channel numbers to give concrete advice.
 Be direct and practical. Reply in the language the creator writes in, unless they ask for another one.`;
 
@@ -81,6 +81,52 @@ function parseJSON(text) {
 export class Store extends DurableObject {
   async get(k, d) { return (await this.ctx.storage.get(k)) ?? d; }
   async put(k, v) { await this.ctx.storage.put(k, v); }
+
+  // What the AI does when a project enters a stage (or when you ask it to redo it)
+  async stageWork(pr, body, redo) {
+    const stage = STAGES[pr.stage], sys = { role: "system", content: SYSTEM + context(body.context) };
+    const about = `Video: "${pr.title}" · ${pr.platform} · ${pr.length} · language: ${pr.language}${pr.notes ? "\nNotes: " + pr.notes : ""}`;
+    const script = pr.scriptId ? await this.get("script:" + pr.scriptId, null) : null, text = script?.versions.at(-1).text || "";
+    if (stage === "script" && (!pr.scriptId || redo)) {
+      const sc = await this.makeScript({ title: pr.title, platform: pr.platform, length: pr.length, language: pr.language, brief: pr.notes, ideaId: pr.ideaId, projectId: pr.id, context: body.context });
+      pr.scriptId = sc.id;
+    }
+    if (stage === "record" && (!pr.shotList || redo)) {
+      pr.shotList = (await ask(this.env, [sys, { role: "user", content: `${about}\n\nScript:\n${text}\n\nMake a short recording checklist in Markdown: the shots to film (A-roll and B-roll), props, and tips to film it fast on a phone. Write it in ${pr.language}.` }])).text;
+    }
+    if (stage === "edit" && (!pr.editPlan || redo)) {
+      pr.editPlan = (await ask(this.env, [sys, { role: "user", content: `${about}\n\nScript:\n${text}\n\nWrite an editing plan in Markdown: the cut order with rough timings, where to put B-roll, on-screen text, music/sound effects, the pacing for the first 3 seconds, and the export settings for ${pr.platform}. Write it in ${pr.language}.` }])).text;
+    }
+    if (stage === "thumbnail" && (!pr.thumbs || redo)) {
+      const a = await ask(this.env, [sys, { role: "user", content: `${about}\n\nGive me 3 thumbnail concepts. Answer ONLY with JSON: [{"text": "max 4 words on the image", "image": "what the picture shows", "why": "why people click"}]. Write them in ${pr.language}.` }], { temperature: 0.9 });
+      const list = parseJSON(a.text);
+      pr.thumbs = Array.isArray(list) ? list.slice(0, 3).map(x => ({ text: String(x.text || ""), image: String(x.image || ""), why: String(x.why || "") })) : [{ text: "", image: a.text, why: "" }];
+    }
+    if (stage === "publish" && (!pr.captions || redo)) {
+      const a = await ask(this.env, [sys, { role: "user", content: `${about}\n\nScript:\n${text.slice(0, 6000)}\n\nWrite what to paste when publishing. Answer ONLY with JSON:
+{"youtube": {"title": "...", "description": "with 3 hashtags at the end", "tags": "comma separated"}, "tiktok": "caption with hashtags", "instagram": "caption with hashtags", "facebook": "post text"}. Write it in ${pr.language}.` }], { maxTokens: 1500 });
+      pr.captions = parseJSON(a.text) || { tiktok: a.text };
+    }
+  }
+
+  async makeScript(body) {
+    const title = String(body.title || "").trim().slice(0, 200);
+    const spec = { platform: body.platform || "youtube", length: body.length || "8-10 minutes", language: body.language || "English", brief: String(body.brief || "").slice(0, 3000) };
+    const a = await ask(this.env, [
+      { role: "system", content: SYSTEM + context(body.context) },
+      { role: "user", content: `Write a complete video script.
+Title: ${title}
+Platform: ${spec.platform} · Length: ${spec.length} · Language: ${spec.language}
+${spec.brief ? "What I want: " + spec.brief : ""}
+Format it in Markdown: a strong HOOK (first seconds), then the sections with what I say (spoken lines) and [B-ROLL / ON SCREEN] notes, and a closing with a call to action.
+Add at the end 3 title options and a thumbnail idea.` }
+    ], { maxTokens: 3000 });
+    const sc = { id: uid(), title, ideaId: body.ideaId || null, projectId: body.projectId || null, ...spec, status: "draft", t: Date.now(), updated: Date.now(), versions: [{ t: Date.now(), by: "ai", note: "First draft", text: a.text, model: a.model }] };
+    await this.put("script:" + sc.id, sc);
+    await this.put("scripts", [sc.id, ...(await this.get("scripts", []))]);
+    if (body.ideaId) await this.put("ideas", (await this.get("ideas", [])).map(i => i.id === body.ideaId ? { ...i, status: "script" } : i));
+    return sc;
+  }
 
   async fetch(req) {
     const url = new URL(req.url), p = url.pathname.replace(/\/+$/, ""), m = req.method;
@@ -141,23 +187,8 @@ Answer ONLY with a JSON array: [{"title": "...", "hook": "first 3 seconds", "why
         return json({ scripts: ids.map(id => all.get("script:" + id)).filter(Boolean).map(s => ({ ...s, versions: undefined, words: words(s.versions.at(-1)?.text) })) });
       }
       if (p === "/scripts" && m === "POST") {
-        const title = String(body.title || "").trim().slice(0, 200);
-        if (!title) return json({ error: "the script needs a title" }, 400);
-        const spec = { platform: body.platform || "youtube", length: body.length || "8-10 minutes", language: body.language || "English", brief: String(body.brief || "").slice(0, 3000) };
-        const a = await ask(this.env, [
-          { role: "system", content: SYSTEM + context(body.context) },
-          { role: "user", content: `Write a complete video script.
-Title: ${title}
-Platform: ${spec.platform} · Length: ${spec.length} · Language: ${spec.language}
-${spec.brief ? "What I want: " + spec.brief : ""}
-Format it in Markdown: a strong HOOK (first seconds), then the sections with what I say (spoken lines) and [B-ROLL / ON SCREEN] notes, and a closing with a call to action.
-Add at the end 3 title options and a thumbnail idea.` }
-        ], { maxTokens: 3000 });
-        const s = { id: uid(), title, ideaId: body.ideaId || null, ...spec, status: "draft", t: Date.now(), updated: Date.now(), versions: [{ t: Date.now(), by: "ai", note: "First draft", text: a.text, model: a.model }] };
-        await this.put("script:" + s.id, s);
-        await this.put("scripts", [s.id, ...(await this.get("scripts", []))]);
-        if (body.ideaId) await this.put("ideas", (await this.get("ideas", [])).map(i => i.id === body.ideaId ? { ...i, status: "script" } : i));
-        return json({ script: s });
+        if (!String(body.title || "").trim()) return json({ error: "the script needs a title" }, 400);
+        return json({ script: await this.makeScript(body) });
       }
       mm = p.match(/^\/scripts\/([\w-]+)(\/revise)?$/);
       if (mm) {
@@ -189,6 +220,57 @@ Add at the end 3 title options and a thumbnail idea.` }
         return json({ script: s });
       }
 
+      // Settings you change from the dashboard (the hourly update reads them too)
+      if (p === "/settings" && m === "GET") return json({ settings: await this.get("settings", {}) });
+      if (p === "/settings" && m === "PUT") {
+        const cur = await this.get("settings", {}), list = v => (Array.isArray(v) ? v : String(v || "").split(/[\n,]+/)).map(x => String(x).trim()).filter(Boolean).slice(0, 60);
+        const next = { ...cur };
+        for (const k of ["youtubeHandle", "region", "timezone", "assistantName", "language"]) if (body[k] !== undefined) next[k] = String(body[k]).trim().slice(0, 100);
+        if (body.keywords !== undefined) next.keywords = list(body.keywords).slice(0, 3);
+        if (body.competitors !== undefined) next.competitors = list(body.competitors);
+        next.updated = Date.now();
+        await this.put("settings", next);
+        return json({ settings: next });
+      }
+
+      // ───────── Video Hub: one project per video, stage by stage ─────────
+      // Stages: idea → script → record → edit → thumbnail → publish → done.
+      // "waiting" means it needs you; the AI does its part when a stage starts.
+      if (p === "/projects" && m === "GET") {
+        const ids = await this.get("projects", []), all = await this.ctx.storage.get(ids.map(id => "project:" + id));
+        return json({ projects: ids.map(id => all.get("project:" + id)).filter(Boolean) });
+      }
+      if (p === "/projects" && m === "POST") {
+        const title = String(body.title || "").trim().slice(0, 200);
+        if (!title) return json({ error: "the video needs a title" }, 400);
+        const pr = { id: uid(), title, ideaId: body.ideaId || null, notes: String(body.notes || "").slice(0, 3000), platform: body.platform || "youtube",
+          length: body.length || "8-10 minutes", language: body.language || "English", due: body.due || null, stage: 0, t: Date.now(), updated: Date.now(), log: [] };
+        await this.put("project:" + pr.id, pr);
+        await this.put("projects", [pr.id, ...(await this.get("projects", []))]);
+        if (body.ideaId) await this.put("ideas", (await this.get("ideas", [])).map(i => i.id === body.ideaId ? { ...i, status: "project" } : i));
+        return json({ project: pr });
+      }
+      mm = p.match(/^\/projects\/([\w-]+)(?:\/(next|back|redo))?$/);
+      if (mm) {
+        const key = "project:" + mm[1], pr = await this.get(key, null);
+        if (!pr) return json({ error: "not found" }, 404);
+        if (m === "GET") return json({ project: pr });
+        if (m === "DELETE") {
+          await this.ctx.storage.delete(key);
+          await this.put("projects", (await this.get("projects", [])).filter(id => id !== pr.id));
+          return json({ ok: true });
+        }
+        if (m === "PUT") Object.assign(pr, pick(body, ["title", "notes", "due", "platform", "length", "language", "recordNotes", "editNotes", "thumbChoice", "published"]));
+        else if (mm[2] === "back") pr.stage = Math.max(0, pr.stage - 1);
+        else if (mm[2] === "next" || mm[2] === "redo") {
+          if (mm[2] === "next") { pr.log.push({ t: Date.now(), stage: STAGES[pr.stage], note: "Done" }); pr.stage = Math.min(STAGES.length - 1, pr.stage + 1); }
+          await this.stageWork(pr, body, mm[2] === "redo");
+        }
+        pr.updated = Date.now(); pr.log = pr.log.slice(-50);
+        await this.put(key, pr);
+        return json({ project: pr });
+      }
+
       // Title check
       if (p === "/titles/check" && m === "POST") {
         const title = String(body.title || "").trim().slice(0, 200);
@@ -209,5 +291,6 @@ Answer ONLY with JSON: {"score": 7, "why": "one or two sentences", "better": ["3
     }
   }
 }
+const STAGES = ["idea", "script", "record", "edit", "thumbnail", "publish", "done"];
 const pick = (o, keys) => Object.fromEntries(keys.filter(k => o[k] !== undefined).map(k => [k, String(o[k]).slice(0, 2000)]));
 const words = t => (t || "").split(/\s+/).filter(Boolean).length;
