@@ -153,6 +153,12 @@ async function make(job) {
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 
+// --order: place a test order (workflow_dispatch input)
+if (process.argv.includes("--order")) {
+  const { video } = await api("/videos", { method: "POST", body: { topic: process.env.TEST_TOPIC, length: "15-25 seconds" } });
+  console.log(`Test order ${video.id} placed.`);
+  process.exit(0);
+}
 // --check: only say whether anything is waiting (so the workflow installs ffmpeg only when needed)
 if (process.argv.includes("--check")) {
   const { videos } = await api("/videos");
