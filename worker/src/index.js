@@ -28,7 +28,7 @@ export default {
     const h = cors(env, req);
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: h });
     const url = new URL(req.url);
-    if (url.pathname === "/health") return json({ ok: true }, 200, h);
+    if (url.pathname === "/health") return json({ ok: true, service: "studio" }, 200, h);
     const auth = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
     if (!(await sameToken(auth, env.STUDIO_TOKEN))) return json({ error: "unauthorized" }, 401, h);
     const stub = env.STORE.get(env.STORE.idFromName("main"));
