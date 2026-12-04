@@ -3,13 +3,38 @@
   "timezone": "America/Los_Angeles",
   "updateEveryMinutes": 60,
   "channels": [
-    { "id": "youtube",   "platform": "youtube",   "name": "YouTube",   "youtubeHandle": "@YourHandle" },
-    { "id": "tiktok",    "platform": "tiktok",    "name": "TikTok" },
-    { "id": "instagram", "platform": "instagram", "name": "Instagram" },
-    { "id": "facebook",  "platform": "facebook",  "name": "Facebook" }
+    {
+      "id": "youtube",
+      "platform": "youtube",
+      "name": "YouTube",
+      "youtubeHandle": ""
+    },
+    {
+      "id": "tiktok",
+      "platform": "tiktok",
+      "name": "TikTok"
+    },
+    {
+      "id": "instagram",
+      "platform": "instagram",
+      "name": "Instagram"
+    },
+    {
+      "id": "facebook",
+      "platform": "facebook",
+      "name": "Facebook"
+    }
   ],
   "goals": [
-    { "channel": "youtube", "target": 10000 },
-    { "channel": "tiktok",  "target": 50000 }
-  ]
+    {
+      "channel": "youtube",
+      "target": 10000
+    },
+    {
+      "channel": "tiktok",
+      "target": 50000
+    }
+  ],
+  "siteUrl": "https://fittkenner.github.io/dashboard/",
+  "tiktokClientKey": ""
 }

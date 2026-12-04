@@ -34,4 +34,26 @@ mkdirSync(SITE, { recursive: true });
 writeFileSync(path.join(SITE, "index.html"), html);
 for (const f of ["sw.js", "manifest.webmanifest", "icon.svg", "callback.html"]) copyFileSync(path.join(ROOT, "src", f), path.join(SITE, f));
 writeFileSync(path.join(SITE, ".nojekyll"), "");
+
+// A public status file with no numbers in it: which channels updated and why the others didn't
+writeFileSync(path.join(SITE, "status.json"), JSON.stringify({
+  updated: new Date(state.generatedAt).toISOString(),
+  channels: state.channels.map(c => {
+    const err = (state.errors || []).find(e => e.channel === c.id);
+    return { id: c.id, platform: c.platform, ok: !err && (state.history[c.id] || []).some(p => p.t === state.generatedAt), error: err?.message };
+  })
+}, null, 2) + "\n");
+
+// TikTok login link (the client key is public; it only identifies the app)
+const config = JSON.parse(readFileSync(path.join(ROOT, "config.json"), "utf8"));
+if (config.tiktokClientKey && config.siteUrl) {
+  const auth = "https://www.tiktok.com/v2/auth/authorize/?" + new URLSearchParams({
+    client_key: config.tiktokClientKey, response_type: "code", state: "dashboard",
+    scope: "user.info.basic,user.info.profile,user.info.stats,video.list",
+    redirect_uri: config.tiktokRedirectUri || new URL("callback.html", config.siteUrl).href
+  });
+  writeFileSync(path.join(SITE, "connect-tiktok.html"), readFileSync(path.join(ROOT, "src", "callback.html"), "utf8")
+    .replace("<title>Connected</title>", "<title>Connect TikTok</title>")
+    .replace(/<main>[\s\S]*<\/main>/, () => `<main><h1>Connect TikTok</h1><p><a href="${auth.replace(/&/g, "&amp;")}">Sign in with TikTok</a> and allow access. You'll land on a page that says "Almost done": copy its whole address and save it as the <code>TIKTOK_AUTH_CODE</code> secret.</p></main>`));
+}
 console.log(`Built ${path.relative(ROOT, SITE)}/index.html (${(html.length / 1024).toFixed(0)} KB, encrypted)`);
