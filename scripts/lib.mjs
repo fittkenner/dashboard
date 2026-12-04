@@ -20,7 +20,8 @@ export const loadConfig = () => readJSON(path.join(ROOT, "config.json"));
 export function requirePassword() {
   const pw = process.env.DASHBOARD_PASSWORD;
   if (!pw || pw.length < 12) {
-    console.error("Set DASHBOARD_PASSWORD (at least 12 characters). It is the only thing protecting your data.");
+    const msg = pw ? `DASHBOARD_PASSWORD is too short (${pw.length} characters): use at least 12.` : "DASHBOARD_PASSWORD is not set: add it in Settings → Secrets and variables → Actions.";
+    console.error(process.env.GITHUB_ACTIONS ? "::error::" + msg : msg);
     process.exit(1);
   }
   return pw;

@@ -169,7 +169,7 @@ for (const ch of config.channels) {
       console.log(`✓ ${ch.name}: ${got.snapshot.followers?.toLocaleString("en-US")} followers`);
     } else console.log(`· ${ch.name}: no automatic source for "${ch.platform}", waiting for manual numbers`);
   } catch (e) {
-    console.error(`✗ ${ch.name}: ${e.message}`);
+    console.error(`${process.env.GITHUB_ACTIONS ? "::warning::" : "✗ "}${ch.name}: ${e.message}`);
     state.errors.push({ channel: ch.id, message: e.message, t: now });
   }
   state.history[ch.id] = compactHistory(hist, now);
