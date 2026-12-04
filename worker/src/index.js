@@ -294,10 +294,20 @@ Answer ONLY with a JSON array: [{"title": "...", "hook": "first 3 seconds", "why
         return json({ text: a.text, model: a.model });
       }
       if (p === "/ai/tts" && m === "POST") {
-        const r = await this.env.AI.run(this.env.TTS_MODEL || "@cf/myshell-ai/melotts", { prompt: String(body.text || "").slice(0, 1500), lang: body.lang || "en" });
-        const bytes = await toBytes(r?.audio ?? r);
-        if (!bytes?.length) return json({ error: "no audio" }, 502);
-        return new Response(bytes, { headers: { "content-type": "audio/mpeg" } });
+        // Spanish/English Aura-2 first (MeloTTS was retired on 2026-11-20); the next model is tried if one fails
+        const text = String(body.text || "").slice(0, 1900), lang = body.lang === "es" ? "es" : "en";
+        const models = (this.env.TTS_MODELS || "@cf/deepgram/aura-2-en,@cf/deepgram/aura-1").split(",").map(x => x.trim().replace("aura-2-en", "aura-2-" + lang));
+        let last;
+        for (const model of models) {
+          try {
+            const input = model.includes("melotts") ? { prompt: text, lang } : { text, encoding: "mp3", ...(body.speaker ? { speaker: body.speaker } : {}) };
+            const r = await this.env.AI.run(model, input);
+            const bytes = await toBytes(r?.audio ?? r);
+            if (bytes?.length > 500) return new Response(bytes, { headers: { "content-type": "audio/mpeg", "x-model": model } });
+            last = new Error("empty audio");
+          } catch (e) { last = e; }
+        }
+        return json({ error: "voice failed: " + (last?.message || "no audio") }, 502);
       }
       if (p === "/ai/image" && m === "POST") {
         const models = (this.env.IMAGE_MODELS || "@cf/black-forest-labs/flux-1-schnell").split(",").map(s => s.trim());
