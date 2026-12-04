@@ -4,9 +4,9 @@
 //
 // Sources (secrets come from environment variables / GitHub Actions secrets)
 //   youtube    YOUTUBE_API_KEY                         channel: "youtubeHandle" or "youtubeChannelId"
-//   tiktok     TIKTOK_CLIENT_KEY, TIKTOK_CLIENT_SECRET, TIKTOK_REFRESH_TOKEN   (npm run connect:tiktok)
-//   facebook   META_PAGE_TOKEN                         channel: "facebookPageId"   (npm run connect:meta)
-//   instagram  META_PAGE_TOKEN                         channel: "instagramUserId"  (npm run connect:meta)
+//   tiktok     TIKTOK_CLIENT_KEY, TIKTOK_CLIENT_SECRET + TIKTOK_REFRESH_TOKEN or TIKTOK_AUTH_CODE   (see README)
+//   facebook   META_PAGE_TOKEN, or META_APP_ID + META_APP_SECRET + META_USER_TOKEN                (see README)
+//   instagram  same token as facebook; IDs are found automatically
 //   anything   MANUAL_STATS  JSON like {"tiktok":{"followers":12345,"views":678900}}  (overrides the API for that run)
 import { writeFileSync } from "node:fs";
 import { loadConfig, requirePassword, readPublishedState, compactHistory, readVault, writeVault, STATE_FILE } from "./lib.mjs";
@@ -28,7 +28,8 @@ async function getJSON(url, init) {
 // ───────── YouTube (public numbers, API key) ─────────
 async function youtube(ch) {
   const key = process.env.YOUTUBE_API_KEY;
-  if (!key) throw new Error("YOUTUBE_API_KEY is not set");
+  if (!key) throw new Error("not connected yet: add the YOUTUBE_API_KEY secret");
+  if (!ch.youtubeChannelId && !ch.youtubeHandle) throw new Error("add your channel handle (youtubeHandle) to config.json");
   const who = ch.youtubeChannelId ? `id=${encodeURIComponent(ch.youtubeChannelId)}` : `forHandle=${encodeURIComponent(ch.youtubeHandle)}`;
   const c = (await getJSON(`${YT}/channels?part=snippet,statistics,contentDetails&${who}&key=${key}`)).items?.[0];
   if (!c) throw new Error("channel not found: check youtubeHandle in config.json");
@@ -47,18 +48,26 @@ async function youtube(ch) {
 }
 
 // ───────── TikTok (Display API, OAuth) ─────────
-// The access token lasts about a day, so every run trades the refresh token for a new one.
-// TikTok can hand back a new refresh token: the latest one is kept in vault.enc.json (encrypted).
-async function tiktok(ch, vault) {
-  const { TIKTOK_CLIENT_KEY: key, TIKTOK_CLIENT_SECRET: secret, TIKTOK_REFRESH_TOKEN: seed } = process.env;
-  if (!key || !secret || !seed) throw new Error("not connected: run `npm run connect:tiktok` and add the three TIKTOK_* secrets");
-  const v = vault.tiktok?.seed === seed ? vault.tiktok : { seed, refresh: seed };   // a new secret means you reconnected
-  const tok = await getJSON(`${TT}/oauth/token/`, {
-    method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ client_key: key, client_secret: secret, grant_type: "refresh_token", refresh_token: v.refresh })
-  });
-  if (!tok.access_token) throw new Error(tok.error_description || "could not refresh the TikTok token: run `npm run connect:tiktok` again");
-  vault.tiktok = { seed, refresh: tok.refresh_token || v.refresh, refreshExpires: tok.refresh_expires_in ? now + tok.refresh_expires_in * 1000 : v.refreshExpires };
+// The access token lasts about a day, so every run trades the refresh token for a new one; TikTok can hand
+// back a new refresh token, and the latest one is kept in vault.enc.json (encrypted with your password).
+// Two ways to connect: TIKTOK_REFRESH_TOKEN (from `npm run connect:tiktok`), or, from a phone,
+// TIKTOK_AUTH_CODE: the address you land on after allowing access (callback.html?code=…), traded here once.
+const ttToken = body => getJSON(`${TT}/oauth/token/`, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(body) });
+async function tiktok(ch, vault, config) {
+  const { TIKTOK_CLIENT_KEY: key, TIKTOK_CLIENT_SECRET: secret, TIKTOK_REFRESH_TOKEN: seed, TIKTOK_AUTH_CODE: codeIn } = process.env;
+  if (!key || !secret) throw new Error("not connected yet: add the TIKTOK_CLIENT_KEY and TIKTOK_CLIENT_SECRET secrets");
+  let code = (codeIn || "").trim();
+  if (/^https?:/.test(code)) code = new URL(code).searchParams.get("code") || "";
+  if (code && vault.tiktok?.code !== code) {
+    const redirect = config.tiktokRedirectUri || new URL("callback.html", config.siteUrl).href;
+    const t = await ttToken({ client_key: key, client_secret: secret, code, grant_type: "authorization_code", redirect_uri: redirect });
+    if (!t.refresh_token) throw new Error("TikTok didn't accept the login code (it may have expired): sign in again and update TIKTOK_AUTH_CODE");
+    vault.tiktok = { code, refresh: t.refresh_token, refreshExpires: t.refresh_expires_in ? now + t.refresh_expires_in * 1000 : undefined };
+  } else if (seed && vault.tiktok?.seed !== seed && !vault.tiktok?.code) vault.tiktok = { seed, refresh: seed };   // a new secret means you reconnected
+  if (!vault.tiktok?.refresh) throw new Error("not signed in yet: open the TikTok login link and save the address you land on as TIKTOK_AUTH_CODE");
+  const tok = await ttToken({ client_key: key, client_secret: secret, grant_type: "refresh_token", refresh_token: vault.tiktok.refresh });
+  if (!tok.access_token) throw new Error(tok.error_description || "could not refresh the TikTok login: sign in again");
+  vault.tiktok = { ...vault.tiktok, refresh: tok.refresh_token || vault.tiktok.refresh, refreshExpires: tok.refresh_expires_in ? now + tok.refresh_expires_in * 1000 : vault.tiktok.refreshExpires };
   const auth = { authorization: `Bearer ${tok.access_token}` };
   const u = (await getJSON(`${TT}/user/info/?fields=open_id,display_name,username,profile_deep_link,follower_count,likes_count,video_count`, { headers: auth })).data.user;
   const list = await getJSON(`${TT}/video/list/?fields=id,title,video_description,create_time,cover_image_url,share_url,view_count,like_count,comment_count`, {
@@ -76,22 +85,42 @@ async function tiktok(ch, vault) {
 }
 
 // ───────── Facebook page & Instagram (Graph API, one page token for both) ─────────
-const metaToken = () => process.env.META_PAGE_TOKEN || process.env.FACEBOOK_TOKEN || process.env.INSTAGRAM_TOKEN;
+// Two ways to connect: META_PAGE_TOKEN (from `npm run connect:meta`), or, from a phone, META_APP_ID +
+// META_APP_SECRET + META_USER_TOKEN (a short-lived token from the Graph API Explorer). The short token is
+// traded here, once, for a page token that doesn't expire; it and the page/Instagram IDs go in the vault.
+async function connectMeta(vault, config) {
+  const { META_APP_ID: id, META_APP_SECRET: secret, META_USER_TOKEN: user } = process.env;
+  if (!id || !secret || !user || vault.meta?.seed === user) return;
+  try {
+    const long = (await getJSON(`${GRAPH}/oauth/access_token?grant_type=fb_exchange_token&client_id=${id}&client_secret=${encodeURIComponent(secret)}&fb_exchange_token=${encodeURIComponent(user)}`)).access_token;
+    const pages = (await getJSON(`${GRAPH}/me/accounts?fields=id,name,access_token,instagram_business_account{id,username}&limit=100&access_token=${long}`)).data || [];
+    const want = config.channels.find(c => c.platform === "facebook")?.facebookPageId;
+    const page = pages.find(p => p.id === want) || pages.find(p => p.instagram_business_account) || pages[0];
+    if (!page) throw new Error("the token can't see any Facebook page: when generating it, choose your page and add pages_show_list + business_management");
+    vault.meta = { seed: user, pageToken: page.access_token, pageId: page.id, pageName: page.name, igId: page.instagram_business_account?.id, igUser: page.instagram_business_account?.username };
+    console.log(`✓ Meta connected: page "${page.name}"${vault.meta.igUser ? ", Instagram @" + vault.meta.igUser : " (no Instagram linked)"}`);
+  } catch (e) { metaError = e.message.includes("expired") || e.message.includes("Session") ? "the META_USER_TOKEN expired before it was used (they last about an hour): generate a new one" : e.message; }
+}
+let metaError = null, VAULT = {};
+const metaToken = () => process.env.META_PAGE_TOKEN || VAULT.meta?.pageToken;
+const needMeta = () => { if (metaError) throw new Error(metaError); throw new Error("not connected yet: add the META_APP_ID, META_APP_SECRET and META_USER_TOKEN secrets"); };
 
 async function facebook(ch) {
   const token = metaToken();
-  if (!token) throw new Error("not connected: run `npm run connect:meta` and add META_PAGE_TOKEN");
-  if (!ch.facebookPageId) throw new Error("add facebookPageId to this channel in config.json");
-  const p = await getJSON(`${GRAPH}/${ch.facebookPageId}?fields=followers_count,fan_count,link&access_token=${token}`);
+  if (!token) needMeta();
+  const pageId = ch.facebookPageId || VAULT.meta?.pageId;
+  if (!pageId) throw new Error("add facebookPageId to this channel in config.json");
+  const p = await getJSON(`${GRAPH}/${pageId}?fields=followers_count,fan_count,link&access_token=${token}`);
   return { url: p.link, snapshot: { t: now, followers: p.followers_count ?? p.fan_count } };
 }
 
 async function instagram(ch) {
   const token = metaToken();
-  if (!token) throw new Error("not connected: run `npm run connect:meta` and add META_PAGE_TOKEN");
-  if (!ch.instagramUserId) throw new Error("add instagramUserId to this channel in config.json");
-  const u = await getJSON(`${GRAPH}/${ch.instagramUserId}?fields=username,followers_count,media_count&access_token=${token}`);
-  const media = await getJSON(`${GRAPH}/${ch.instagramUserId}/media?fields=id,caption,media_type,media_url,thumbnail_url,permalink,timestamp,like_count,comments_count&limit=20&access_token=${token}`);
+  if (!token) needMeta();
+  const igId = ch.instagramUserId || VAULT.meta?.igId;
+  if (!igId) throw new Error("no Instagram Business/Creator account is linked to your Facebook page");
+  const u = await getJSON(`${GRAPH}/${igId}?fields=username,followers_count,media_count&access_token=${token}`);
+  const media = await getJSON(`${GRAPH}/${igId}/media?fields=id,caption,media_type,media_url,thumbnail_url,permalink,timestamp,like_count,comments_count&limit=20&access_token=${token}`);
   return {
     url: `https://www.instagram.com/${u.username}`,
     snapshot: { t: now, followers: u.followers_count, posts: u.media_count },
@@ -109,7 +138,8 @@ const SOURCES = { youtube, tiktok, facebook, instagram };
 const config = loadConfig();
 const password = requirePassword();
 const prev = (await readPublishedState(password))?.state;
-const vault = await readVault(password);
+const vault = VAULT = await readVault(password);
+await connectMeta(vault, config);
 let manual = {};
 try { manual = JSON.parse(process.env.MANUAL_STATS || "{}"); } catch { console.error("MANUAL_STATS is not valid JSON, ignoring it."); }
 
@@ -124,7 +154,7 @@ for (const ch of config.channels) {
   try {
     let got = null;
     if (manual[ch.id]) got = { snapshot: { t: now, ...manual[ch.id] } };
-    else if (SOURCES[ch.platform]) got = await SOURCES[ch.platform](ch, vault);
+    else if (SOURCES[ch.platform]) got = await SOURCES[ch.platform](ch, vault, config);
     if (got) {
       hist.push(got.snapshot);
       entry.url = ch.url || got.url || entry.url;

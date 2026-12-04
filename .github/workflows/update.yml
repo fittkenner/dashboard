@@ -1,6 +1,9 @@
 name: Update dashboard
 
 on:
+  push:
+    branches: [main]
+    paths-ignore: ["docs/**", "vault.enc.json", "README.md"]
   schedule:
     - cron: "17 * * * *"        # every hour (GitHub may run it a few minutes late)
   workflow_dispatch:
@@ -32,6 +35,10 @@ jobs:
           DASHBOARD_PASSWORD: ${{ secrets.DASHBOARD_PASSWORD }}
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
           META_PAGE_TOKEN: ${{ secrets.META_PAGE_TOKEN }}
+          META_APP_ID: ${{ secrets.META_APP_ID }}
+          META_APP_SECRET: ${{ secrets.META_APP_SECRET }}
+          META_USER_TOKEN: ${{ secrets.META_USER_TOKEN }}
+          TIKTOK_AUTH_CODE: ${{ secrets.TIKTOK_AUTH_CODE }}
           TIKTOK_CLIENT_KEY: ${{ secrets.TIKTOK_CLIENT_KEY }}
           TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
           TIKTOK_REFRESH_TOKEN: ${{ secrets.TIKTOK_REFRESH_TOKEN }}
@@ -47,4 +54,5 @@ jobs:
           git add docs
           if [ -f vault.enc.json ]; then git add vault.enc.json; fi
           git diff --cached --quiet || git commit -m "Dashboard $(date -u +%Y-%m-%dT%H:%MZ)"
+          git pull --rebase -q || true
           git push
