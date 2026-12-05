@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#06030c">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ZC5OetUplr6JBlnts7kKtYtBpmTvurvcnEdtecCkEec='; style-src 'sha256-GlqdjBhzTkXpgTn9NH40E7FWdioM4FHr6cuGzPZfVmk='; img-src 'self' data: blob: https://i.ytimg.com https://*.tiktokcdn.com https://*.tiktokcdn-us.com https://*.tiktokcdn-eu.com https://*.cdninstagram.com https://*.fbcdn.net; connect-src 'self' https://studio.samuelfitt02.workers.dev; media-src blob:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-kWFRkYg7TZ2k3w8MbCv/ssBHu0GCAm+UFQdMjyXKhQo='; style-src 'sha256-RUFmPceuHzozQFKZtUt9SRntElEvnUtnP7Kcc3auz2I='; img-src 'self' data: blob: https://i.ytimg.com https://*.tiktokcdn.com https://*.tiktokcdn-us.com https://*.tiktokcdn-eu.com https://*.cdninstagram.com https://*.fbcdn.net; connect-src 'self' https://studio.samuelfitt02.workers.dev; media-src blob:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon.svg">
@@ -445,6 +445,64 @@
   .avatar-pic.thinking img { animation-duration: 1.1s; filter: drop-shadow(0 0 12px rgba(255,61,139,.8)) drop-shadow(0 6px 14px rgba(90,20,200,.6)); }
   .avatar-pic.thinking::before { animation-duration: 1.1s; }
   @media (prefers-reduced-motion: reduce) { .avatar-pic img, .avatar-pic::before { animation: none; } }
+  /* ───── Game layer: HUD, neon glass, quests ───── */
+  .card, .item, .tr, .seg, .panel { backdrop-filter: blur(32px) saturate(190%); -webkit-backdrop-filter: blur(32px) saturate(190%); }
+  .card { position: relative; }
+  /* HUD corner brackets on every card */
+  .card { background-image: linear-gradient(155deg, rgba(255,255,255,.12), rgba(255,255,255,.02) 40%, rgba(255,255,255,.05)),
+    linear-gradient(#d9bfff, #d9bfff), linear-gradient(#d9bfff, #d9bfff), linear-gradient(#d9bfff, #d9bfff), linear-gradient(#d9bfff, #d9bfff);
+    background-size: 100% 100%, 14px 2px, 2px 14px, 14px 2px, 2px 14px;
+    background-position: 0 0, 10px 10px, 10px 10px, calc(100% - 10px) calc(100% - 10px), calc(100% - 10px) calc(100% - 10px);
+    background-repeat: no-repeat; background-color: var(--glass); }
+  section > h2, .row > h2 { text-transform: uppercase; letter-spacing: .14em; font-size: 13px; color: #d9bfff; text-shadow: 0 0 14px rgba(180,123,255,.7); }
+  section > h2::before { content: "▸ "; color: #ff4fd8; }
+  .num, .big { font-variant-numeric: tabular-nums; }
+  .hud { display: grid; grid-template-columns: auto 1fr; gap: 18px; align-items: center; margin-bottom: 14px;
+    background-color: rgba(40,12,70,.5); border-color: rgba(216,180,254,.35); box-shadow: var(--glow), 0 0 40px -10px rgba(168,85,247,.6); }
+  .lvl { position: relative; width: 108px; height: 108px; }
+  .lvl-ring { width: 108px; height: 108px; filter: drop-shadow(0 0 10px rgba(255,79,216,.55)); }
+  .lvl-ring .track { fill: none; stroke: rgba(255,255,255,.1); stroke-width: 9; }
+  .lvl-ring .fill { fill: none; stroke: #ff4fd8; stroke-width: 9; stroke-linecap: round; transition: stroke-dasharray 1s ease; animation: ringglow 3s ease-in-out infinite; }
+  @keyframes ringglow { 50% { stroke: #b47bff; } }
+  .lvl-n { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; font-size: 36px; font-weight: 800; line-height: 1; }
+  .lvl-n small { display: block; font-size: 11px; letter-spacing: .2em; color: #d9bfff; }
+  .hud-rank { font-size: 22px; font-weight: 800; letter-spacing: .02em; background: linear-gradient(90deg, #fff, #ffb3f0, #b47bff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .xpbar { height: 10px; border-radius: 99px; background: rgba(255,255,255,.08); overflow: hidden; margin: 8px 0 12px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); }
+  .xpbar span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #7b3cf0, #ff4fd8); box-shadow: 0 0 14px #ff4fd8; position: relative; overflow: hidden; }
+  .xpbar span::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,.55), transparent); transform: translateX(-100%); animation: xpshine 2.6s ease-in-out infinite; }
+  @keyframes xpshine { to { transform: translateX(100%); } }
+  .hud-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .hud-stat { text-align: center; padding: 8px 4px; border-radius: 14px; background: rgba(0,0,0,.25); border: 1px solid rgba(255,255,255,.08); }
+  .hud-stat b { display: block; font-size: 18px; }
+  .hud-stat span { font-size: 11px; color: var(--text-2); text-transform: uppercase; letter-spacing: .06em; }
+  .quests { display: grid; gap: 8px; margin-bottom: 18px; }
+  .quest, .tip-row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px; text-decoration: none; color: inherit;
+    background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); transition: transform .15s, border-color .2s, background .2s; }
+  .quest:hover, .tip-row:hover { transform: translateX(3px); border-color: rgba(216,180,254,.5); background: rgba(168,85,247,.12); }
+  .quest .grow { flex: 1; }
+  .quest.done { opacity: .65; } .quest.done .grow { text-decoration: line-through; }
+  .qi { width: 34px; height: 34px; flex: none; display: grid; place-items: center; border-radius: 10px; background: linear-gradient(135deg, rgba(180,123,255,.35), rgba(255,79,216,.2)); border: 1px solid rgba(216,180,254,.3); }
+  .quest.done .qi { background: rgba(94,242,176,.25); color: #5ef2b0; }
+  .qx { font-size: 12px; color: #ffc65c; font-weight: 700; }
+  #coach { display: grid; gap: 8px; }
+  .when-next { margin: 14px 0; }
+  .when-next .big { font-size: 30px; font-weight: 800; text-shadow: 0 0 20px rgba(180,123,255,.6); }
+  .heat { display: grid; grid-template-columns: 34px repeat(6, 1fr); gap: 4px; margin: 6px 0 12px; font-size: 11px; }
+  .heat .hl { color: var(--text-2); text-align: center; align-self: center; }
+  .heat .hc { height: 22px; border-radius: 6px; background: color-mix(in srgb, #ff4fd8 calc(var(--v) * 100%), rgba(255,255,255,.05)); box-shadow: 0 0 calc(var(--v) * 14px) rgba(255,79,216,calc(var(--v) * .8)); }
+  .heat .hc.now { outline: 2px solid #5ef2b0; outline-offset: 1px; }
+  .kit-wrap, .thumb-maker { grid-column: 1 / -1; display: grid; gap: 10px; margin-top: 8px; }
+  .kit { display: grid; gap: 10px; }
+  .kit-sec { padding: 12px; border-radius: 14px; background: rgba(0,0,0,.22); border: 1px solid rgba(255,255,255,.08); display: grid; gap: 8px; }
+  .kit-h { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .kit-t { white-space: pre-wrap; font: inherit; font-size: 13px; margin: 0; color: var(--text); }
+  .kit-title { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; }
+  .pips { display: inline-flex; gap: 3px; }
+  .pips i { width: 7px; height: 16px; border-radius: 3px; background: rgba(255,255,255,.12); }
+  .pips i.on { background: linear-gradient(#5ef2b0, #2bb57d); box-shadow: 0 0 8px rgba(94,242,176,.6); }
+  .thumb-maker canvas { width: 100%; max-width: 270px; border-radius: 14px; box-shadow: 0 12px 40px -10px #000; }
+  @media (max-width: 520px) { .hud { grid-template-columns: 1fr; justify-items: center; text-align: center; } .hud-mid { width: 100%; } .hud-stats { grid-template-columns: repeat(2, 1fr); } }
+  @media (prefers-reduced-motion: reduce) { .xpbar span::after, .lvl-ring .fill { animation: none; } }
 </style>
 </head>
 <body>
@@ -638,8 +696,8 @@
   <div id="view-trending" hidden>
     <div class="row"><h2 class="grow-0">Trending</h2><div class="note" id="tr-note"></div></div>
     <div class="filters">
-      <div class="avseg" id="tr-source"></div>
-      <div class="avseg" id="tr-format"></div>
+      <div class="seg" id="tr-source"></div>
+      <div class="seg" id="tr-format"></div>
     </div>
     <div class="card studio-off" id="tr-setup" hidden></div>
     <div class="list" id="tr-list"></div>
@@ -652,6 +710,7 @@
       <label class="field">Your YouTube channel<input type="text" id="se-handle" placeholder="@yourhandle"><span class="note">Used for your stats (needs the YOUTUBE_API_KEY secret).</span></label>
       <label class="field">Country for YouTube Trending<input type="text" id="se-region" placeholder="US" maxlength="2"><span class="note">Two letters: US, MX, ES, AR, CO…</span></label>
       <label class="field">Your niche: up to 3 searches<input type="text" id="se-keywords" placeholder="desk setup, diy furniture, woodworking"><span class="note">Comma separated. Each search runs every 3 hours.</span></label>
+      <label class="field">Spanish inspiration: up to 3 searches<input type="text" id="se-es" placeholder="datos curiosos, qué pasaría si, cómo funciona"><span class="note">Spanish Shorts doing well for these searches show up in Trending → 🇪🇸 Spanish inspo, so you can make an original English version. Every 6 hours.</span></label>
       <label class="field">Competitors to watch<textarea id="se-competitors" rows="5" placeholder="@channel1&#10;@channel2"></textarea><span class="note">One YouTube @handle per line. Their new videos are scored against their normal.</span></label>
       <label class="field">Time zone<select id="se-tz"></select></label>
       <label class="field">Your AI's name<input type="text" id="se-name" placeholder="Alfred"></label>
@@ -664,14 +723,18 @@
   </div>
 
   <div id="view-stats">
+  <div id="hud"></div>
   <div id="next-up"></div>
   <div class="filters" role="group" aria-label="Time range">
     <span class="muted">Range</span>
-    <div class="avseg" id="range"></div>
+    <div class="seg" id="range"></div>
   </div>
 
   <div class="card hero" id="hero"></div>
   <div id="alerts"></div>
+
+  <section id="coach-sec"><h2>Coach · what to do next</h2><div class="card" id="coach"></div></section>
+  <section id="when-sec"><h2>When to post</h2><div class="card" id="when"></div></section>
 
   <section><h2>Channels</h2><div class="grid" id="channels"></div></section>
 
@@ -694,7 +757,7 @@
 
 <script>
 "use strict";
-const BOX = {"v":1,"it":600000,"salt":"Toyov+R664tyc9yUSsEeEQ==","iv":"lVWKuL3PZ2ZMGfli","data":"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"};
+const BOX = {"v":1,"it":600000,"salt":"Toyov+R664tyc9yUSsEeEQ==","iv":"LTrAaS3W2YJP94s9","data":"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"};
 const DB_NAME = "creator-dashboard", KEY_NAME = "key";
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -1395,7 +1458,10 @@ function videoCard(v) {
     }));
     dl.addEventListener("click", () => busy(dl, null, async () => { const a = el("a"); a.href = await blobOf(`/videos/${v.id}/file`); a.download = (v.title || "video").replace(/[^\w\- ]+/g, "").trim().slice(0, 60) + (mp3 ? ".mp3" : ".mp4"); document.body.append(a); a.click(); a.remove(); }));
     del.addEventListener("click", () => { if (confirm("Delete this video?")) busy(del, null, async () => { await api("/videos/" + v.id, "DELETE"); await loadVideos(); }); });
-    row.append(play, dl, again, copyBtn(`${v.title}\n\n${v.caption || ""}`, "Copy caption"), copyBtn(v.script || "", "Copy script"), del);
+    const kitB = el("button", "btn grow-0", v.kit ? "🏷️ Post kit" : "🏷️ Titles & captions"), thB = el("button", "btn grow-0", "🖼️ Thumbnail");
+    kitB.addEventListener("click", () => openKit(v, it, kitB)); thB.addEventListener("click", () => openThumb(v, it));
+    if (mp3) thB.hidden = true;
+    row.append(play, dl, kitB, thB, again, copyBtn(`${v.title}\n\n${v.caption || ""}`, "Copy caption"), copyBtn(v.script || "", "Copy script"), del);
     info.append(row);
   } else if (v.status === "failed") {
     info.append(el("div", "err", "Didn't work: " + (v.error || "unknown error")));
@@ -1583,13 +1649,16 @@ function seg(id, options, key) {
 }
 function drawTrending() {
   const t = D.trending;
-  seg("tr-source", [["niche", "Your niche"], ["popular", "YouTube " + (t?.region || "US")]], "source");
+  seg("tr-source", [["niche", "Your niche"], ["spanish", "🇪🇸 Spanish inspo"], ["popular", "YouTube " + (t?.region || "US")]], "source");
   seg("tr-format", [["all", "All"], ["short", "Shorts"], ["long", "Long"]], "format");
   const setup = $("tr-setup"), list = $("tr-list"); list.replaceChildren();
   $("tr-note").textContent = t ? `Measured every hour · updated ${ago(t.updated)}` : "";
   if (!t) { setup.hidden = false; setup.replaceChildren(el("strong", null, "Trending needs your YouTube key."), el("p", "note", "Save the YOUTUBE_API_KEY secret in GitHub; it is the same key your YouTube stats use.")); return; }
-  const rows = (TR.source === "niche" ? t.niche : t.popular).filter(v => TR.format === "all" || (TR.format === "short") === v.short);
-  setup.hidden = !(TR.source === "niche" && !t.niche.length);
+  if (TR.source === "spanish") localStorage.setItem("quest-inspo", new Date().toDateString());
+  const rows = (TR.source === "niche" ? t.niche : TR.source === "spanish" ? (t.spanish || []) : t.popular).filter(v => TR.format === "all" || (TR.format === "short") === v.short);
+  setup.hidden = !((TR.source === "niche" && !t.niche.length) || (TR.source === "spanish" && !(t.spanish || []).length));
+  if (TR.source === "spanish" && !setup.hidden) { setup.replaceChildren(el("strong", null, "Spanish inspiration arrives with the next update."), el("p", "note", "It searches Spanish Shorts from the last 14 days (\u201cdatos curiosos\u201d, \u201cqué pasaría si\u201d, \u201ccómo funciona\u201d by default; change them in Settings) every 6 hours.")); }
+  else
   if (!setup.hidden) {
     const go = Object.assign(el("a", null, "Open Settings"), { href: "#settings" });
     setup.replaceChildren(el("strong", null, "Tell it what your niche is."), el("p", "note", "In Settings add up to 3 searches and the competitor channels you want to watch. They show up here after the next hourly update."), go);
@@ -1604,8 +1673,12 @@ function drawTrending() {
       ST.ideas = (await api("/ideas", "POST", { title: "Inspired by: " + v.title, notes: `${v.url}\n${v.channel} · ${compact(v.views)} views${v.score ? ` · ${v.score}× ${v.scoreKind === "normal" ? "their normal" : "their subscribers"}` : ""}` })).ideas;
       use.textContent = "Added to Ideas ✓";
     }));
-    if (D.studio?.url) { const rr = el("div", "row"); rr.append(use); info.append(rr); }
-    if (v.score != null && TR.source === "niche") { const m = el("div", "mult num" + (v.score >= 3 ? " hot" : ""), v.score + "×"); m.title = v.scoreKind === "normal" ? "Views compared with this channel's typical video" : "Views compared with the channel's subscribers"; x.append(m, el("div", "note", v.scoreKind === "normal" ? "their normal" : "their subs")); }
+    if (D.studio?.url) {
+      const rr = el("div", "row"); rr.append(use);
+      if (TR.source === "spanish") { const en = el("button", "btn primary grow-0", "🇺🇸 Make an English version"); en.addEventListener("click", () => avInspire(v)); rr.append(en); }
+      info.append(rr);
+    }
+    if (v.score != null && TR.source !== "popular") { const m = el("div", "mult num" + (v.score >= 3 ? " hot" : ""), v.score + "×"); m.title = v.scoreKind === "normal" ? "Views compared with this channel's typical video" : "Views compared with the channel's subscribers"; x.append(m, el("div", "note", v.scoreKind === "normal" ? "their normal" : "their subs")); }
     x.append(el("div", "note num", v.lastHour != null ? `+${compact(v.lastHour)} last hour` : `${compact(v.perHour)}/h avg`));
     r.append(img, info, x); list.append(r);
   }
@@ -1620,11 +1693,11 @@ async function drawSettings() {
   let s = D.settings || {};
   try { s = { ...s, ...(await api("/settings")).settings }; } catch (e) { $("se-err").textContent = e.message; }
   $("se-handle").value = s.youtubeHandle || ""; $("se-region").value = s.region || "US";
-  $("se-keywords").value = (s.keywords || []).join(", "); $("se-competitors").value = (s.competitors || []).join("\n");
+  $("se-keywords").value = (s.keywords || []).join(", "); $("se-es").value = (s.spanishKeywords || []).join(", "); $("se-competitors").value = (s.competitors || []).join("\n");
   tz.value = s.timezone || D.timezone || "America/Los_Angeles"; $("se-name").value = s.assistantName || "";
 }
 $("se-save").addEventListener("click", () => busy($("se-save"), $("se-err"), async () => {
-  const r = await api("/settings", "PUT", { youtubeHandle: $("se-handle").value, region: $("se-region").value || "US", keywords: $("se-keywords").value, competitors: $("se-competitors").value, timezone: $("se-tz").value, assistantName: $("se-name").value });
+  const r = await api("/settings", "PUT", { youtubeHandle: $("se-handle").value, region: $("se-region").value || "US", keywords: $("se-keywords").value, spanishKeywords: $("se-es").value, competitors: $("se-competitors").value, timezone: $("se-tz").value, assistantName: $("se-name").value });
   D.settings = { ...D.settings, ...r.settings }; aiName();
   $("se-save").textContent = "Saved ✓"; setTimeout(() => { $("se-save").textContent = "Save"; }, 1800);
 }));
@@ -1725,9 +1798,191 @@ function drawUpdated() {
   $("updated").textContent = `Updated ${ago(D.generatedAt)} · ${mins > 0 ? "next update in ~" + mins + " min" : "next update any minute"}`;
   $("updated").title = dateTime(D.generatedAt);
 }
+// ───────── Spanish inspiration → an original English video ─────────
+function avInspire(v) {
+  $("av-topic").value = v.title;
+  $("av-notes").value = `Inspired by a Spanish Short that is doing well: "${v.title}" (${compact(v.views)} views, ${v.url}). Make an ORIGINAL English video on the same idea: a new hook, our own true facts and our own structure. Don't translate it word for word.`;
+  AVD.step = 1; avSave(); location.hash = "#hub";
+  setTimeout(() => { avStep(1); $("av").scrollIntoView({ behavior: "smooth" }); $("av-topic").focus(); }, 300);
+}
+
+// ───────── Publishing kit: scored titles + texts for every platform ─────────
+function kitView(k) {
+  const box = el("div", "kit");
+  const sec = (title, text) => { const c = el("div", "kit-sec"), h = el("div", "kit-h"); h.append(el("strong", null, title), copyBtn(text, "Copy")); c.append(h, el("pre", "kit-t", text)); return c; };
+  const tl = el("div", "kit-sec"); tl.append(el("strong", null, "Titles, scored on the 6-question guide"));
+  for (const t of (k.titles || []).slice(0, 6)) {
+    const r = el("div", "kit-title"), sc = Math.max(0, Math.min(6, +t.score || 0));
+    const pips = el("span", "pips"); for (let i = 0; i < 6; i++) pips.append(el("i", i < sc ? "on" : ""));
+    const tx = el("div"); tx.append(el("div", null, t.title), el("div", "note", t.why || ""));
+    r.append(pips, tx, copyBtn(t.title, "Copy")); tl.append(r);
+  }
+  box.append(tl);
+  if (k.youtube) box.append(sec("YouTube", `${k.youtube.title}\n\n${k.youtube.description}\n\nTags: ${k.youtube.tags || ""}`));
+  if (k.tiktok) box.append(sec("TikTok", `${k.tiktok.caption}\n\n${k.tiktok.hashtags || ""}`));
+  if (k.instagram) box.append(sec("Instagram", `${k.instagram.caption}\n\n${k.instagram.hashtags || ""}`));
+  if (k.facebook) box.append(sec("Facebook", `${k.facebook.caption}\n\n${k.facebook.hashtags || ""}`));
+  box.append(el("div", "note", `Made by ${/claude/i.test(k.model || "") ? "Claude" : "the free AI"} · ${ago(k.t)}`));
+  return box;
+}
+async function openKit(v, it, btn) {
+  it.querySelector(".kit-wrap")?.remove();
+  const wrap = el("div", "kit-wrap"); it.append(wrap);
+  const draw = k => { const again = el("button", "btn grow-0", "↻ New kit"); again.addEventListener("click", () => make(again)); const r = el("div", "row"); r.append(again); wrap.replaceChildren(kitView(k), r); };
+  const make = b => busy(b, null, async () => { const k = (await api(`/videos/${v.id}/kit`, "POST", {})).kit; v.kit = k; draw(k); }).then(() => {}, e => wrap.append(el("div", "err", e.message)));
+  if (v.kit) draw(v.kit); else { wrap.append(el("div", "note", `${aiNameText()} is writing your titles and captions…`)); await make(btn); }
+}
+
+// ───────── Thumbnail maker: the video's first picture + big words, made on this device ─────────
+async function openThumb(v, it) {
+  it.querySelector(".thumb-maker")?.remove();
+  const box = el("div", "thumb-maker"), c = el("canvas"), txt = el("input"), colors = el("div", "chips");
+  c.width = 540; c.height = 960; txt.type = "text"; txt.maxLength = 40;
+  txt.value = (v.kit?.thumbnail?.[0] || (v.title || "").split(/\s+/).slice(0, 4).join(" ")).toUpperCase(); txt.setAttribute("aria-label", "Thumbnail words");
+  let color = "#ffe14d", img = null;
+  for (const col of ["#ffe14d", "#ffffff", "#ff4fd8", "#5ef2b0", "#ff5c5c"]) { const b = el("button", "chip"); b.style.background = col; b.style.width = "34px"; b.setAttribute("aria-label", "Text color"); b.addEventListener("click", () => { color = col; paint(); }); colors.append(b); }
+  try { const u = await blobOf(`/videos/${v.id}/thumb`); img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = u; }); } catch {}
+  const words = (ctx, W, H, size) => {
+    const lines = []; let line = "";
+    for (const w of txt.value.toUpperCase().split(/\s+/).filter(Boolean)) { const t = line ? line + " " + w : w; ctx.font = `900 ${size}px "DejaVu Sans", Impact, system-ui, sans-serif`; if (ctx.measureText(t).width > W * 0.86 && line) { lines.push(line); line = w; } else line = t; }
+    if (line) lines.push(line); return lines;
+  };
+  function draw(ctx, W, H) {
+    ctx.fillStyle = "#12041f"; ctx.fillRect(0, 0, W, H);
+    if (img) { const k = Math.max(W / img.width, H / img.height); ctx.drawImage(img, (W - img.width * k) / 2, (H - img.height * k) / 2, img.width * k, img.height * k); }
+    const g = ctx.createLinearGradient(0, H * 0.45, 0, H); g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(10,0,20,.85)"); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    const size = Math.round(Math.min(W, H) * (W > H ? 0.13 : 0.15)), lines = words(ctx, W, H, size);
+    ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineJoin = "round";
+    const y0 = (W > H ? H * 0.72 : H * 0.74) - (lines.length - 1) * size * 0.55;
+    lines.forEach((l, i) => { const y = y0 + i * size * 1.1; ctx.lineWidth = size * 0.2; ctx.strokeStyle = "#000"; ctx.strokeText(l, W / 2, y); ctx.fillStyle = color; ctx.fillText(l, W / 2, y); });
+  }
+  function paint() { draw(c.getContext("2d"), c.width, c.height); }
+  const save = (W, H, name) => { const k = el("canvas"); k.width = W; k.height = H; draw(k.getContext("2d"), W, H); const a = el("a"); a.href = k.toDataURL("image/png"); a.download = name; document.body.append(a); a.click(); a.remove(); };
+  txt.addEventListener("input", paint);
+  const r = el("div", "row"), b1 = el("button", "btn primary grow-0", "Download 1080×1920"), b2 = el("button", "btn grow-0", "Download 1280×720 (YouTube)");
+  const base = (v.title || "thumbnail").replace(/[^\w\- ]+/g, "").trim().slice(0, 40) || "thumbnail";
+  b1.addEventListener("click", () => save(1080, 1920, base + " 1080x1920.png")); b2.addEventListener("click", () => save(1280, 720, base + " 1280x720.png"));
+  r.append(b1, b2);
+  const ideas = el("div", "chips"); for (const t of v.kit?.thumbnail || []) { const b = el("button", "chip", t); b.addEventListener("click", () => { txt.value = t.toUpperCase(); paint(); }); ideas.append(b); }
+  box.append(c, txt, ideas, colors, r); it.append(box); paint();
+}
+
+// ───────── Game layer: level, XP, rank, daily quests, streak ─────────
+const RANKS = ["Sewer Rookie", "Alley Scout", "Cheese Hunter", "Night Crawler", "Rat Captain", "Rat King", "Society Legend"];
+function gameState() {
+  const followers = D.channels.reduce((a, c) => { const p = series(c.id); return a + (p.length ? p[p.length - 1].followers : 0); }, 0);
+  const posts = Object.values(D.videos || {}).reduce((a, l) => a + l.length, 0);
+  const made = (AV.list || []).filter(v => v.status === "done");
+  const xp = followers * 10 + posts * 60 + made.length * 150;
+  let level = 1; while (250 * level * level <= xp) level++;
+  const from = 250 * (level - 1) ** 2, to = 250 * level ** 2;
+  const days = new Set(made.map(v => new Date(v.done).toDateString()));
+  let streak = 0; for (let d = new Date(); days.has(d.toDateString()) || (streak === 0 && d.toDateString() === new Date().toDateString()); d = new Date(d - DAY)) { if (days.has(d.toDateString())) streak++; else if (streak === 0) continue; if (streak > 365) break; }
+  const today = new Date().toDateString();
+  const quests = [
+    ["🎬", "Make a video today", made.some(v => new Date(v.done).toDateString() === today), 150, "#hub"],
+    ["🇪🇸", "Check the Spanish inspiration", localStorage.getItem("quest-inspo") === today, 40, "#trending"],
+    ["🏷️", "Get titles & captions for a video", made.some(v => v.kit && new Date(v.kit.t).toDateString() === today), 60, "#hub"],
+    ["⏰", "Post in a best-time slot", false, 80, "#home"]
+  ];
+  quests[3][2] = !!bestNow();
+  return { followers, posts, made: made.length, xp, level, pct: (xp - from) / (to - from), toNext: to - xp, rank: RANKS[Math.min(RANKS.length - 1, Math.floor((level - 1) / 2))], streak, quests };
+}
+function drawHud() {
+  const box = $("hud"); if (!box) return;
+  const g = gameState(), hud = el("div", "card hud");
+  const ring = sv("svg", { viewBox: "0 0 120 120", class: "lvl-ring", "aria-hidden": "true" });
+  const C = 2 * Math.PI * 52;
+  ring.append(sv("circle", { cx: 60, cy: 60, r: 52, class: "track" }), sv("circle", { cx: 60, cy: 60, r: 52, class: "fill", "stroke-dasharray": `${(C * g.pct).toFixed(1)} ${C.toFixed(1)}`, transform: "rotate(-90 60 60)" }));
+  const lv = el("div", "lvl"); lv.append(ring, Object.assign(el("div", "lvl-n"), { innerHTML: `<small>LV</small>${g.level}` }));
+  const mid = el("div", "hud-mid");
+  mid.append(el("div", "hud-rank", g.rank), el("div", "note num", `${compact(g.xp)} XP · ${compact(g.toNext)} XP to level ${g.level + 1}`));
+  const bar = el("div", "xpbar"), f = el("span"); f.style.width = (g.pct * 100).toFixed(1) + "%"; bar.append(f); mid.append(bar);
+  const stats = el("div", "hud-stats");
+  for (const [k, n] of [["Followers", compact(g.followers)], ["Posts", g.posts], ["AI videos", g.made], ["🔥 Streak", g.streak + "d"]]) { const s = el("div", "hud-stat"); s.append(el("b", "num", String(n)), el("span", null, k)); stats.append(s); }
+  mid.append(stats);
+  hud.append(lv, mid);
+  const q = el("div", "card quests"), qh = el("div", "row"); qh.append(el("strong", "grow-0", "Daily quests"), el("span", "note", `${g.quests.filter(x => x[2]).length}/${g.quests.length} done · resets at midnight`));
+  q.append(qh);
+  for (const [ic, label, done, xp, href] of g.quests) { const a = Object.assign(el("a", "quest" + (done ? " done" : "")), { href }); a.append(el("span", "qi", done ? "✓" : ic), el("span", "grow", label), el("span", "qx num", `+${xp} XP`)); q.append(a); }
+  box.replaceChildren(hud, q);
+}
+
+// ───────── When to post: research for short videos + this channel's own results ─────────
+// Starting points from 2026 studies (Buffer: 1.8M YouTube videos, 9.6M Instagram posts; SocialPilot; Metricool: 2M+ TikToks).
+// Local time of the viewer; this channel's own numbers take over as soon as there are enough posts.
+const SLOTS = {
+  youtube: { label: "YouTube Shorts", best: [[5, 16, 19], [6, 16, 19], [4, 16, 19]], why: "Friday 4–7 PM is the strongest Shorts window; Saturday and Thursday next. Avoid 3–7 AM and Sunday nights." },
+  tiktok: { label: "TikTok", best: [[5, 18, 20], [6, 18, 20], [0, 18, 20], [4, 18, 20]], why: "6–8 PM wins most often, with weekends strong." },
+  instagram: { label: "Instagram Reels", best: [[4, 9, 10], [3, 12, 13], [3, 18, 19]], why: "Thursday 9 AM, Wednesday noon and Wednesday 6 PM top the 2026 data." },
+  facebook: { label: "Facebook Reels", best: [[3, 12, 13], [4, 9, 10], [5, 18, 20]], why: "Few Reels studies: follow Instagram's slots (same Meta audience) and let your own numbers decide." }
+};
+const DAYN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+function slotScore(plat, d, h) { const s = SLOTS[plat]; if (!s) return 0; let best = 0; s.best.forEach(([dd, a, b], i) => { if (dd === d && h >= a && h < b) best = Math.max(best, 1 - i * 0.18); else if (h >= a - 1 && h < b + 1) best = Math.max(best, 0.35 - i * 0.05); }); if (h >= 3 && h < 7) best = Math.min(best, 0.05); return best; }
+function nextSlot(plat, from = Date.now()) {
+  const s = SLOTS[plat]; let bestT = null;
+  for (const [d, a] of s.best) { const t = new Date(from); t.setMinutes(0, 0, 0); t.setHours(a); let add = (d - t.getDay() + 7) % 7; if (add === 0 && t.getTime() < from) add = 7; t.setDate(t.getDate() + add); if (!bestT || t < bestT) bestT = t; }
+  return bestT;
+}
+function bestNow() { const n = new Date(); return Object.keys(SLOTS).find(p => slotScore(p, n.getDay(), n.getHours()) >= 0.8); }
+function ownTiming(c) {
+  const vids = (D.videos?.[c.id] || []).filter(v => v.published && (v.views ?? v.likes) != null && Date.now() - v.published > 2 * DAY);
+  if (vids.length < 8) return null;
+  const base = median(vids.map(v => v.views ?? v.likes)) || 1, buckets = {};
+  for (const v of vids) { const t = new Date(v.published), k = `${DAYN[t.getDay()]} ${["night", "night", "morning", "midday", "afternoon", "evening"][Math.floor(t.getHours() / 4)]}`; (buckets[k] ||= []).push((v.views ?? v.likes) / base); }
+  const best = Object.entries(buckets).filter(([, a]) => a.length >= 2).map(([k, a]) => [k, median(a), a.length]).sort((a, b) => b[1] - a[1])[0];
+  return best && best[1] >= 1.1 ? { slot: best[0], x: best[1], n: best[2] } : null;
+}
+function drawWhen() {
+  const box = $("when"); if (!box) return; box.replaceChildren();
+  const plats = [...new Set(D.channels.map(c => c.platform))].filter(p => SLOTS[p]);
+  const pick = el("div", "seg"); WHEN.p = plats.includes(WHEN.p) ? WHEN.p : plats[0];
+  for (const p of plats) { const b = el("button", null, SLOTS[p].label); b.setAttribute("aria-pressed", String(WHEN.p === p)); b.addEventListener("click", () => { WHEN.p = p; drawWhen(); }); pick.append(b); }
+  const s = SLOTS[WHEN.p], nx = nextSlot(WHEN.p), now = bestNow();
+  const big = el("div", "when-next");
+  big.append(el("div", "label", now === WHEN.p ? "🟢 Right now is a great time to post" : "Next best time"),
+    el("div", "big num", nx.toLocaleDateString("en-US", { weekday: "long" }) + " " + nx.toLocaleTimeString("en-US", { hour: "numeric" })),
+    el("div", "note", `in ${Math.max(1, Math.round((nx - Date.now()) / HOUR))} h · your local time`));
+  // Heat map: 7 days × 6 blocks of 4 hours
+  const heat = el("div", "heat"); heat.append(el("span"));
+  for (const b of ["12a", "4a", "8a", "12p", "4p", "8p"]) heat.append(el("span", "hl", b));
+  for (let d = 0; d < 7; d++) {
+    heat.append(el("span", "hl", DAYN[d]));
+    for (let k = 0; k < 6; k++) { let m = 0; for (let h = k * 4; h < k * 4 + 4; h++) m = Math.max(m, slotScore(WHEN.p, d, h)); const c = el("span", "hc"); c.style.setProperty("--v", m.toFixed(2)); c.title = `${DAYN[d]} ${k * 4}:00–${k * 4 + 4}:00`; if (new Date().getDay() === d && Math.floor(new Date().getHours() / 4) === k) c.classList.add("now"); heat.append(c); }
+  }
+  const own = D.channels.filter(c => c.platform === WHEN.p).map(c => [c, ownTiming(c)]).find(x => x[1]);
+  const mine = el("div", "note", own ? `📈 Your own posts: ${own[1].slot} has done best so far (${own[1].x.toFixed(1)}× your typical, ${own[1].n} posts). Trust this over the studies.` : "📈 After 8+ posts here, your own best day and time show up too: your audience beats any study.");
+  box.append(pick, big, heat, el("div", "note", s.why), mine);
+}
+const WHEN = { p: null };
+
+// ───────── Coach: concrete next steps from your numbers (instant, no AI cost) ─────────
+function drawCoach() {
+  const box = $("coach"); if (!box) return; box.replaceChildren();
+  const tips = [], rows = videoRows(), g = gameState();
+  const last = Math.max(0, ...rows.map(r => r.published || 0)), gap = last ? (Date.now() - last) / DAY : null;
+  if (gap == null) tips.push(["🎬", "Post your first video", "Channels grow from consistency. Make one in the Video Hub: the cloud does the work.", "#hub"]);
+  else if (gap > 3) tips.push(["⏳", `${Math.floor(gap)} days since your last post`, "Short channels grow with 3–5 posts a week. Queue 2 videos now and post them on your best slots.", "#hub"]);
+  const hit = rows.filter(r => r.ratio >= 2).sort((a, b) => b.ratio - a.ratio)[0];
+  if (hit) tips.push(["🔥", `“${hit.title.slice(0, 60)}” did ${hit.ratio.toFixed(1)}× your normal`, "Make a part 2 or the same format on a new topic while the algorithm remembers it.", "#hub"]);
+  const flop = rows.filter(r => r.ratio != null && r.ratio < 0.5 && Date.now() - r.published > 2 * DAY).length;
+  if (flop >= 2) tips.push(["🪝", `${flop} posts got under half your usual views`, "The first 2 seconds decide it: start with the most surprising image or line, no intro. Use “Titles & captions” to test hooks.", "#hub"]);
+  const hot = (D.trending?.niche || []).find(v => v.score >= 3);
+  if (hot) tips.push(["📡", `Hot in your niche: ${hot.score}× normal`, hot.title.slice(0, 90), "#trending"]);
+  if ((D.trending?.spanish || []).length) tips.push(["🇪🇸", "Spanish ideas waiting", `${D.trending.spanish.length} Spanish Shorts are doing well: turn one into an original English video.`, "#trending"]);
+  const fb = D.channels.find(c => c.platform === "facebook"), ig = D.channels.find(c => c.platform === "instagram");
+  if ([fb, ig].some(c => c && (series(c.id).slice(-1)[0]?.followers ?? 0) < 50)) tips.push(["🔁", "Cross-post every Short", "Post the same vertical video to Instagram and Facebook Reels: same work, more reach. Use the Post kit for each caption.", "#hub"]);
+  tips.push(["⏰", `Next best slot: ${nextSlot(WHEN.p || "youtube").toLocaleString("en-US", { weekday: "short", hour: "numeric" })}`, "Schedule the post for then. Better timing gives a small boost; the hook matters more.", "#home"]);
+  if (g.streak < 2) tips.push(["🔥", "Start a streak", "One AI video a day keeps the streak (and the channel) alive.", "#hub"]);
+  for (const [ic, t, d, href] of tips.slice(0, 6)) { const a = Object.assign(el("a", "tip-row"), { href }); const tx = el("div"); tx.append(el("strong", null, t), el("div", "note", d)); a.append(el("span", "qi", ic), tx); box.append(a); }
+  const ask = el("button", "btn primary", `🧠 Ask ${aiNameText()} for a full review`);
+  ask.addEventListener("click", () => { location.hash = "#studio"; ST.tab = "chat"; setTimeout(() => { drawStudio(); $("chat-input").value = "Review my channels with all my numbers: what's working, what isn't, and give me a plan for the next 7 days (what to post, when, and which hooks/titles)."; $("chat-input").focus(); }, 200); });
+  const r = el("div", "row"); r.append(ask); box.append(r);
+}
+
 function drawAll() {
   $("exact").setAttribute("aria-pressed", String(PREF.exact));
-  drawRange(); drawUpdated(); drawHero(); drawAlerts(); drawChannels(); drawDaily(); drawGoals(); drawVideos();
+  drawRange(); drawUpdated(); drawHud(); drawHero(); drawAlerts(); drawCoach(); drawWhen(); drawChannels(); drawDaily(); drawGoals(); drawVideos();
 }
 $("exact").addEventListener("click", () => { PREF.exact = !PREF.exact; savePrefs(); drawAll(); });
 
@@ -1736,7 +1991,7 @@ function start(data) {
   document.title = data.title || document.title; $("title").textContent = data.title || "Creator Dashboard";
   $("booting").hidden = true; $("lock").hidden = true; $("app").hidden = false;
   drawAll(); aiName(); route();
-  if (data.studio?.url) loadHub();
+  if (data.studio?.url) { loadHub(); loadVideos().then(() => { drawHud(); drawCoach(); }); }
   setInterval(drawUpdated, 60000);
 }
 </script>
