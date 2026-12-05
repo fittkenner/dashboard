@@ -1,11 +1,10 @@
 {
-  "updated": "2026-12-05T01:06:39.344Z",
+  "updated": "2026-12-05T01:24:31.866Z",
   "channels": [
     {
       "id": "youtube",
       "platform": "youtube",
-      "ok": false,
-      "error": "not connected yet: add the YOUTUBE_API_KEY secret"
+      "ok": true
     },
     {
       "id": "tiktok",
