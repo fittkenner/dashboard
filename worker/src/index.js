@@ -297,12 +297,13 @@ Answer ONLY with a JSON array: [{"title": "...", "hook": "first 3 seconds", "why
         const scenes = Math.max(3, Math.min(14, Math.round(seconds / 6)));
         const prompt = `Write a vertical short-video script about: ${topic}
 Length: about ${seconds} seconds of narration, so about ${words} words in total (count them).
-Split it into ${scenes} scenes (give or take 1). Each scene has one or two spoken sentences and one picture.
-${body.style ? "Visual style: " + String(body.style).slice(0, 300) + "\n" : ""}${body.tone ? "Tone: " + String(body.tone).slice(0, 200) + "\n" : ""}${body.context ? "Notes from the creator: " + String(body.context).slice(0, 3000) + "\n" : ""}
+Split it into ${scenes} scenes (give or take 1). Each scene has one or two spoken sentences and one shot of an animated explainer (built from code, ${body.look === "3d" ? "3D" : "pixel art"}): the object is built in front of the viewer, part by part.
+${body.tone ? "Tone: " + String(body.tone).slice(0, 200) + "\n" : ""}${body.context ? "Notes from the creator: " + String(body.context).slice(0, 3000) + "\n" : ""}
 ${CHANNEL_RULES}
 
 Reply with JSON only, in English:
-{"title":"...","caption":"post caption with 3-5 hashtags","scenes":[{"say":"narration","image":"detailed picture prompt for an image AI, vertical 9:16, no text in the picture"}]}`;
+{"title":"best of 6 titles scored with the title guide","caption":"post caption with max 5 on-topic hashtags","scenes":[{"say":"narration","image":"what we SEE in this shot: which part appears, moves or gets highlighted, and how the camera moves"}]}
+${TITLE_GUIDE}`;
         try {
           const a = await ask(this.env, [{ role: "system", content: "You write scripts for faceless educational shorts. You answer with valid JSON only." }, { role: "user", content: prompt }], { maxTokens: 3000, temperature: 0.8 });
           const j = parseJSON(a.text);
@@ -318,7 +319,7 @@ Reply with JSON only, in English:
         const mode = ["video+voice", "video", "voice"].includes(body.mode) ? body.mode : "video+voice";
         const v = { id: uid(), topic, language: body.language || "English", length: body.length || "", seconds: clampSec(body.seconds), style: String(body.style || "").slice(0, 300),
           tone: String(body.tone || "").slice(0, 200), context: String(body.context || "").slice(0, 4000), mode, voice: body.voice === "free" ? "free" : "mark",
-          captions: body.captions !== false, music: !!body.music, look: body.look === "3d" ? "3d" : "pictures", title: body.title ? String(body.title).slice(0, 200) : undefined, caption: body.caption ? String(body.caption).slice(0, 2200) : undefined,
+          captions: body.captions !== false, music: !!body.music, look: body.look === "3d" ? "3d" : "pixel", title: body.title ? String(body.title).slice(0, 200) : undefined, caption: body.caption ? String(body.caption).slice(0, 2200) : undefined,
           scenes: scenes.length ? scenes : undefined, status: "queued", step: "In line", pct: 0, t: Date.now(), updated: Date.now() };
         await this.put("video:" + v.id, v);
         await this.put("videos", [v.id, ...(await this.get("videos", []))].slice(0, 100));

@@ -1,6 +1,7 @@
 name: Make AI videos
 
-# Checks Studio for video orders every 5 minutes and makes them (scripts/render.mjs).
+# Checks Studio for Pixel Pro orders every 5 minutes and makes them (scripts/render.mjs + Blender).
+# 3D Pro orders are made by the helper on your Mac (scripts/mac/), with its GPU.
 # The repo is public, so these minutes are free. Logs only show order IDs and steps.
 on:
   schedule:
@@ -22,7 +23,7 @@ concurrency:
 jobs:
   render:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
     env:
       DASHBOARD_PASSWORD: ${{ secrets.DASHBOARD_PASSWORD }}
       ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
@@ -45,7 +46,16 @@ jobs:
         if: steps.check.outputs.waiting != '0' && steps.check.outputs.waiting != ''
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core > /dev/null
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core libxi6 libxkbcommon0 libsm6 libgl1 > /dev/null
+      - uses: actions/setup-python@v6
+        if: steps.check.outputs.waiting != '0' && steps.check.outputs.waiting != ''
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: scripts/blender/requirements.txt
+      - name: Install Blender (as a Python module)
+        if: steps.check.outputs.waiting != '0' && steps.check.outputs.waiting != ''
+        run: pip install -q -r scripts/blender/requirements.txt
       - name: Make the videos
         if: steps.check.outputs.waiting != '0' && steps.check.outputs.waiting != ''
         run: node scripts/render.mjs

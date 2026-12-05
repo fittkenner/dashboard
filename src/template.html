@@ -507,10 +507,92 @@
   .thumb-maker canvas { width: 100%; max-width: 270px; border-radius: 14px; box-shadow: 0 12px 40px -10px #000; }
   @media (max-width: 520px) { .hud { grid-template-columns: 1fr; justify-items: center; text-align: center; } .hud-mid { width: 100%; } .hud-stats { grid-template-columns: repeat(2, 1fr); } }
   @media (prefers-reduced-motion: reduce) { .xpbar span::after, .lvl-ring .fill { animation: none; } }
+
+  /* ═════════ HUD 2026: 3D glass + Alfred's reactor core ═════════ */
+  :root { --cy: #5ee7ff; --vi: #9b6bff; --mg: #ff5fd2; --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
+    --iri: conic-gradient(from var(--spin, 0deg), #5ee7ff, #9b6bff, #ff5fd2, #ffd08a, #5ee7ff);
+    --glass: rgba(14, 18, 40, .38); --glass-2: rgba(22, 26, 58, .42); }
+  @property --spin { syntax: "<angle>"; inherits: true; initial-value: 0deg; }
+  body { background: radial-gradient(120% 80% at 50% -10%, #1b1450 0%, #090a1d 45%, #04050c 100%) fixed; }
+  /* Glass, by the book: white 8-20% fill, 40px blur, 1px light border, 24px radius, inner glow, soft drop shadow, iridescent rim */
+  .card, .item, .tr { border-radius: 24px; border: 1px solid rgba(255,255,255,.18);
+    box-shadow: inset 0 0 20px rgba(255,255,255,.08), inset 0 1px 0 rgba(255,255,255,.35), 0 20px 40px rgba(0,0,0,.35); }
+  .card, .item, .tr, .seg, .panel { backdrop-filter: blur(40px) saturate(180%); -webkit-backdrop-filter: blur(40px) saturate(180%); }
+  .card::after, .item::after, .tr::after { background: var(--iri); opacity: .55; animation: iri 9s linear infinite; }
+  @keyframes iri { to { --spin: 360deg; } }
+  .card { background-color: rgba(255,255,255,.06); }
+  section > h2, .row > h2 { font-family: var(--mono); color: var(--cy); text-shadow: 0 0 12px rgba(94,231,255,.6); letter-spacing: .22em; font-size: 12px; }
+  section > h2::before { content: "◢ "; color: var(--mg); }
+  .btn { border-radius: 14px; background: rgba(255,255,255,.07); border-color: rgba(255,255,255,.18); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); }
+  .btn.primary { background: linear-gradient(120deg, #3fd0ff, #8b5cff 55%, #ff5fd2); border: 0; box-shadow: 0 8px 30px -8px rgba(139,92,255,.8), inset 0 1px 0 rgba(255,255,255,.5); }
+  /* Cards lean toward your finger */
+  @media (hover: hover) { .card.tilt { transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(-3px); } }
+
+  /* Floating glass prisms behind everything */
+  #fx .blob.b1 { background: radial-gradient(circle, #3b2bff, transparent 65%); }
+  #fx .blob.b2 { background: radial-gradient(circle, #ff5fd2, transparent 65%); }
+  #fx .blob.b4 { background: radial-gradient(circle, #5ee7ff, transparent 65%); opacity: .25; }
+  #fx .grid { background-image: linear-gradient(rgba(94,231,255,.45) 1px, transparent 1px), linear-gradient(90deg, rgba(94,231,255,.45) 1px, transparent 1px); opacity: .16; }
+  .prism { position: absolute; width: var(--s, 150px); height: var(--s, 150px); transform-style: preserve-3d; animation: prism 28s linear infinite; opacity: .75; }
+  .prism i { position: absolute; inset: 0; border-radius: 18px; border: 1px solid rgba(255,255,255,.35);
+    background: linear-gradient(135deg, rgba(255,255,255,.16), rgba(94,231,255,.05) 40%, rgba(255,95,210,.12)); box-shadow: inset 0 0 30px rgba(155,107,255,.35), 0 0 40px rgba(94,231,255,.12); }
+  .prism i:nth-child(1) { transform: translateZ(calc(var(--s, 150px) / 2)); }
+  .prism i:nth-child(2) { transform: rotateY(180deg) translateZ(calc(var(--s, 150px) / 2)); }
+  .prism i:nth-child(3) { transform: rotateY(90deg) translateZ(calc(var(--s, 150px) / 2)); }
+  .prism i:nth-child(4) { transform: rotateY(-90deg) translateZ(calc(var(--s, 150px) / 2)); }
+  .prism i:nth-child(5) { transform: rotateX(90deg) translateZ(calc(var(--s, 150px) / 2)); }
+  .prism i:nth-child(6) { transform: rotateX(-90deg) translateZ(calc(var(--s, 150px) / 2)); }
+  .prism.p1 { right: 6vw; top: 16vh; --s: 160px; }
+  .prism.p2 { left: 4vw; top: 62vh; --s: 90px; animation-duration: 36s; animation-direction: reverse; opacity: .5; }
+  .prism.p3 { right: 30vw; bottom: 6vh; --s: 60px; animation-duration: 22s; opacity: .45; }
+  @keyframes prism { from { transform: rotateX(-24deg) rotateY(0) rotateZ(8deg); } to { transform: rotateX(-24deg) rotateY(360deg) rotateZ(8deg); } }
+  @media (max-width: 700px) { .prism.p1 { --s: 110px; right: -20px; top: 10vh; } .prism.p3 { display: none; } }
+
+  /* Alfred's reactor core */
+  #core { display: grid; grid-template-columns: 1fr minmax(240px, 320px) 1fr; gap: 18px; align-items: center; margin: 6px 0 18px; }
+  .core-ring { position: relative; aspect-ratio: 1; width: 100%; cursor: pointer; border: 0; background: none; padding: 0; color: inherit; }
+  .core-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .core-ring .r { transform-origin: 150px 150px; transform-box: view-box; fill: none; }
+  .core-ring .r1 { stroke: rgba(94,231,255,.55); stroke-width: 6; stroke-dasharray: 1 5.3; animation: spin 60s linear infinite; }
+  .core-ring .r2 { stroke: rgba(155,107,255,.8); stroke-width: 3; stroke-dasharray: 90 24 14 24; animation: spin 24s linear infinite reverse; filter: drop-shadow(0 0 6px #9b6bff); }
+  .core-ring .r3 { stroke: var(--cy); stroke-width: 9; stroke-dasharray: 70 140; stroke-linecap: round; animation: spin 9s cubic-bezier(.6,0,.4,1) infinite; filter: drop-shadow(0 0 10px #5ee7ff); }
+  .core-ring .r4 { stroke: rgba(255,255,255,.15); stroke-width: 2; }
+  .core-ring .xp { stroke: var(--mg); stroke-width: 5; stroke-linecap: round; filter: drop-shadow(0 0 8px #ff5fd2); transition: stroke-dasharray 1.2s ease; }
+  .core-ring .tk { stroke: rgba(94,231,255,.35); stroke-width: 1.5; animation: spin 120s linear infinite; }
+  .core-ring.busy .r3 { animation-duration: 1.6s; } .core-ring.busy .r2 { animation-duration: 6s; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .core-sweep { position: absolute; inset: 9%; border-radius: 50%; background: conic-gradient(from 0deg, transparent 0 300deg, rgba(94,231,255,.35) 355deg, transparent 360deg); animation: spin 4s linear infinite; mask: radial-gradient(circle, transparent 38%, #000 39%); -webkit-mask: radial-gradient(circle, transparent 38%, #000 39%); }
+  .core-orb { position: absolute; inset: 29%; border-radius: 50%; display: grid; place-items: center;
+    background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.35), rgba(94,231,255,.12) 35%, rgba(60,30,160,.35) 70%, rgba(10,10,30,.6));
+    box-shadow: 0 0 40px rgba(94,231,255,.45), 0 0 90px rgba(155,107,255,.35), inset 0 0 30px rgba(255,255,255,.25), inset 0 -10px 30px rgba(255,95,210,.25);
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); animation: breathe 4s ease-in-out infinite; }
+  @keyframes breathe { 50% { box-shadow: 0 0 60px rgba(94,231,255,.6), 0 0 120px rgba(155,107,255,.45), inset 0 0 30px rgba(255,255,255,.3), inset 0 -10px 30px rgba(255,95,210,.35); } }
+  .core-name { position: absolute; left: 0; right: 0; bottom: -4px; text-align: center; font: 700 12px/1 var(--mono); letter-spacing: .45em; color: var(--cy); text-shadow: 0 0 10px #5ee7ff; }
+  .core-side { display: grid; gap: 10px; }
+  .readout { position: relative; padding: 10px 14px; border-radius: 16px; background: linear-gradient(120deg, rgba(94,231,255,.10), rgba(255,255,255,.03)); border: 1px solid rgba(94,231,255,.28);
+    box-shadow: inset 0 0 18px rgba(94,231,255,.08); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); text-decoration: none; color: inherit; display: block; }
+  .readout::before { content: ""; position: absolute; top: 50%; width: 22px; height: 1px; background: linear-gradient(90deg, transparent, var(--cy)); }
+  .core-side.l .readout::before { right: -22px; } .core-side.r .readout::before { left: -22px; transform: scaleX(-1); }
+  .readout small { display: block; font: 600 10px/1.4 var(--mono); letter-spacing: .2em; color: rgba(94,231,255,.85); text-transform: uppercase; }
+  .readout b { font: 700 17px/1.3 var(--mono); }
+  .readout .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: #5ef2b0; box-shadow: 0 0 10px #5ef2b0; animation: blink 1.6s ease-in-out infinite; vertical-align: 1px; }
+  .readout .dot.off { background: #ff6b8a; box-shadow: 0 0 10px #ff6b8a; animation: none; }
+  @keyframes blink { 50% { opacity: .35; } }
+  .core-say { grid-column: 1 / -1; text-align: center; font: 500 15px/1.5 var(--mono); color: #dff8ff; min-height: 1.5em; text-shadow: 0 0 12px rgba(94,231,255,.5); }
+  .core-say::after { content: "▍"; color: var(--cy); animation: blink 1s steps(1) infinite; }
+  .wave { grid-column: 1 / -1; display: flex; justify-content: center; align-items: center; gap: 3px; height: 26px; }
+  .wave i { width: 3px; border-radius: 3px; background: linear-gradient(var(--cy), var(--vi)); height: 20%; animation: wv 1.2s ease-in-out infinite; animation-delay: calc(var(--k) * -73ms); box-shadow: 0 0 6px rgba(94,231,255,.6); }
+  @keyframes wv { 50% { height: calc(25% + var(--h) * 75%); } }
+  @media (max-width: 760px) { #core { grid-template-columns: 1fr 1fr; } .core-ring { grid-column: 1 / -1; grid-row: 1; width: min(300px, 82vw); justify-self: center; }
+    .readout::before { display: none; } }
+  @media (prefers-reduced-motion: reduce) { .core-ring .r, .core-sweep, .core-orb, .wave i, .prism, .card::after, .item::after, .tr::after { animation: none !important; } }
+  /* Look picker (Pixel Pro / 3D Pro) */
+  .gpu-pill { font: 600 11px/1 var(--mono); letter-spacing: .1em; padding: 4px 8px; border-radius: 99px; background: rgba(255,255,255,.08); }
+  .gpu-pill.on { color: #5ef2b0; } .gpu-pill.off { color: #ff9bb0; }
 </style>
 </head>
 <body>
-<div id="fx" aria-hidden="true"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div><div class="blob b4"></div><div class="grid"></div></div>
+<div id="fx" aria-hidden="true"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div><div class="blob b4"></div><div class="grid"></div><div class="prism p1"><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="prism p2"><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="prism p3"><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
 <div id="buddy" hidden><div class="say" id="buddy-say" role="status"></div><button class="who" id="buddy-who" title="Talk to your AI" aria-label="Open AI"></button></div>
 <div id="booting">Opening…</div>
 
@@ -633,7 +715,10 @@
             <div class="chips" id="av-sec-presets"><button class="chip" data-v="15">15 s</button><button class="chip" data-v="30">30 s</button><button class="chip" data-v="45">45 s</button><button class="chip" data-v="60">60 s</button><button class="chip" data-v="90">90 s</button><button class="chip" data-v="150">2:30</button></div>
             <div class="row">
               <select id="av-tone" aria-label="Tone"><option>Curious and surprising</option><option>Funny</option><option>Dark mystery</option><option>Calm and clear</option><option>Hype, fast</option><option>Scary story</option></select>
-              <select id="av-style" aria-label="Picture style"><option value="pixel art, retro 16-bit game look, rich colors">Pixel art (channel style)</option><option value="cinematic, realistic, dramatic light">Cinematic</option><option value="3D render, soft light, cute">3D cartoon</option><option value="anime style, vivid">Anime</option><option value="comic book, bold ink">Comic</option><option value="dark, moody, foggy, horror">Dark / horror</option><option value="">No style</option></select>
+            </div>
+            <div class="avseg" id="av-look" role="radiogroup" aria-label="Look">
+              <button class="avopt on" data-v="pixel" role="radio"><b>👾 Pixel Pro</b><span>Made in the cloud · your computer can be off</span></button>
+              <button class="avopt" data-v="3d" role="radio"><b>🧊 3D Pro · Blender</b><span id="av-gpu">Rendered on your Mac's GPU</span></button>
             </div>
             <textarea id="av-notes" rows="2" placeholder="Notes for the script (optional): facts to include, who it's for, ending…" aria-label="Notes"></textarea>
             <div class="row"><button class="btn grow-0" id="av-own">I'll write it myself</button><div class="note">Step 1 of 3: the AI writes a script you can edit before anything is made.</div><button class="btn primary" id="av-write">✨ Write script</button></div>
@@ -644,12 +729,12 @@
             <div class="scenes" id="av-scenes"></div>
             <button class="btn" id="av-add">＋ Add scene</button>
             <textarea id="av-caption" rows="2" placeholder="Post caption and hashtags" aria-label="Caption"></textarea>
-            <div class="row"><button class="btn grow-0" id="av-back1">← Back</button><div class="note">Step 2 of 3: change anything. Each scene is one picture plus what the voice says.</div><button class="btn primary" id="av-next">Next →</button></div>
+            <div class="row"><button class="btn grow-0" id="av-back1">← Back</button><div class="note">Step 2 of 3: change anything. Each scene is one shot (what we see) plus what the voice says.</div><button class="btn primary" id="av-next">Next →</button></div>
           </div>
           <div class="wiz" id="av-s3" hidden>
             <div class="note">What should I make?</div>
             <div class="avseg" id="av-mode" role="radiogroup" aria-label="Output">
-              <button class="avopt on" data-v="video+voice" role="radio"><b>🎬 Video + voice</b><span>Pictures, voice and subtitles</span></button>
+              <button class="avopt on" data-v="video+voice" role="radio"><b>🎬 Video + voice</b><span>Animation, voice and subtitles</span></button>
               <button class="avopt" data-v="video" role="radio"><b>🎞️ Video only</b><span>No voice: subtitles you read</span></button>
               <button class="avopt" data-v="voice" role="radio"><b>🎙️ Voice only</b><span>The narration as an mp3</span></button>
             </div>
@@ -732,6 +817,7 @@
   </div>
 
   <div id="view-stats">
+  <div id="core"></div>
   <div id="hud"></div>
   <div id="next-up"></div>
   <div class="filters" role="group" aria-label="Time range">
@@ -1488,13 +1574,13 @@ function videoCard(v) {
 }
 function drawVideos2() {
   const head = $("av-head"), who = el("div");
-  who.append(el("strong", null, `${aiNameText()}'s video studio`), el("div", "note", "Script first, then video + voice, video only or voice only. Made in the cloud: you can close the app."));
+  who.append(el("strong", null, `${aiNameText()}'s video studio`), el("div", "note", "Script first, then 👾 Pixel Pro (cloud, computer can be off) or 🧊 3D Pro (your Mac's GPU). Video + voice, video only or voice only."));
   head.replaceChildren(virusAvatar(44), who);
   const list = $("av-list"); list.replaceChildren(...(AV.list || []).map(videoCard));
 }
 // ── The 3-step video maker: idea → script (editable) → make it (video+voice / video / voice) ──
 const AVD_KEY = "av-draft";
-const AVD = Object.assign({ step: 1, seconds: 45, title: "", caption: "", scenes: [], mode: "video+voice", voice: "mark", captions: true, music: false }, JSON.parse(localStorage.getItem(AVD_KEY) || "{}"));
+const AVD = Object.assign({ step: 1, seconds: 45, title: "", caption: "", scenes: [], mode: "video+voice", voice: "mark", look: "pixel", captions: true, music: false }, JSON.parse(localStorage.getItem(AVD_KEY) || "{}"));
 const avSave = () => localStorage.setItem(AVD_KEY, JSON.stringify(AVD));
 const avWords = () => AVD.scenes.reduce((n, x) => n + (x.say.match(/\S+/g) || []).length, 0);
 function avStep(n) {
@@ -1521,7 +1607,7 @@ function drawScenes() {
   AVD.scenes.forEach((sc, i) => {
     const row = el("div", "scene"), f = el("div", "fields"), tools = el("div", "tools");
     const say = el("textarea"); say.rows = 2; say.value = sc.say; say.placeholder = "What the voice says"; say.setAttribute("aria-label", `Scene ${i + 1} narration`);
-    const img = el("input"); img.type = "text"; img.value = sc.image; img.placeholder = "Picture: what we see"; img.setAttribute("aria-label", `Scene ${i + 1} picture`);
+    const img = el("input"); img.type = "text"; img.value = sc.image; img.placeholder = "Shot: what we see (which part appears, moves or glows)"; img.setAttribute("aria-label", `Scene ${i + 1} shot`);
     say.addEventListener("input", () => { sc.say = say.value; avSave(); avCount(); });
     img.addEventListener("input", () => { sc.image = img.value; avSave(); });
     f.append(say, img);
@@ -1535,19 +1621,23 @@ function drawScenes() {
 }
 function avSummary() {
   const w = avWords(), m = AVD.mode;
+  for (const b of $("av-look").children) b.classList.toggle("on", b.dataset.v === AVD.look);
+  const gpu = typeof CORE !== "undefined" ? CORE.gpu : null, on = !!gpu?.online;
+  $("av-gpu").replaceChildren(el("span", "gpu-pill " + (on ? "on" : "off"), on ? (gpu.busy ? "● GPU RENDERING" : "● GPU ONLINE") : "○ GPU OFFLINE"),
+    document.createTextNode(on ? " starts right away" : " · waits until your Mac is on"));
   for (const b of $("av-mode").children) b.classList.toggle("on", b.dataset.v === m);
   for (const b of $("av-voice").children) { b.classList.toggle("on", b.dataset.v === AVD.voice); b.disabled = m === "video"; }
   const fv = typeof D !== "undefined" && D?.settings?.freeVoice;
   $("av-free-name").textContent = fv ? "Free voice · " + cap(fv) : "Free voice";
   $("av-capt").checked = AVD.captions; $("av-capt").disabled = m === "voice"; $("av-music").checked = AVD.music;
-  $("av-sum").textContent = `${AVD.scenes.length} scenes, about ${Math.round(w / 2.5)} s · ${m === "voice" ? "mp3" : "9:16 video"}${m === "video" ? "" : " · " + (AVD.voice === "mark" ? "Mark" : "free voice")}`;
+  $("av-sum").textContent = `${AVD.look === "3d" ? "🧊 3D Pro" : "👾 Pixel Pro"} · ${AVD.scenes.length} scenes, about ${Math.round(w / 2.5)} s · ${m === "voice" ? "mp3" : "9:16 video"}${m === "video" ? "" : " · " + (AVD.voice === "mark" ? "Mark" : "free voice")}`;
   $("av-go").textContent = m === "voice" ? "🎙️ Make the voice" : "🎬 Make the video";
 }
 async function avWrite(btn) {
   const topic = $("av-topic").value.trim(); if (!topic) { $("av-err").textContent = "Write what the video is about."; return; }
   await busy(btn, $("av-err"), async () => {
-    const r = await api("/videos/script", "POST", { topic, seconds: AVD.seconds, tone: $("av-tone").value, style: $("av-style").value, context: [$("av-notes").value.trim(), aiContext().slice(0, 1200)].filter(Boolean).join("\n\n") });
-    Object.assign(AVD, { topic, title: r.title, caption: r.caption, scenes: r.scenes, tone: $("av-tone").value, style: $("av-style").value });
+    const r = await api("/videos/script", "POST", { topic, seconds: AVD.seconds, tone: $("av-tone").value, look: AVD.look, context: [$("av-notes").value.trim(), aiContext().slice(0, 1200)].filter(Boolean).join("\n\n") });
+    Object.assign(AVD, { topic, title: r.title, caption: r.caption, scenes: r.scenes, tone: $("av-tone").value });
     avStep(2);
   });
 }
@@ -1567,13 +1657,15 @@ $("av-next").addEventListener("click", () => {
   if (!AVD.scenes.length) { $("av-err").textContent = "Add at least one scene."; return; }
   $("av-err").textContent = ""; avStep(3);
 });
+$("av-look").addEventListener("click", e => { const b = e.target.closest(".avopt"); if (b) { AVD.look = b.dataset.v; avSave(); avSummary(); } });
+setTimeout(() => loadGpu().then(() => { try { avSummary(); } catch {} }), 1500);
 $("av-mode").addEventListener("click", e => { const b = e.target.closest(".avopt"); if (b) { AVD.mode = b.dataset.v; avSave(); avSummary(); } });
 $("av-voice").addEventListener("click", e => { const b = e.target.closest(".avopt"); if (b && !b.disabled) { AVD.voice = b.dataset.v; avSave(); avSummary(); } });
 $("av-capt").addEventListener("change", e => { AVD.captions = e.target.checked; avSave(); });
 $("av-music").addEventListener("change", e => { AVD.music = e.target.checked; avSave(); });
 $("av-go").addEventListener("click", () => busy($("av-go"), $("av-err"), async () => {
   await api("/videos", "POST", { topic: AVD.topic || AVD.title, title: AVD.title, caption: AVD.caption, scenes: AVD.scenes, seconds: AVD.seconds, mode: AVD.mode, voice: AVD.voice,
-    captions: AVD.captions, music: AVD.music, style: AVD.style || "", tone: AVD.tone || "", language: "English" });
+    captions: AVD.captions, music: AVD.music, look: AVD.look, tone: AVD.tone || "", language: "English" });
   Object.assign(AVD, { title: "", caption: "", scenes: [], topic: "" }); $("av-topic").value = ""; $("av-notes").value = "";
   avStep(1); await loadVideos();
 }));
@@ -1766,13 +1858,15 @@ function drawVoiceLab() {
 let litCard = null;
 function pointerFx(e) {
   const c = e.target.closest?.(".card, .item, .tr");
-  if (c) { const r = c.getBoundingClientRect(); c.style.setProperty("--mx", e.clientX - r.left + "px"); c.style.setProperty("--my", e.clientY - r.top + "px"); }
+  if (c) { const r = c.getBoundingClientRect(); c.style.setProperty("--mx", e.clientX - r.left + "px"); c.style.setProperty("--my", e.clientY - r.top + "px");
+    if (c.classList.contains("card") && e.pointerType === "mouse" && r.height < 700) { c.classList.add("tilt"); c.style.setProperty("--ry", ((e.clientX - r.left) / r.width - .5) * 5 + "deg"); c.style.setProperty("--rx", (.5 - (e.clientY - r.top) / r.height) * 5 + "deg"); } }
   if (e.pointerType !== "mouse") { if (litCard && litCard !== c) litCard.classList.remove("lit"); if (c) c.classList.add("lit"); litCard = c; }
   // Alfred looks at you
   const w = document.getElementById("buddy-who"), r = w?.getBoundingClientRect();
   if (r && r.width) { const dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2), d = Math.hypot(dx, dy) || 1;
     document.documentElement.style.setProperty("--lx", (dx / d * 2.4).toFixed(2) + "px"); document.documentElement.style.setProperty("--ly", (dy / d * 1.6).toFixed(2) + "px"); }
 }
+addEventListener("pointerout", e => { const c = e.target.closest?.(".card.tilt"); if (c && !c.contains(e.relatedTarget)) c.classList.remove("tilt"); }, { passive: true });
 addEventListener("pointermove", pointerFx, { passive: true }); addEventListener("pointerdown", pointerFx, { passive: true });
 
 const BUDDY = { i: 0, t: null };
@@ -1786,7 +1880,7 @@ function buddyLines() {
 }
 function drawBuddy() {
   const b = document.getElementById("buddy"); if (!b || !D) return;
-  b.hidden = !D.studio?.url || location.hash === "#studio";
+  b.hidden = !D.studio?.url || location.hash === "#studio" || ["", "#", "#home"].includes(location.hash);   // on Home, the reactor core is Alfred
   $("buddy-who").replaceChildren(virusAvatar(72));
   $("buddy-who").title = "Talk to " + aiNameText();
 }
@@ -1943,6 +2037,76 @@ function drawHud() {
   box.replaceChildren(hud, q);
 }
 
+// ───────── Alfred's reactor core: the HUD at the top of Home ─────────
+const CORE = { gpu: null, gpuAt: 0, typed: "", tt: null };
+async function loadGpu() {
+  if (!D?.studio?.url || Date.now() - CORE.gpuAt < 30e3) return CORE.gpu;
+  CORE.gpuAt = Date.now();
+  try { CORE.gpu = (await api("/gpu")).gpu; } catch { CORE.gpu = null; }
+  return CORE.gpu;
+}
+function coreLine() {
+  const h = new Date().getHours(), hi = h < 5 ? "Working late, boss." : h < 12 ? "Good morning, boss." : h < 19 ? "Good afternoon, boss." : "Good evening, boss.";
+  const list = AV.list || [], working = list.filter(v => v.status === "working" || v.status === "queued").length;
+  const best = bestNow(), nx = nextSlot("youtube");
+  const parts = [hi];
+  if (working) parts.push(`${working} video${working > 1 ? "s" : ""} in the render queue.`);
+  if (best) parts.push(`It's prime time on ${SLOTS[best].label}: post now.`);
+  else if (nx) parts.push(`Next prime slot: ${DAYN[nx.getDay()]} ${nx.getHours() % 12 || 12} ${nx.getHours() < 12 ? "AM" : "PM"}.`);
+  if (CORE.gpu && CORE.gpu.online) parts.push("Your Mac's GPU is online.");
+  return parts.join(" ");
+}
+function typeOut(node, text) {
+  clearTimeout(CORE.tt); if (CORE.typed === text) { node.textContent = text; return; }
+  CORE.typed = text; let i = 0;
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (reduce) { node.textContent = text; return; }
+  const tick = () => { node.textContent = text.slice(0, ++i); if (i < text.length) CORE.tt = setTimeout(tick, 18 + Math.random() * 30); };
+  tick();
+}
+function drawCore() {
+  const box = $("core"); if (!box || !D) return;
+  const g = gameState(), list = AV.list || [], queue = list.filter(v => v.status === "working" || v.status === "queued");
+  const ring = el("button", "core-ring" + (queue.some(v => v.status === "working") ? " busy" : ""));
+  ring.type = "button"; ring.title = "Talk to " + aiNameText(); ring.setAttribute("aria-label", "Talk to " + aiNameText());
+  const svg = sv("svg", { viewBox: "0 0 300 300", "aria-hidden": "true" }), C4 = 2 * Math.PI * 92;
+  const tk = sv("g", { class: "r tk" });
+  for (let i = 0; i < 72; i++) { const a = i * 5 * Math.PI / 180, r0 = i % 6 ? 76 : 70; tk.append(sv("line", { x1: 150 + r0 * Math.cos(a), y1: 150 + r0 * Math.sin(a), x2: 150 + 80 * Math.cos(a), y2: 150 + 80 * Math.sin(a) })); }
+  svg.append(
+    sv("circle", { cx: 150, cy: 150, r: 142, class: "r r1" }),
+    sv("circle", { cx: 150, cy: 150, r: 128, class: "r r2" }),
+    sv("circle", { cx: 150, cy: 150, r: 110, class: "r r3" }),
+    sv("circle", { cx: 150, cy: 150, r: 92, class: "r r4" }),
+    sv("circle", { cx: 150, cy: 150, r: 92, fill: "none", class: "xp", "stroke-dasharray": `${(C4 * g.pct).toFixed(1)} ${C4.toFixed(1)}`, transform: "rotate(-90 150 150)" }),
+    tk);
+  const orb = el("span", "core-orb"); orb.append(virusAvatar(96, queue.length ? "thinking" : "idle"));
+  ring.append(el("span", "core-sweep"), svg, orb, el("span", "core-name", aiNameText().toUpperCase()));
+  ring.addEventListener("click", () => { location.hash = "#studio"; });
+  const ro = (label, value, href, dot) => {
+    const a = el(href ? "a" : "div", "readout"); if (href) a.href = href;
+    const sm = el("small", null, label), b = el("b", "num");
+    if (dot !== undefined) b.append(el("span", "dot" + (dot ? "" : " off")));
+    b.append(String(value)); a.append(sm, b); return a;
+  };
+  const gpu = CORE.gpu, gpuOn = !!gpu?.online, nx = nextSlot("youtube"), best = bestNow();
+  const L = el("div", "core-side l"), R = el("div", "core-side r");
+  L.append(
+    ro("Systems", D.studio?.url ? "Online" : "Offline", "#settings", !!D.studio?.url),
+    ro("Mac GPU · 3D", gpuOn ? (gpu.busy ? "Rendering" : "Online") : "Offline", "#hub", gpuOn),
+    ro("Render queue", queue.length ? `${queue.length} in line` : "Empty", "#hub"));
+  R.append(
+    ro(`Level ${g.level}`, `${compact(g.xp)} XP`, "#home"),
+    ro("Followers", compact(g.followers), "#home"),
+    ro(best ? "Post now" : "Next prime slot", best ? SLOTS[best].label : nx ? `${DAYN[nx.getDay()]} ${nx.getHours() % 12 || 12}${nx.getHours() < 12 ? "AM" : "PM"}` : "—", "#home", best ? true : undefined));
+  const say = el("div", "core-say"); say.setAttribute("role", "status");
+  const wave = el("div", "wave"); wave.setAttribute("aria-hidden", "true");
+  for (let i = 0; i < 36; i++) { const b = el("i"); b.style.setProperty("--k", i); b.style.setProperty("--h", (0.25 + 0.75 * Math.abs(Math.sin(i * 1.7) * Math.cos(i * .45))).toFixed(2)); wave.append(b); }
+  box.replaceChildren(L, ring, R, wave, say);
+  typeOut(say, coreLine());
+  if (!CORE.gpuAt || Date.now() - CORE.gpuAt > 30e3) loadGpu().then(() => { if (CORE.gpu !== gpu) drawCore(); });
+}
+setInterval(() => { if (D && !$("view-stats").hidden) { CORE.gpuAt = 0; drawCore(); } }, 60e3);
+
 // ───────── When to post: research for short videos + this channel's own results ─────────
 // Starting points from 2026 studies (Buffer: 1.8M YouTube videos, 9.6M Instagram posts; SocialPilot; Metricool: 2M+ TikToks).
 // Local time of the viewer; this channel's own numbers take over as soon as there are enough posts.
@@ -2017,7 +2181,7 @@ function drawCoach() {
 
 function drawAll() {
   $("exact").setAttribute("aria-pressed", String(PREF.exact));
-  drawRange(); drawUpdated(); drawHud(); drawHero(); drawAlerts(); drawCoach(); drawWhen(); drawChannels(); drawDaily(); drawGoals(); drawVideos();
+  drawRange(); drawUpdated(); drawCore(); drawHud(); drawHero(); drawAlerts(); drawCoach(); drawWhen(); drawChannels(); drawDaily(); drawGoals(); drawVideos();
 }
 $("exact").addEventListener("click", () => { PREF.exact = !PREF.exact; savePrefs(); drawAll(); });
 
@@ -2026,7 +2190,7 @@ function start(data) {
   document.title = data.title || document.title; $("title").textContent = data.title || "Creator Dashboard";
   $("booting").hidden = true; $("lock").hidden = true; $("app").hidden = false;
   drawAll(); aiName(); route();
-  if (data.studio?.url) { loadHub(); loadVideos().then(() => { drawHud(); drawCoach(); }); }
+  if (data.studio?.url) { loadHub(); loadVideos().then(() => { drawCore(); drawHud(); drawCoach(); }); }
   setInterval(drawUpdated, 60000);
 }
 </script>

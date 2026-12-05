@@ -1,22 +1,27 @@
-// Makes the AI videos you order from the dashboard (Video Hub → "Make me a video").
-// Runs on GitHub Actions every few minutes (.github/workflows/render.yml):
-//   1. takes the next order from the Studio backend
-//   2. uses the script you approved (or AI writes one); ElevenLabs "Mark" (or the free voice) reads each scene; Workers AI makes a picture per scene
+// Makes the videos you order from the dashboard (Video Hub → "Make me a video").
+//   👾 Pixel Pro: GitHub Actions, every few minutes (.github/workflows/render.yml): your computer can be off
+//   🧊 3D Pro:    your Mac's GPU, with the helper running:  node scripts/render.mjs --gpu   (see scripts/mac/)
+// Steps: 1. takes the next order from the Studio backend
+//   2. uses the script you approved (or Claude writes one); ElevenLabs "Mark" (or the free voice) reads each scene
+//   3. Claude plans the shots, Blender builds the object part by part and renders it (scripts/blender/scene3d.py)
 //      Modes: video + voice, video only (captions, optional music), voice only (mp3)
-//   3. ffmpeg turns it into a 1080×1920 short with moving pictures and big word-by-word subtitles
-//   4. uploads the mp4 + thumbnail back to Studio, where the dashboard plays it
+//   4. ffmpeg adds the voice and big word-by-word subtitles, 1080×1920
+//   5. uploads the mp4 + thumbnail back to Studio, where the dashboard plays it
 // The logs are public (public repo): they only ever show order IDs and steps, never the topic or the script.
-import { execFileSync } from "node:child_process";
-import { mkdtempSync, writeFileSync, readFileSync, rmSync, statSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { execFileSync, spawn } from "node:child_process";
+import { mkdtempSync, writeFileSync, readFileSync, rmSync, statSync, readdirSync, existsSync } from "node:fs";
+import { tmpdir, hostname } from "node:os";
+import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { studioToken, readStudio } from "./lib.mjs";
 
 const pw = process.env.DASHBOARD_PASSWORD;
 const BASE = (process.env.STUDIO_URL || readStudio()?.url || "").replace(/\/$/, "");
-if (!pw || !BASE) { console.log("::notice::Studio isn't set up yet (needs DASHBOARD_PASSWORD and studio.json): nothing to render."); process.exit(0); }
-const TOKEN = process.env.STUDIO_TOKEN || studioToken(pw);
+if (!(pw || process.env.STUDIO_TOKEN) || !BASE) { console.log("::notice::Studio isn't set up yet (needs DASHBOARD_PASSWORD and studio.json): nothing to render."); process.exit(0); }
+const TOKEN = process.env.STUDIO_TOKEN || studioToken(pw);   // the Mac helper keeps only this token, never the password
 const MAX_JOBS = +process.env.MAX_JOBS || 3;
+const GPU = process.argv.includes("--gpu");   // the helper on your computer: makes the 3D videos
+const SCENE3D = path.join(path.dirname(fileURLToPath(import.meta.url)), "blender", "scene3d.py");
 const W = 1080, H = 1920, FPS = 30, CHUNK = 1.5 * 1024 * 1024;
 
 async function api(p, { method = "GET", body, raw } = {}) {
@@ -50,10 +55,10 @@ async function writeScript(job) {
 Language of the narration: ${job.language}. Target: about ${words} words of narration in total (hit that word count).${job.style ? `\nStyle: ${job.style}` : ""}${job.tone ? `\nTone: ${job.tone}` : ""}${job.context ? `\nNotes: ${job.context}` : ""}
 
 Rules: the first scene is a scroll-stopping teaser (max 12 words), no greeting or question at the start. Simple words, short spoken sentences, talk to "you". No stage directions, no emojis, no hashtags in the narration. About ${scenes} scenes. The ending answers the title clearly.
-Each scene gets an image prompt in English describing ONE vivid vertical picture (subject, setting, lighting, style: cinematic, high detail). No text or letters in the pictures.
+It's an animated explainer: the object is built in front of the viewer, part by part, in its real order. Each scene's "image" says what we SEE in that shot: which part appears, moves or gets highlighted.
 
 Reply ONLY with JSON:
-{"title":"catchy title under 70 chars","caption":"post caption with 3-5 hashtags","scenes":[{"say":"narration","image":"image prompt"}]}`;
+{"title":"catchy title under 70 chars","caption":"post caption with max 5 on-topic hashtags","scenes":[{"say":"narration","image":"what we see"}]}`;
   for (let attempt = 1; attempt <= 3; attempt++) {
     try {
       const { text } = await api("/ai/chat", { method: "POST", body: { messages: [{ role: "user", content: prompt }], maxTokens: 3000, temperature: 0.85 } });
@@ -83,11 +88,14 @@ async function elevenlabsWith(text, XI_MODEL) {
   return Buffer.from(await r.arrayBuffer());
 }
 function voiceMaker(job, lang) {
-  let useXi = job.voice !== "free" && !!XI_KEY, warned = false;
-  if (job.voice !== "free" && !XI_KEY) console.log("::notice::ELEVENLABS_API_KEY isn't set: using the free voice.");
+  let useXi = job.voice !== "free" && !!XI_KEY, useStudio = job.voice !== "free" && !XI_KEY, warned = false;
   const used = new Set();
   return {
     used, async say(text) {
+      if (useStudio) {   // Mark made by the Studio with its own key (so this computer needs no ElevenLabs key)
+        try { const b = await api("/ai/voice", { method: "POST", body: { text } }); used.add("ElevenLabs Mark"); return b; }
+        catch (e) { useStudio = false; console.log(`::notice::Mark isn't available (${String(e.message).slice(0, 120)}): using the free voice.`); }
+      }
       if (useXi) {
         try { const b = await elevenlabs(text); used.add("ElevenLabs Mark"); return b; }
         catch (e) { useXi = false; if (!warned) console.log(`::warning::${String(e.message).slice(0, 200)}: using the free voice instead.`); warned = true; }
@@ -141,25 +149,12 @@ async function make(job) {
 
     for (let i = 0; i < n; i++) {
       const s = script.scenes[i];
-      await step(wantVideo ? `${wantVoice ? "Voice and picture" : "Picture"} ${i + 1} of ${n}` : `Voice ${i + 1} of ${n}`, 10 + Math.round(55 * i / n));
+      if (wantVoice) await step(`Voice ${i + 1} of ${n}`, 10 + Math.round(50 * i / n));
       if (wantVoice && s.say) {
         s.audio = path.join(dir, `v${i}.audio`); writeFileSync(s.audio, await voice.say(s.say));
         s.voice = duration(s.audio);
       } else s.voice = Math.max(1.8, s.say.split(/\s+/).filter(Boolean).length / 2.6);   // reading time when there's no voice
       s.dur = s.voice + (i === n - 1 ? 0.6 : wantVoice ? 0.15 : 0.35);
-      if (!wantVideo) continue;
-      let img;
-      try { img = await api("/ai/image", { method: "POST", body: { prompt: `${s.image}. ${job.style ? job.style + ". " : ""}Centered subject, cinematic, high detail, no text.` } }); }
-      catch (e) {
-        if (i > 0) img = readFileSync(script.scenes[i - 1].img);
-        else {
-          console.log(`::warning::Pictures unavailable (${String(e.message).slice(0, 160)}): using a plain background.`);
-          const g = path.join(dir, "bg.png");
-          run("ffmpeg", ["-y", "-f", "lavfi", "-i", `gradients=s=1080x1920:c0=0x12041f:c1=0x3b0a5c:x0=0:y0=0:x1=1080:y1=1920:seed=${i}`, "-frames:v", "1", g]);
-          img = readFileSync(g);
-        }
-      }
-      s.img = path.join(dir, `p${i}.img`); writeFileSync(s.img, img);
     }
 
     // Sound track: the voice per scene (padded to the scene), or silence
@@ -187,29 +182,16 @@ async function make(job) {
       run("ffmpeg", ["-y", "-i", sound, "-c:a", "libmp3lame", "-b:a", "160k", out]);
     } else {
       await step("Putting the video together", 70);
-      // Each scene: picture fills the frame and slowly zooms in or out
-      for (let i = 0; i < n; i++) {
-        const s = script.scenes[i], frames = Math.ceil(s.dur * FPS), zin = i % 2 === 0;
-        const z = zin ? `min(1+0.10*on/${frames},1.10)` : `max(1.10-0.10*on/${frames},1.0)`;
-        // Square pictures: sharp in the middle on a blurred copy of itself; tall pictures fill the screen
-        const [iw, ih] = execFileSync("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0", s.img]).toString().trim().split(",").map(Number);
-        const frame = iw / ih > 0.75
-          ? `split[a][b];[a]scale=${W * 2}:${H * 2}:force_original_aspect_ratio=increase,crop=${W * 2}:${H * 2},boxblur=40:4,eq=brightness=-0.12[bg];[b]scale=${W * 2}:-2[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2`
-          : `scale=${W * 2}:${H * 2}:force_original_aspect_ratio=increase,crop=${W * 2}:${H * 2}`;
-        run("ffmpeg", ["-y", "-loop", "1", "-i", s.img, "-filter_complex",
-          `${frame},zoompan=z='${z}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${frames}:s=${W}x${H}:fps=${FPS},format=yuv420p`,
-          "-frames:v", String(frames), "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", path.join(dir, `c${i}.mp4`)]);
-      }
-      writeFileSync(path.join(dir, "clips.txt"), script.scenes.map((_, i) => `file 'c${i}.mp4'`).join("\n"));
+      const vis = await visuals(job, script, dir, step);
       const captions = job.captions !== false && script.scenes.some(s => s.say);
       if (captions) writeFileSync(path.join(dir, "subs.ass"), subtitles(script.scenes));
       await step(captions ? "Adding subtitles" : "Finishing", 85);
       out = path.join(dir, "short.mp4");
-      run("ffmpeg", ["-y", "-f", "concat", "-safe", "0", "-i", path.join(dir, "clips.txt"), "-i", sound,
-        ...(captions ? ["-vf", `ass=${path.join(dir, "subs.ass")}`] : []), "-c:v", "libx264", "-preset", "medium", "-crf", "23", "-maxrate", "6M", "-bufsize", "12M",
+      run("ffmpeg", ["-y", "-i", vis.video, "-i", sound,
+        "-vf", `tpad=stop_mode=clone:stop_duration=2${captions ? `,ass=${path.join(dir, "subs.ass")}` : ""}`, "-c:v", "libx264", "-preset", "medium", "-crf", "23", "-maxrate", "6M", "-bufsize", "12M",
         "-c:a", "aac", "-b:a", "160k", "-shortest", "-movflags", "+faststart", out]);
       thumb = path.join(dir, "thumb.jpg");
-      run("ffmpeg", ["-y", "-i", script.scenes[0].img, "-vf", `scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280`, "-q:v", "4", "-frames:v", "1", thumb]);
+      run("ffmpeg", ["-y", "-ss", String(Math.min(2.5, script.scenes[0].dur * 0.7)), "-i", vis.video, "-vf", "scale=720:1280", "-q:v", "3", "-frames:v", "1", thumb]);
     }
 
     await step("Uploading", 92);
@@ -226,6 +208,48 @@ async function make(job) {
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 
+// The look: Claude plans the shots, Blender builds the object part by part and renders the frames
+function blenderCmd() {
+  if (!GPU) return [process.env.BPY_PYTHON || "python3", [SCENE3D]];          // Blender as a Python module (pip install bpy)
+  const mac = "/Applications/Blender.app/Contents/MacOS/Blender";
+  const bin = process.env.BLENDER || (existsSync(mac) ? mac : "blender");
+  return [bin, ["-b", "--factory-startup", "-P", SCENE3D, "--"]];
+}
+async function visuals(job, script, dir, step) {
+  const pixel = job.look !== "3d";
+  await step("Planning the shots", 62);
+  const { plan } = await api("/ai/scene3d", { method: "POST", body: { title: script.title, scenes: script.scenes.map(s => ({ say: s.say, image: s.image })) } });
+  Object.assign(plan, { durations: script.scenes.map(s => s.dur) },
+    pixel ? { width: 180, height: 320, fps: 12, samples: 10, cpu: true } : { width: 1080, height: 1920, fps: 30 });
+  const planFile = path.join(dir, "plan.json"), frames = path.join(dir, "frames");
+  writeFileSync(planFile, JSON.stringify(plan));
+  const total = plan.durations.reduce((a, d) => a + Math.max(2, Math.round(Math.max(0.8, d) * plan.fps)), 0);
+  const [bin, pre] = blenderCmd();
+  let gpuName = "";
+  await new Promise((resolve, reject) => {
+    const p = spawn(bin, [...pre, planFile, frames], { stdio: ["ignore", "pipe", "pipe"] });
+    let tail = "";
+    const keep = d => { tail = (tail + d).slice(-3000); const m = String(d).match(/GPU: (.+)/); if (m) gpuName = m[1].trim(); };
+    p.stdout.on("data", keep); p.stderr.on("data", keep);
+    const tick = setInterval(() => {
+      const n = existsSync(frames) ? readdirSync(frames).length : 0;
+      step(`${pixel ? "Drawing" : "Rendering"} frame ${n} of ${total}`, 66 + Math.round(16 * n / total));
+    }, 15000);
+    p.on("error", e => { clearInterval(tick); reject(new Error(`Blender didn't start (${e.message})`)); });
+    p.on("close", code => { clearInterval(tick); code === 0 ? resolve() : reject(new Error(`Blender stopped (${code}): ${tail.split("\n").filter(l => /error|Error|Traceback/.test(l)).slice(-2).join(" ").slice(0, 300)}`)); });
+  });
+  if (gpuName) console.log(`  ${job.id}: rendered on ${gpuName}`);
+  const video = path.join(dir, "visual.mp4"), input = ["-framerate", String(plan.fps), "-i", path.join(frames, "f_%04d.jpg")];
+  if (pixel) {
+    // Pixel art: few colors, hard edges, blown up 6× without smoothing
+    const pal = path.join(dir, "pal.png");
+    run("ffmpeg", ["-y", ...input, "-vf", "palettegen=max_colors=24:stats_mode=full", pal]);
+    run("ffmpeg", ["-y", ...input, "-i", pal, "-filter_complex", `[0][1]paletteuse=dither=none,scale=${W}:${H}:flags=neighbor,fps=${FPS},format=yuv420p`,
+      "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", video]);
+  } else run("ffmpeg", ["-y", ...input, "-vf", `fps=${FPS},format=yuv420p`, "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", video]);
+  return { video };
+}
+
 // --order: place a test order (workflow_dispatch input)
 if (process.argv.includes("--order")) {
   const { video } = await api("/videos", { method: "POST", body: { topic: process.env.TEST_TOPIC, seconds: 20 } });
@@ -235,16 +259,20 @@ if (process.argv.includes("--order")) {
 // --check: only say whether anything is waiting (so the workflow installs ffmpeg only when needed)
 if (process.argv.includes("--check")) {
   const { videos } = await api("/videos");
-  const waiting = videos.filter(v => v.status === "queued" || (v.status === "working" && Date.now() - (v.claimedAt || 0) > 40 * 60e3)).length;
+  const waiting = videos.filter(v => v.look !== "3d").filter(v => v.status === "queued" || (v.status === "working" && Date.now() - (v.claimedAt || 0) > 40 * 60e3)).length;
   console.log(waiting ? `${waiting} video(s) waiting.` : "No videos waiting.");
   if (process.env.GITHUB_OUTPUT) (await import("node:fs")).appendFileSync(process.env.GITHUB_OUTPUT, `waiting=${waiting}\n`);
   process.exit(0);
 }
 
+// --gpu: keep running on your computer and make every 3D order (checks every 20 s; the app shows it as online)
+if (GPU) console.log(`3D helper on (${hostname()}). Waiting for 3D orders… keep this Mac awake and plugged in.`);
 let made = 0;
-for (let i = 0; i < MAX_JOBS; i++) {
-  const { job } = await api("/jobs/next", { method: "POST", body: {} });
-  if (!job) break;
+for (let i = 0; GPU || i < MAX_JOBS; i++) {
+  let job;
+  try { ({ job } = await api("/jobs/next", { method: "POST", body: GPU ? { look: "3d", device: hostname() } : {} })); }
+  catch (e) { if (!GPU) throw e; console.log(`Studio unreachable (${String(e.message).slice(0, 80)}), retrying…`); }
+  if (!job) { if (GPU) { await new Promise(r => setTimeout(r, 20000)); continue; } break; }
   console.log(`Order ${job.id}`);
   try { await make(job); made++; }
   catch (e) {
