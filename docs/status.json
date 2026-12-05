@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-05T07:01:29.470Z",
+  "updated": "2026-12-05T07:17:25.834Z",
   "channels": [
     {
       "id": "youtube",
@@ -15,8 +15,7 @@
     {
       "id": "instagram",
       "platform": "instagram",
-      "ok": false,
-      "error": "no Instagram Business/Creator account is linked to your Facebook page"
+      "ok": true
     },
     {
       "id": "facebook",
