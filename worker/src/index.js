@@ -108,6 +108,16 @@ const TITLE_GUIDE = `Title guide: write 6-8 titles with different angles and sco
 6. Does its shape resemble two viral videos of the niche, without copying them?
 Drop any title that repeats the shape of the channel's last two, or promises something the video doesn't deliver. "NOT" in caps ("...is NOT for decoration") is worth testing. On YouTube, end with two on-topic hashtags.
 Descriptions: line 1 says what the video proves, naming the object the way people search it; then the parts in video order, the why in 2-3 sentences with the script's numbers, the home tip, and 5 hashtags including #Shorts. TikTok/Instagram/Facebook: short caption, max 5 on-topic hashtags. Tags: 10-15, common names, misspellings, "how does ... work", the parts. Thumbnails: the object cut open with an arrow to the key part, max 4 words, never repeating the title, readable at 160px wide.`;
+const SCENE3D_GUIDE = `Build ONE 3D scene for the whole video from simple shapes, and one shot per scene. Units are meters, Z is up, the floor is z=0, keep everything within 3 m of the center.
+The object is built in front of the viewer, part by part, in its REAL order and place, each part looking like the real one (rule: show, don't decorate).
+Reply with JSON only:
+{"palette":{"bg":"#hex dark background","floor":"#hex slightly lighter","accent":"#hex one bright accent"},
+ "objects":[{"id":"short_snake_id","shape":"cube|roundcube|sphere|cylinder|cone|torus|plane|coin|capsule|tube|wedge|text","size":[x,y,z],"pos":[x,y,z],"rot":[deg x,deg y,deg z],"color":"#hex","material":"plastic|metal|glass|rubber|glow|matte|wood","text":"only for text, max 12 chars"}],
+ "shots":[{"show":["ids that pop in during this shot"],"hide":["ids that leave"],"moves":[{"id":"...","to":[x,y,z],"rot":[deg,deg,deg]}],"spin":["ids"],"highlight":"the part this line names (gets a glowing arrow)","focus":["ids the camera frames"],"camera":"orbit|push|pull|top|low|side"}]}
+Rules: 6-30 objects; pos is the CENTER of the shape (a 1 m tall cylinder standing on the floor has z=0.5). Objects stay once shown until hidden.
+Shot 1 must show the payoff/most surprising thing right away. Something new appears, moves or gets highlighted in EVERY shot. Vary the camera (never the same two shots in a row).
+Use moves for exploded views, lids opening, parts sliding in, liquids rising (scale a tube by moving it). Prefer metal/plastic/glass for realism, glow only for energy, light, heat or signals.
+Colors: dark moody background, the object in believable colors, the accent on the key part. No characters, logos or brand names.`;
 const clampSec = x => Math.max(10, Math.min(180, Math.round(+x || 40)));
 const cleanScene = x => ({ say: String(x?.say || "").trim().slice(0, 600), image: String(x?.image || "").trim().slice(0, 600) });
 
@@ -308,7 +318,7 @@ Reply with JSON only, in English:
         const mode = ["video+voice", "video", "voice"].includes(body.mode) ? body.mode : "video+voice";
         const v = { id: uid(), topic, language: body.language || "English", length: body.length || "", seconds: clampSec(body.seconds), style: String(body.style || "").slice(0, 300),
           tone: String(body.tone || "").slice(0, 200), context: String(body.context || "").slice(0, 4000), mode, voice: body.voice === "free" ? "free" : "mark",
-          captions: body.captions !== false, music: !!body.music, title: body.title ? String(body.title).slice(0, 200) : undefined, caption: body.caption ? String(body.caption).slice(0, 2200) : undefined,
+          captions: body.captions !== false, music: !!body.music, look: body.look === "3d" ? "3d" : "pictures", title: body.title ? String(body.title).slice(0, 200) : undefined, caption: body.caption ? String(body.caption).slice(0, 2200) : undefined,
           scenes: scenes.length ? scenes : undefined, status: "queued", step: "In line", pct: 0, t: Date.now(), updated: Date.now() };
         await this.put("video:" + v.id, v);
         await this.put("videos", [v.id, ...(await this.get("videos", []))].slice(0, 100));
@@ -356,8 +366,12 @@ Give 6 titles, sorted best first. Never invent facts that aren't in the script.`
       if (p === "/jobs/next" && m === "POST") {
         const ids = await this.get("videos", []), all = await this.ctx.storage.get(ids.map(id => "video:" + id));
         const list = ids.map(id => all.get("video:" + id)).filter(Boolean).reverse();
-        const v = list.find(x => x.status === "queued") || list.find(x => x.status === "working" && Date.now() - (x.claimedAt || 0) > 40 * 60e3);
+        // 3D videos are made by the helper on your computer (your GPU); everything else by GitHub Actions
+        const gpu = body.look === "3d", fits = x => (x.look === "3d") === gpu, stale = gpu ? 90 * 60e3 : 40 * 60e3;
+        if (gpu) await this.put("gpu", { at: Date.now(), device: String(body.device || "").slice(0, 80), busy: false });
+        const v = list.find(x => fits(x) && x.status === "queued") || list.find(x => fits(x) && x.status === "working" && Date.now() - (x.claimedAt || 0) > stale);
         if (!v) return json({ job: null });
+        if (gpu) await this.put("gpu", { at: Date.now(), device: String(body.device || "").slice(0, 80), busy: true });
         Object.assign(v, { status: "working", claimedAt: Date.now(), step: "Starting", pct: 2, updated: Date.now() });
         await this.put("video:" + v.id, v);
         return json({ job: v });
@@ -386,6 +400,33 @@ Give 6 titles, sorted best first. Never invent facts that aren't in the script.`
       if (p === "/ai/chat" && m === "POST") {
         const a = await ask(this.env, (body.messages || []).slice(-20), { maxTokens: Math.min(+body.maxTokens || 1800, 3500), temperature: body.temperature ?? 0.8 });
         return json({ text: a.text, model: a.model });
+      }
+      if (p === "/gpu" && m === "GET") {
+        const g = await this.get("gpu", null);
+        return json({ gpu: g ? { ...g, online: Date.now() - g.at < 3 * 60e3 || (g.busy && Date.now() - g.at < 90 * 60e3) } : null });
+      }
+      if (p === "/ai/voice" && m === "POST") {
+        // Mark (ElevenLabs) made here with the studio's key, so the computer helper needs no ElevenLabs key
+        if (!this.env.ELEVENLABS_API_KEY) return json({ error: "no ELEVENLABS_API_KEY" }, 400);
+        try { return new Response(await elevenTTS(this.env, String(body.text || "").slice(0, 2500)), { headers: { "content-type": "audio/mpeg" } }); }
+        catch (e) { return json({ error: String(e.message || e).slice(0, 200) }, 502); }
+      }
+      if (p === "/ai/scene3d" && m === "POST") {
+        // Claude turns the approved script into a 3D plan that scripts/blender/scene3d.py builds (data only, never code)
+        const scenes = (Array.isArray(body.scenes) ? body.scenes : []).slice(0, 30).map(cleanScene);
+        if (!scenes.length) return json({ error: "no scenes" }, 400);
+        const prompt = `Video: ${String(body.title || "").slice(0, 200)}
+Scenes (one shot each, in order):
+${scenes.map((x, i) => `${i + 1}. VOICE: ${x.say}\n   PICTURE: ${x.image}`).join("\n")}
+
+${SCENE3D_GUIDE}`;
+        try {
+          const a = await ask(this.env, [{ role: "system", content: "You are a 3D motion designer who builds clean, stylized explainer scenes from simple shapes. You answer with valid JSON only." }, { role: "user", content: prompt }], { maxTokens: 6000 });
+          const plan = parseJSON(a.text);
+          if (!plan || !Array.isArray(plan.objects) || !Array.isArray(plan.shots)) return json({ error: "the 3D plan came back empty" }, 502);
+          plan.shots = scenes.map((_, i) => plan.shots[i] || {});
+          return json({ plan, model: a.model });
+        } catch (e) { return json({ error: String(e.message || e) }, 502); }
       }
       if (p === "/ai/tts" && m === "POST") {
         // The free voice: Deepgram Aura-2 on Workers AI, with the speaker chosen in Settings → Voice lab
