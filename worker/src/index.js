@@ -65,6 +65,18 @@ async function ask(env, messages, { maxTokens = 1800, temperature = 0.7 } = {}) 
   if (/neuron|limit|quota|4006|capacity/i.test(m)) throw new Error("The free AI allowance for today is used up. It resets at 00:00 UTC.");
   throw new Error("The AI is not available right now: " + m);
 }
+// Channel rules for scripts (Rat Society style)
+const CHANNEL_RULES = `Channel rules (Rat Society: strange facts from a suspicious source):
+- Simple words anyone can follow, kids too. Short sentences. Talk to the viewer: use "you/your" at least 4 times a minute.
+- The first line is a teaser of the most surprising moment, about 3 seconds (9-10 words). No greeting, no question and no "in this video" at the start. No hedging in the first 10 seconds.
+- The first "But" (a twist) comes before second 8.
+- Build it from 4 to 7 "pieces" (things you can picture). Close each piece with a line like "That's the ...".
+- Something new at least every 15 seconds. For videos over 40 seconds, add a small false ending near the middle.
+- The piece the title promises comes at 73-90% of the video, and the ending answers the title clearly.
+- Facts must be true and checkable. Prefer real numbers with a familiar comparison.`;
+const clampSec = x => Math.max(10, Math.min(180, Math.round(+x || 40)));
+const cleanScene = x => ({ say: String(x?.say || "").trim().slice(0, 600), image: String(x?.image || "").trim().slice(0, 600) });
+
 // The first JSON object/array in a model's answer
 function parseJSON(text) {
   const s = text.replace(/```(?:json)?/g, "");
@@ -233,11 +245,37 @@ Answer ONLY with a JSON array: [{"title": "...", "hook": "first 3 seconds", "why
         const ids = await this.get("videos", []), all = await this.ctx.storage.get(ids.map(id => "video:" + id));
         return json({ videos: ids.map(id => all.get("video:" + id)).filter(Boolean) });
       }
-      if (p === "/videos" && m === "POST") {
+      if (p === "/videos/script" && m === "POST") {
+        // Step 1 of the Video Hub: a script the creator can read and edit before ordering
         const topic = String(body.topic || "").trim().slice(0, 500);
         if (!topic) return json({ error: "tell it what the video is about" }, 400);
-        const v = { id: uid(), topic, language: body.language || "English", length: body.length || "30-45 seconds", style: String(body.style || "").slice(0, 300),
-          context: String(body.context || "").slice(0, 4000), status: "queued", step: "In line", pct: 0, t: Date.now(), updated: Date.now() };
+        const seconds = clampSec(body.seconds), words = Math.round(seconds * 2.5);
+        const scenes = Math.max(3, Math.min(14, Math.round(seconds / 6)));
+        const prompt = `Write a vertical short-video script about: ${topic}
+Length: about ${seconds} seconds of narration, so about ${words} words in total (count them).
+Split it into ${scenes} scenes (give or take 1). Each scene has one or two spoken sentences and one picture.
+${body.style ? "Visual style: " + String(body.style).slice(0, 300) + "\n" : ""}${body.tone ? "Tone: " + String(body.tone).slice(0, 200) + "\n" : ""}${body.context ? "Notes from the creator: " + String(body.context).slice(0, 3000) + "\n" : ""}
+${CHANNEL_RULES}
+
+Reply with JSON only, in English:
+{"title":"...","caption":"post caption with 3-5 hashtags","scenes":[{"say":"narration","image":"detailed picture prompt for an image AI, vertical 9:16, no text in the picture"}]}`;
+        try {
+          const a = await ask(this.env, [{ role: "system", content: "You write scripts for faceless educational shorts. You answer with valid JSON only." }, { role: "user", content: prompt }], { maxTokens: 3000, temperature: 0.8 });
+          const j = parseJSON(a.text);
+          const list = (j?.scenes || []).map(cleanScene).filter(x => x.say);
+          if (!list.length) return json({ error: "The AI did not return a script. Try again." }, 502);
+          return json({ title: String(j.title || topic).slice(0, 200), caption: String(j.caption || "").slice(0, 2200), scenes: list, seconds, model: a.model });
+        } catch (e) { return json({ error: String(e.message || e) }, 502); }
+      }
+      if (p === "/videos" && m === "POST") {
+        const scenes = Array.isArray(body.scenes) ? body.scenes.slice(0, 30).map(cleanScene).filter(x => x.say || x.image) : [];
+        const topic = String(body.topic || body.title || scenes[0]?.say || "").trim().slice(0, 500);
+        if (!topic) return json({ error: "tell it what the video is about" }, 400);
+        const mode = ["video+voice", "video", "voice"].includes(body.mode) ? body.mode : "video+voice";
+        const v = { id: uid(), topic, language: body.language || "English", length: body.length || "", seconds: clampSec(body.seconds), style: String(body.style || "").slice(0, 300),
+          tone: String(body.tone || "").slice(0, 200), context: String(body.context || "").slice(0, 4000), mode, voice: body.voice === "free" ? "free" : "mark",
+          captions: body.captions !== false, music: !!body.music, title: body.title ? String(body.title).slice(0, 200) : undefined, caption: body.caption ? String(body.caption).slice(0, 2200) : undefined,
+          scenes: scenes.length ? scenes : undefined, status: "queued", step: "In line", pct: 0, t: Date.now(), updated: Date.now() };
         await this.put("video:" + v.id, v);
         await this.put("videos", [v.id, ...(await this.get("videos", []))].slice(0, 100));
         return json({ video: v });
@@ -251,7 +289,8 @@ Answer ONLY with a JSON array: [{"title": "...", "hook": "first 3 seconds", "why
           if (!n) return json({ error: "not ready" }, 404);
           const self = this;
           const stream = new ReadableStream({ async start(c) { for (let i = 0; i < n; i++) { const b = await self.ctx.storage.get(prefix + i); if (b) c.enqueue(new Uint8Array(b)); } c.close(); } });
-          return new Response(stream, { headers: { "content-type": mm[2] === "file" ? "video/mp4" : "image/jpeg", "content-disposition": `inline; filename="${v.id}.${mm[2] === "file" ? "mp4" : "jpg"}"` } });
+          const ext = mm[2] === "thumb" ? "jpg" : v.fileType === "mp3" ? "mp3" : "mp4";
+          return new Response(stream, { headers: { "content-type": { jpg: "image/jpeg", mp3: "audio/mpeg", mp4: "video/mp4" }[ext], "content-disposition": `inline; filename="${v.id}.${ext}"` } });
         }
         if (mm[2] === "retry" && m === "POST") { Object.assign(v, { status: "queued", step: "In line", pct: 0, error: null, claimedAt: null, updated: Date.now() }); await this.put(key, v); return json({ video: v }); }
         if (m === "GET") return json({ video: v });
@@ -276,7 +315,8 @@ Answer ONLY with a JSON array: [{"title": "...", "hook": "first 3 seconds", "why
         if (mm[2] === "progress") Object.assign(v, pick(body, ["step"]), { pct: Math.max(0, Math.min(99, +body.pct || 0)), claimedAt: Date.now() });
         if (mm[2] === "fail") Object.assign(v, { status: "failed", error: String(body.error || "failed").slice(0, 500), step: "Failed" });
         if (mm[2] === "done") Object.assign(v, { status: "done", step: "Ready", pct: 100, title: String(body.title || v.topic).slice(0, 200), caption: String(body.caption || "").slice(0, 2200),
-          script: String(body.script || "").slice(0, 8000), duration: +body.duration || 0, size: +body.size || 0, parts: +body.parts || 0, thumbParts: +body.thumbParts || 0, done: Date.now() });
+          script: String(body.script || "").slice(0, 8000), duration: +body.duration || 0, size: +body.size || 0, parts: +body.parts || 0, thumbParts: +body.thumbParts || 0,
+          fileType: body.fileType === "mp3" ? "mp3" : "mp4", voiceUsed: String(body.voiceUsed || "").slice(0, 80), done: Date.now() });
         v.updated = Date.now(); await this.put(key, v);
         return json({ video: v });
       }

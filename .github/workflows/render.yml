@@ -25,6 +25,9 @@ jobs:
     timeout-minutes: 45
     env:
       DASHBOARD_PASSWORD: ${{ secrets.DASHBOARD_PASSWORD }}
+      ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+      ELEVENLABS_VOICE_ID: ${{ vars.ELEVENLABS_VOICE_ID }}
+      ELEVENLABS_MODEL: ${{ vars.ELEVENLABS_MODEL }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5

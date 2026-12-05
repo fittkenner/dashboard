@@ -139,6 +139,34 @@
   .row > .btn, .row > .grow-0 { flex: 0 0 auto; }
   .btn:disabled { opacity: .55; cursor: progress; }
   .btn.danger { color: var(--down); }
+  .wiz-steps { display: flex; gap: 6px; list-style: none; margin: 0; padding: 0; counter-reset: st; }
+  .wiz-steps li { flex: 1; text-align: center; padding: 7px 4px; border-radius: 999px; font-size: 13px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); color: var(--text-2); counter-increment: st; transition: all .3s; }
+  .wiz-steps li::before { content: counter(st) " · "; }
+  .wiz-steps li.on { color: #fff; background: linear-gradient(135deg, rgba(168,85,247,.45), rgba(236,72,153,.3)); border-color: rgba(216,180,254,.5); box-shadow: 0 0 18px rgba(168,85,247,.35); }
+  .wiz-steps li.done { color: #e9d5ff; }
+  .wiz { display: grid; gap: 10px; animation: rise .35s ease; }
+  .slider-row { display: flex; align-items: center; gap: 12px; }
+  .slider-row input[type=range] { flex: 1; accent-color: #c084fc; }
+  .slider-row output { min-width: 64px; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { border: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.05); color: inherit; border-radius: 999px; padding: 5px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+  .chip.on, .chip:hover { border-color: rgba(216,180,254,.6); background: rgba(168,85,247,.25); }
+  .scenes { display: grid; gap: 8px; }
+  .scene { display: grid; grid-template-columns: 28px 1fr auto; gap: 8px; align-items: start; padding: 10px; border-radius: 14px; background: rgba(255,255,255,.035); border: 1px solid rgba(255,255,255,.08); }
+  .scene .num { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; background: rgba(168,85,247,.3); }
+  .scene .fields { display: grid; gap: 6px; }
+  .scene textarea, .scene input { width: 100%; }
+  .scene .tools { display: grid; gap: 4px; }
+  .scene .tools button { padding: 4px 8px; min-width: 0; }
+  .meter-row .note b { color: #e9d5ff; }
+  .over { color: #f9a8d4 !important; }
+  .avseg { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+  .avopt { text-align: left; display: grid; gap: 2px; padding: 12px; border-radius: 16px; cursor: pointer; color: inherit; font: inherit; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.1); transition: all .2s; }
+  .avopt span { font-size: 12px; color: var(--text-2); }
+  .avopt.on { background: linear-gradient(135deg, rgba(168,85,247,.35), rgba(236,72,153,.18)); border-color: rgba(216,180,254,.6); box-shadow: 0 0 22px rgba(168,85,247,.3); }
+  .avopt:disabled { opacity: .35; cursor: default; }
+  .toggles label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+  .aivid audio { width: 100%; grid-column: 1 / -1; }
   .aivid { display: grid; grid-template-columns: 96px 1fr; gap: 12px; align-items: start; }
   .aivid .thumb { width: 96px; height: auto; aspect-ratio: 9/16; border-radius: 10px; background: var(--surface-2); object-fit: cover; display: grid; place-items: center; overflow: hidden; }
   .aivid video { width: 100%; max-width: 360px; aspect-ratio: 9/16; border-radius: 12px; background: #000; grid-column: 1 / -1; }
@@ -536,12 +564,40 @@
         <div class="row"><h2 class="grow-0">Video Hub</h2><div class="note">Your videos from idea to published. Pink means it waits for you; the AI does its part when you move to the next step.</div></div>
         <section class="card form" id="av">
           <div class="row" id="av-head"></div>
-          <input type="text" id="av-topic" placeholder="What's the video about? e.g. 5 facts about octopuses nobody knows" aria-label="Video topic">
-          <div class="row">
-            <select id="av-length" aria-label="Length"><option>15-25 seconds</option><option selected>30-45 seconds</option><option>50-60 seconds</option></select>
-            <input type="text" id="av-style" placeholder="Style (optional): funny, dark mystery, calm…" aria-label="Style">
+          <ol class="wiz-steps" id="av-steps"><li data-s="1">Idea</li><li data-s="2">Script</li><li data-s="3">Make it</li></ol>
+          <div class="wiz" id="av-s1">
+            <input type="text" id="av-topic" placeholder="What's the video about? e.g. What if a building was 2 km tall?" aria-label="Video topic">
+            <div class="slider-row"><label for="av-sec">Length</label><input type="range" id="av-sec" min="10" max="180" step="5" value="45"><output id="av-sec-out">45 s</output></div>
+            <div class="chips" id="av-sec-presets"><button class="chip" data-v="15">15 s</button><button class="chip" data-v="30">30 s</button><button class="chip" data-v="45">45 s</button><button class="chip" data-v="60">60 s</button><button class="chip" data-v="90">90 s</button><button class="chip" data-v="150">2:30</button></div>
+            <div class="row">
+              <select id="av-tone" aria-label="Tone"><option>Curious and surprising</option><option>Funny</option><option>Dark mystery</option><option>Calm and clear</option><option>Hype, fast</option><option>Scary story</option></select>
+              <select id="av-style" aria-label="Picture style"><option value="pixel art, retro 16-bit game look, rich colors">Pixel art (channel style)</option><option value="cinematic, realistic, dramatic light">Cinematic</option><option value="3D render, soft light, cute">3D cartoon</option><option value="anime style, vivid">Anime</option><option value="comic book, bold ink">Comic</option><option value="dark, moody, foggy, horror">Dark / horror</option><option value="">No style</option></select>
+            </div>
+            <textarea id="av-notes" rows="2" placeholder="Notes for the script (optional): facts to include, who it's for, ending…" aria-label="Notes"></textarea>
+            <div class="row"><button class="btn grow-0" id="av-own">I'll write it myself</button><div class="note">Step 1 of 3: the AI writes a script you can edit before anything is made.</div><button class="btn primary" id="av-write">✨ Write script</button></div>
           </div>
-          <div class="row"><div class="note">AI voice, AI pictures and subtitles, 9:16. It's made in the cloud (usually 5–20 min): you can close the app.</div><button class="btn primary" id="av-go">Make video</button></div>
+          <div class="wiz" id="av-s2" hidden>
+            <input type="text" id="av-title" placeholder="Title" aria-label="Title">
+            <div class="row meter-row"><div class="note" id="av-count"></div><button class="btn grow-0" id="av-rewrite">↻ New script</button><button class="btn grow-0" id="av-copy">Copy script</button></div>
+            <div class="scenes" id="av-scenes"></div>
+            <button class="btn" id="av-add">＋ Add scene</button>
+            <textarea id="av-caption" rows="2" placeholder="Post caption and hashtags" aria-label="Caption"></textarea>
+            <div class="row"><button class="btn grow-0" id="av-back1">← Back</button><div class="note">Step 2 of 3: change anything. Each scene is one picture plus what the voice says.</div><button class="btn primary" id="av-next">Next →</button></div>
+          </div>
+          <div class="wiz" id="av-s3" hidden>
+            <div class="note">What should I make?</div>
+            <div class="avseg" id="av-mode" role="radiogroup" aria-label="Output">
+              <button class="avopt on" data-v="video+voice" role="radio"><b>🎬 Video + voice</b><span>Pictures, voice and subtitles</span></button>
+              <button class="avopt" data-v="video" role="radio"><b>🎞️ Video only</b><span>No voice: subtitles you read</span></button>
+              <button class="avopt" data-v="voice" role="radio"><b>🎙️ Voice only</b><span>The narration as an mp3</span></button>
+            </div>
+            <div class="avseg" id="av-voice" role="radiogroup" aria-label="Voice">
+              <button class="avopt on" data-v="mark" role="radio"><b>Mark · ElevenLabs</b><span>Channel voice (free voice if it fails)</span></button>
+              <button class="avopt" data-v="free" role="radio"><b>Free voice</b><span>Doesn't use ElevenLabs credits</span></button>
+            </div>
+            <div class="row toggles"><label><input type="checkbox" id="av-capt" checked> Subtitles</label><label><input type="checkbox" id="av-music"> Soft background music</label></div>
+            <div class="row"><button class="btn grow-0" id="av-back2">← Back</button><div class="note" id="av-sum"></div><button class="btn primary" id="av-go">Make it</button></div>
+          </div>
           <div class="err" id="av-err" role="alert"></div>
           <div class="list" id="av-list"></div>
         </section>
@@ -582,8 +638,8 @@
   <div id="view-trending" hidden>
     <div class="row"><h2 class="grow-0">Trending</h2><div class="note" id="tr-note"></div></div>
     <div class="filters">
-      <div class="seg" id="tr-source"></div>
-      <div class="seg" id="tr-format"></div>
+      <div class="avseg" id="tr-source"></div>
+      <div class="avseg" id="tr-format"></div>
     </div>
     <div class="card studio-off" id="tr-setup" hidden></div>
     <div class="list" id="tr-list"></div>
@@ -611,7 +667,7 @@
   <div id="next-up"></div>
   <div class="filters" role="group" aria-label="Time range">
     <span class="muted">Range</span>
-    <div class="seg" id="range"></div>
+    <div class="avseg" id="range"></div>
   </div>
 
   <div class="card hero" id="hero"></div>
@@ -1327,16 +1383,19 @@ function videoCard(v) {
   th.append(virusAvatar(48, v.status === "done" ? "" : "thinking"));
   info.append(el("strong", null, v.title || v.topic));
   if (v.status === "done") {
-    blobOf(`/videos/${v.id}/thumb`).then(u => { const i = el("img", "thumb"); i.src = u; i.alt = ""; th.replaceWith(i); }).catch(() => {});
-    info.append(el("div", "note", `${v.duration || "?"} s · ${(v.size / 1048576).toFixed(1)} MB · ${ago(v.done)}`));
-    const row = el("div", "row"), play = el("button", "btn primary grow-0", "▶ Watch"), dl = el("button", "btn grow-0", "Download"), del = el("button", "btn danger grow-0", "Delete");
+    if (v.thumbParts) blobOf(`/videos/${v.id}/thumb`).then(u => { const i = el("img", "thumb"); i.src = u; i.alt = ""; th.replaceWith(i); }).catch(() => {});
+    const mp3 = v.fileType === "mp3", kind = { "video+voice": "Video + voice", video: "Video only", voice: "Voice only" }[v.mode] || "Video";
+    if (mp3) th.replaceChildren(el("div", "note", "🎙️"));
+    info.append(el("div", "note", `${kind} · ${v.duration || "?"} s · ${(v.size / 1048576).toFixed(1)} MB${v.voiceUsed ? " · " + v.voiceUsed : ""} · ${ago(v.done)}`));
+    const row = el("div", "row"), play = el("button", "btn primary grow-0", mp3 ? "▶ Listen" : "▶ Watch"), dl = el("button", "btn grow-0", "Download"), del = el("button", "btn danger grow-0", "Delete");
+    const again = el("button", "btn grow-0", "✎ Use script again"); again.addEventListener("click", () => avReuse(v));
     play.addEventListener("click", () => busy(play, null, async () => {
-      const u = await blobOf(`/videos/${v.id}/file`), vid = el("video"); vid.controls = true; vid.playsInline = true; vid.src = u;
-      it.querySelector("video")?.remove(); it.append(vid); vid.play().catch(() => {});
+      const u = await blobOf(`/videos/${v.id}/file`), vid = el(mp3 ? "audio" : "video"); vid.controls = true; vid.playsInline = true; vid.src = u;
+      it.querySelector("video, audio")?.remove(); it.append(vid); vid.play().catch(() => {});
     }));
-    dl.addEventListener("click", () => busy(dl, null, async () => { const a = el("a"); a.href = await blobOf(`/videos/${v.id}/file`); a.download = (v.title || "video").replace(/[^\w\- ]+/g, "").trim().slice(0, 60) + ".mp4"; document.body.append(a); a.click(); a.remove(); }));
+    dl.addEventListener("click", () => busy(dl, null, async () => { const a = el("a"); a.href = await blobOf(`/videos/${v.id}/file`); a.download = (v.title || "video").replace(/[^\w\- ]+/g, "").trim().slice(0, 60) + (mp3 ? ".mp3" : ".mp4"); document.body.append(a); a.click(); a.remove(); }));
     del.addEventListener("click", () => { if (confirm("Delete this video?")) busy(del, null, async () => { await api("/videos/" + v.id, "DELETE"); await loadVideos(); }); });
-    row.append(play, dl, copyBtn(`${v.title}\n\n${v.caption || ""}`, "Copy caption"), copyBtn(v.script || "", "Copy script"), del);
+    row.append(play, dl, again, copyBtn(`${v.title}\n\n${v.caption || ""}`, "Copy caption"), copyBtn(v.script || "", "Copy script"), del);
     info.append(row);
   } else if (v.status === "failed") {
     info.append(el("div", "err", "Didn't work: " + (v.error || "unknown error")));
@@ -1354,16 +1413,99 @@ function videoCard(v) {
 }
 function drawVideos2() {
   const head = $("av-head"), who = el("div");
-  who.append(el("strong", null, `Ask ${aiNameText()} for a video`), el("div", "note", "Faceless short, ready to post"));
+  who.append(el("strong", null, `${aiNameText()}'s video studio`), el("div", "note", "Script first, then video + voice, video only or voice only. Made in the cloud: you can close the app."));
   head.replaceChildren(virusAvatar(44), who);
   const list = $("av-list"); list.replaceChildren(...(AV.list || []).map(videoCard));
 }
-$("av-go").addEventListener("click", () => busy($("av-go"), $("av-err"), async () => {
+// ── The 3-step video maker: idea → script (editable) → make it (video+voice / video / voice) ──
+const AVD_KEY = "av-draft";
+const AVD = Object.assign({ step: 1, seconds: 45, title: "", caption: "", scenes: [], mode: "video+voice", voice: "mark", captions: true, music: false }, JSON.parse(localStorage.getItem(AVD_KEY) || "{}"));
+const avSave = () => localStorage.setItem(AVD_KEY, JSON.stringify(AVD));
+const avWords = () => AVD.scenes.reduce((n, x) => n + (x.say.match(/\S+/g) || []).length, 0);
+function avStep(n) {
+  AVD.step = n; avSave();
+  for (const i of [1, 2, 3]) $("av-s" + i).hidden = i !== n;
+  for (const li of $("av-steps").children) { const k = +li.dataset.s; li.className = k === n ? "on" : k < n ? "done" : ""; }
+  if (n === 2) drawScenes();
+  if (n === 3) avSummary();
+}
+function avSec(v) {
+  AVD.seconds = +v; $("av-sec").value = v; $("av-sec-out").textContent = v >= 60 ? `${Math.floor(v / 60)}:${String(v % 60).padStart(2, "0")}` : v + " s";
+  for (const c of $("av-sec-presets").children) c.classList.toggle("on", +c.dataset.v === +v);
+  avSave();
+}
+function avCount() {
+  const w = avWords(), sec = Math.round(w / 2.5), target = AVD.seconds;
+  const off = Math.abs(sec - target) > Math.max(6, target * 0.2);
+  $("av-count").replaceChildren(el("b", null, `${AVD.scenes.length} scenes · ${w} words · about ${sec} s`), document.createTextNode(` (you asked for ${target} s)`));
+  $("av-count").classList.toggle("over", off);
+}
+function drawScenes() {
+  $("av-title").value = AVD.title; $("av-caption").value = AVD.caption;
+  const box = $("av-scenes"); box.replaceChildren();
+  AVD.scenes.forEach((sc, i) => {
+    const row = el("div", "scene"), f = el("div", "fields"), tools = el("div", "tools");
+    const say = el("textarea"); say.rows = 2; say.value = sc.say; say.placeholder = "What the voice says"; say.setAttribute("aria-label", `Scene ${i + 1} narration`);
+    const img = el("input"); img.type = "text"; img.value = sc.image; img.placeholder = "Picture: what we see"; img.setAttribute("aria-label", `Scene ${i + 1} picture`);
+    say.addEventListener("input", () => { sc.say = say.value; avSave(); avCount(); });
+    img.addEventListener("input", () => { sc.image = img.value; avSave(); });
+    f.append(say, img);
+    const mk = (t, label, fn, dis) => { const b = el("button", "btn grow-0", t); b.title = label; b.setAttribute("aria-label", label); b.disabled = !!dis; b.addEventListener("click", () => { fn(); avSave(); drawScenes(); }); return b; };
+    tools.append(mk("↑", "Move up", () => AVD.scenes.splice(i - 1, 0, AVD.scenes.splice(i, 1)[0]), i === 0),
+      mk("↓", "Move down", () => AVD.scenes.splice(i + 1, 0, AVD.scenes.splice(i, 1)[0]), i === AVD.scenes.length - 1),
+      mk("✕", "Delete scene", () => AVD.scenes.splice(i, 1)));
+    row.append(el("div", "num", String(i + 1)), f, tools); box.append(row);
+  });
+  avCount();
+}
+function avSummary() {
+  const w = avWords(), m = AVD.mode;
+  for (const b of $("av-mode").children) b.classList.toggle("on", b.dataset.v === m);
+  for (const b of $("av-voice").children) { b.classList.toggle("on", b.dataset.v === AVD.voice); b.disabled = m === "video"; }
+  $("av-capt").checked = AVD.captions; $("av-capt").disabled = m === "voice"; $("av-music").checked = AVD.music;
+  $("av-sum").textContent = `${AVD.scenes.length} scenes, about ${Math.round(w / 2.5)} s · ${m === "voice" ? "mp3" : "9:16 video"}${m === "video" ? "" : " · " + (AVD.voice === "mark" ? "Mark" : "free voice")}`;
+  $("av-go").textContent = m === "voice" ? "🎙️ Make the voice" : "🎬 Make the video";
+}
+async function avWrite(btn) {
   const topic = $("av-topic").value.trim(); if (!topic) { $("av-err").textContent = "Write what the video is about."; return; }
-  await api("/videos", "POST", { topic, language: "English", length: $("av-length").value, style: $("av-style").value.trim(), context: aiContext().slice(0, 1500) });
-  $("av-topic").value = ""; $("av-style").value = "";
-  await loadVideos();
+  await busy(btn, $("av-err"), async () => {
+    const r = await api("/videos/script", "POST", { topic, seconds: AVD.seconds, tone: $("av-tone").value, style: $("av-style").value, context: [$("av-notes").value.trim(), aiContext().slice(0, 1200)].filter(Boolean).join("\n\n") });
+    Object.assign(AVD, { topic, title: r.title, caption: r.caption, scenes: r.scenes, tone: $("av-tone").value, style: $("av-style").value });
+    avStep(2);
+  });
+}
+$("av-sec").addEventListener("input", e => avSec(e.target.value));
+$("av-sec-presets").addEventListener("click", e => { const c = e.target.closest(".chip"); if (c) avSec(c.dataset.v); });
+$("av-write").addEventListener("click", () => avWrite($("av-write")));
+$("av-rewrite").addEventListener("click", () => { if (!AVD.scenes.length || confirm("Replace this script with a new one?")) avWrite($("av-rewrite")); });
+$("av-own").addEventListener("click", () => { Object.assign(AVD, { topic: $("av-topic").value.trim(), title: $("av-topic").value.trim(), caption: "", scenes: [{ say: "", image: "" }] }); avStep(2); });
+$("av-add").addEventListener("click", () => { AVD.scenes.push({ say: "", image: "" }); avSave(); drawScenes(); $("av-scenes").lastElementChild?.querySelector("textarea")?.focus(); });
+$("av-copy").addEventListener("click", () => navigator.clipboard.writeText(`${AVD.title}\n\n${AVD.scenes.map(x => x.say).join("\n\n")}`).then(() => { $("av-copy").textContent = "Copied ✓"; setTimeout(() => { $("av-copy").textContent = "Copy script"; }, 1500); }));
+$("av-title").addEventListener("input", e => { AVD.title = e.target.value; avSave(); });
+$("av-caption").addEventListener("input", e => { AVD.caption = e.target.value; avSave(); });
+$("av-back1").addEventListener("click", () => avStep(1));
+$("av-back2").addEventListener("click", () => avStep(2));
+$("av-next").addEventListener("click", () => {
+  AVD.scenes = AVD.scenes.filter(x => x.say.trim() || x.image.trim());
+  if (!AVD.scenes.length) { $("av-err").textContent = "Add at least one scene."; return; }
+  $("av-err").textContent = ""; avStep(3);
+});
+$("av-mode").addEventListener("click", e => { const b = e.target.closest(".avopt"); if (b) { AVD.mode = b.dataset.v; avSave(); avSummary(); } });
+$("av-voice").addEventListener("click", e => { const b = e.target.closest(".avopt"); if (b && !b.disabled) { AVD.voice = b.dataset.v; avSave(); avSummary(); } });
+$("av-capt").addEventListener("change", e => { AVD.captions = e.target.checked; avSave(); });
+$("av-music").addEventListener("change", e => { AVD.music = e.target.checked; avSave(); });
+$("av-go").addEventListener("click", () => busy($("av-go"), $("av-err"), async () => {
+  await api("/videos", "POST", { topic: AVD.topic || AVD.title, title: AVD.title, caption: AVD.caption, scenes: AVD.scenes, seconds: AVD.seconds, mode: AVD.mode, voice: AVD.voice,
+    captions: AVD.captions, music: AVD.music, style: AVD.style || "", tone: AVD.tone || "", language: "English" });
+  Object.assign(AVD, { title: "", caption: "", scenes: [], topic: "" }); $("av-topic").value = ""; $("av-notes").value = "";
+  avStep(1); await loadVideos();
 }));
+function avReuse(v) {
+  const scenes = v.scenes?.length ? v.scenes : (v.script || "").split(/\n\n+/).filter(Boolean).map(say => ({ say, image: "" }));
+  Object.assign(AVD, { topic: v.topic, title: v.title || v.topic, caption: v.caption || "", scenes: scenes.map(x => ({ ...x })), seconds: v.seconds || AVD.seconds, style: v.style, tone: v.tone });
+  avStep(2); $("av").scrollIntoView({ behavior: "smooth" });
+}
+avSec(AVD.seconds); avStep(AVD.scenes.length ? AVD.step : 1);
 async function openProject(id) {
   if (location.hash !== "#hub") location.hash = "#hub";
   $("hp-err").textContent = "";
