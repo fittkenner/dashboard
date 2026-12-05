@@ -92,7 +92,7 @@ function voiceMaker(job, lang) {
         try { const b = await elevenlabs(text); used.add("ElevenLabs Mark"); return b; }
         catch (e) { useXi = false; if (!warned) console.log(`::warning::${String(e.message).slice(0, 200)}: using the free voice instead.`); warned = true; }
       }
-      used.add("Free voice (Aura)");
+      used.add("Free voice");
       return api("/ai/tts", { method: "POST", body: { text, lang } });
     }
   };

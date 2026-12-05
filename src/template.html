@@ -166,6 +166,10 @@
   .avopt.on { background: linear-gradient(135deg, rgba(168,85,247,.35), rgba(236,72,153,.18)); border-color: rgba(216,180,254,.6); box-shadow: 0 0 22px rgba(168,85,247,.3); }
   .avopt:disabled { opacity: .35; cursor: default; }
   .toggles label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+  .vl { display: grid; gap: 6px; }
+  .vl-row { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 14px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); }
+  .vl-row .grow { flex: 1; font-weight: 600; }
+  .vl-row.on { border-color: rgba(216,180,254,.6); background: rgba(168,85,247,.16); }
   .aivid audio { width: 100%; grid-column: 1 / -1; }
   .aivid { display: grid; grid-template-columns: 96px 1fr; gap: 12px; align-items: start; }
   .aivid .thumb { width: 96px; height: auto; aspect-ratio: 9/16; border-radius: 10px; background: var(--surface-2); object-fit: cover; display: grid; place-items: center; overflow: hidden; }
@@ -651,7 +655,7 @@
             </div>
             <div class="avseg" id="av-voice" role="radiogroup" aria-label="Voice">
               <button class="avopt on" data-v="mark" role="radio"><b>Mark · ElevenLabs</b><span>Channel voice (free voice if it fails)</span></button>
-              <button class="avopt" data-v="free" role="radio"><b>Free voice</b><span>Doesn't use ElevenLabs credits</span></button>
+              <button class="avopt" data-v="free" role="radio"><b id="av-free-name">Free voice</b><span>Doesn't use ElevenLabs credits</span></button>
             </div>
             <div class="row toggles"><label><input type="checkbox" id="av-capt" checked> Subtitles</label><label><input type="checkbox" id="av-music"> Soft background music</label></div>
             <div class="row"><button class="btn grow-0" id="av-back2">← Back</button><div class="note" id="av-sum"></div><button class="btn primary" id="av-go">Make it</button></div>
@@ -717,6 +721,11 @@
       <div class="field"><span>Your AI's picture</span>
         <div class="row"><input type="file" id="se-pic" accept="image/png,image/jpeg,image/webp" aria-label="Upload a picture for your AI"><button class="btn grow-0" id="se-pic-reset" type="button">Use the default</button></div>
         <span class="note">Your own drawing, ideally with a transparent background. It stays only on this device: it is never uploaded.</span></div>
+      <div class="field"><span>Voice lab</span>
+        <span class="note">Hear Mark and the free voices say the same line, then pick the free voice closest to Mark. The free voice is used when you choose “Free voice” or when ElevenLabs fails.</span>
+        <textarea id="vl-text" rows="2" aria-label="Line to test">Close an empty bottle up here, and the ride down crushes it. But why?</textarea>
+        <div class="vl" id="vl"></div>
+        <div class="err" id="vl-err" role="alert"></div></div>
       <div class="row"><div class="note">Changes reach the numbers at the next hourly update.</div><button class="btn primary" id="se-save">Save</button></div>
       <div class="err" id="se-err" role="alert"></div>
     </div>
@@ -1528,6 +1537,8 @@ function avSummary() {
   const w = avWords(), m = AVD.mode;
   for (const b of $("av-mode").children) b.classList.toggle("on", b.dataset.v === m);
   for (const b of $("av-voice").children) { b.classList.toggle("on", b.dataset.v === AVD.voice); b.disabled = m === "video"; }
+  const fv = typeof D !== "undefined" && D?.settings?.freeVoice;
+  $("av-free-name").textContent = fv ? "Free voice · " + cap(fv) : "Free voice";
   $("av-capt").checked = AVD.captions; $("av-capt").disabled = m === "voice"; $("av-music").checked = AVD.music;
   $("av-sum").textContent = `${AVD.scenes.length} scenes, about ${Math.round(w / 2.5)} s · ${m === "voice" ? "mp3" : "9:16 video"}${m === "video" ? "" : " · " + (AVD.voice === "mark" ? "Mark" : "free voice")}`;
   $("av-go").textContent = m === "voice" ? "🎙️ Make the voice" : "🎬 Make the video";
@@ -1695,6 +1706,7 @@ async function drawSettings() {
   $("se-handle").value = s.youtubeHandle || ""; $("se-region").value = s.region || "US";
   $("se-keywords").value = (s.keywords || []).join(", "); $("se-es").value = (s.spanishKeywords || []).join(", "); $("se-competitors").value = (s.competitors || []).join("\n");
   tz.value = s.timezone || D.timezone || "America/Los_Angeles"; $("se-name").value = s.assistantName || "";
+  D.settings = { ...D.settings, freeVoice: s.freeVoice || "" }; drawVoiceLab();
 }
 $("se-save").addEventListener("click", () => busy($("se-save"), $("se-err"), async () => {
   const r = await api("/settings", "PUT", { youtubeHandle: $("se-handle").value, region: $("se-region").value || "US", keywords: $("se-keywords").value, spanishKeywords: $("se-es").value, competitors: $("se-competitors").value, timezone: $("se-tz").value, assistantName: $("se-name").value });
@@ -1718,6 +1730,29 @@ $("se-pic").addEventListener("change", async e => {
   e.target.value = "";
 });
 $("se-pic-reset").addEventListener("click", () => { localStorage.removeItem("ai-pic"); aiName(); });
+// Voice lab: Mark (ElevenLabs) next to the free Aura-2 male voices
+const FREE_VOICES = ["apollo", "arcas", "aries", "atlas", "hermes", "jupiter", "mars", "odysseus", "orion", "orpheus", "zeus"];
+function cap(w) { return w ? w[0].toUpperCase() + w.slice(1) : ""; }
+function drawVoiceLab() {
+  const box = $("vl"); box.replaceChildren();
+  const chosen = D.settings?.freeVoice || "";
+  for (const v of ["mark", ...FREE_VOICES]) {
+    const row = el("div", "vl-row" + (v === chosen ? " on" : "")), play = el("button", "btn grow-0", "▶");
+    play.setAttribute("aria-label", "Play " + v);
+    play.addEventListener("click", () => busy(play, $("vl-err"), async () => {
+      const r = await fetch(D.studio.url.replace(/\/$/, "") + "/voice/preview", { method: "POST", headers: { authorization: "Bearer " + D.studio.token, "content-type": "application/json" }, body: JSON.stringify({ voice: v === "mark" ? "mark" : "aura:" + v, text: $("vl-text").value }) });
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || "Couldn't play it (" + r.status + ")");
+      const a = new Audio(URL.createObjectURL(await r.blob())); await a.play();
+    }));
+    row.append(play, el("strong", "grow", v === "mark" ? "Mark · ElevenLabs (your channel voice)" : cap(v) + " · free"));
+    if (v !== "mark") {
+      const use = el("button", "btn grow-0" + (v === chosen ? " primary" : ""), v === chosen ? "✓ Free voice" : "Use as free voice");
+      use.addEventListener("click", () => busy(use, $("vl-err"), async () => { const r = await api("/settings", "PUT", { freeVoice: v }); D.settings = { ...D.settings, ...r.settings }; drawVoiceLab(); avSummary(); }));
+      row.append(use);
+    }
+    box.append(row);
+  }
+}
 // ───────── Life: sparks, light that follows the pointer, Alfred in the corner ─────────
 (function sparks() {
   const fx = document.getElementById("fx"); if (!fx || matchMedia("(prefers-reduced-motion: reduce)").matches) return;

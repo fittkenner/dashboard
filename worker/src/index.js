@@ -1,7 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 // Studio: the backend of the dashboard's Studio section.
 //   AI chat · video ideas · scripts (write, revise with notes, edit, approve) · title check
-// AI: Claude when the ANTHROPIC_API_KEY secret is set, otherwise Workers AI (free daily allowance). Everything is stored in one SQLite-backed Durable Object.
+// AI: Claude only (ANTHROPIC_API_KEY secret). Workers AI is used just for pictures and the free voice. Everything is stored in one SQLite-backed Durable Object.
 // Every request needs "Authorization: Bearer <STUDIO_TOKEN>"; the token travels inside the encrypted page.
 import { DurableObject } from "cloudflare:workers";
 
@@ -74,31 +74,18 @@ async function askClaude(env, messages, maxTokens) {
   return { text, model: response.model };
 }
 
-async function ask(env, messages, { maxTokens = 1800, temperature = 0.7 } = {}) {
-  if (env.ANTHROPIC_API_KEY) {
-    try { return await askClaude(env, messages, maxTokens); }
-    catch (e) {
-      if (e instanceof Anthropic.AuthenticationError) console.log("Claude: the API key was rejected");
-      else if (e instanceof Anthropic.RateLimitError) console.log("Claude: rate limited");
-      else if (e instanceof Anthropic.APIError) console.log(`Claude: API error ${e.status}`);
-      else console.log("Claude: " + String(e?.message || e).slice(0, 200));
-    }
+// Alfred thinks only with Claude: without the ANTHROPIC_API_KEY secret, text features say so instead of using another AI
+async function ask(env, messages, { maxTokens = 1800 } = {}) {
+  if (!env.ANTHROPIC_API_KEY) throw new Error("Alfred needs Claude: add the ANTHROPIC_API_KEY secret in GitHub (it connects on the next update).");
+  try { return await askClaude(env, messages, maxTokens); }
+  catch (e) {
+    if (e instanceof Anthropic.AuthenticationError) throw new Error("Claude rejected the API key: check the ANTHROPIC_API_KEY secret.");
+    if (e instanceof Anthropic.RateLimitError) throw new Error("Claude is busy (rate limit). Try again in a minute.");
+    if (e instanceof Anthropic.APIError) throw new Error(`Claude error ${e.status}: ${String(e.message || "").slice(0, 160)}`);
+    throw new Error("Claude: " + String(e?.message || e).slice(0, 200));
   }
-  const models = (env.AI_MODELS || "@cf/meta/llama-3.1-8b-instruct").split(",").map(s => s.trim()).filter(Boolean);
-  let last = null;
-  for (const model of models) {
-    try {
-      const r = await env.AI.run(model, { messages, max_tokens: maxTokens, temperature });
-      const text = r?.response ?? r?.choices?.[0]?.message?.content ?? r?.result?.response;
-      if (typeof text === "string" && text.trim()) return { text: text.trim(), model };
-      if (text && typeof text === "object") return { text: JSON.stringify(text), model };
-      last = new Error("empty answer from " + model);
-    } catch (e) { last = e; }
-  }
-  const m = String(last?.message || last);
-  if (/neuron|limit|quota|4006|capacity/i.test(m)) throw new Error("The free AI allowance for today is used up. It resets at 00:00 UTC.");
-  throw new Error("The AI is not available right now: " + m);
 }
+
 // Channel rules for scripts (Rat Society style)
 const CHANNEL_RULES = `Channel rules (Rat Society: strange facts from a suspicious source):
 - Simple words anyone can follow, kids too. Short sentences. Talk to the viewer: use "you/your" at least 4 times a minute.
@@ -395,20 +382,21 @@ Give 6 titles, sorted best first. Never invent facts that aren't in the script.`
         return json({ text: a.text, model: a.model });
       }
       if (p === "/ai/tts" && m === "POST") {
-        // Spanish/English Aura-2 first (MeloTTS was retired on 2026-11-20); the next model is tried if one fails
-        const text = String(body.text || "").slice(0, 1900), lang = body.lang === "es" ? "es" : "en";
-        const models = (this.env.TTS_MODELS || "@cf/deepgram/aura-2-en,@cf/deepgram/aura-1").split(",").map(x => x.trim().replace("aura-2-en", "aura-2-" + lang));
-        let last;
-        for (const model of models) {
-          try {
-            const input = model.includes("melotts") ? { prompt: text, lang } : { text, encoding: "mp3", ...(body.speaker ? { speaker: body.speaker } : {}) };
-            const r = await this.env.AI.run(model, input);
-            const bytes = await toBytes(r?.audio ?? r);
-            if (bytes?.length > 500) return new Response(bytes, { headers: { "content-type": "audio/mpeg", "x-model": model } });
-            last = new Error("empty audio");
-          } catch (e) { last = e; }
+        // The free voice: Deepgram Aura-2 on Workers AI, with the speaker chosen in Settings → Voice lab
+        const speaker = body.speaker || (await this.get("settings", {})).freeVoice || "";
+        const r = await freeTTS(this.env, String(body.text || "").slice(0, 1900), body.lang === "es" ? "es" : "en", speaker);
+        return r.bytes ? new Response(r.bytes, { headers: { "content-type": "audio/mpeg", "x-model": r.model } }) : json({ error: "voice failed: " + r.error }, 502);
+      }
+      if (p === "/voice/preview" && m === "POST") {
+        // Voice lab: hear Mark (ElevenLabs) and the free voices say the same line
+        const text = String(body.text || "").trim().slice(0, 300) || "Close an empty bottle up here, and the ride down crushes it.";
+        if (body.voice === "mark") {
+          if (!this.env.ELEVENLABS_API_KEY) return json({ error: "Add the ELEVENLABS_API_KEY secret in GitHub to hear Mark." }, 400);
+          try { return new Response(await elevenTTS(this.env, text), { headers: { "content-type": "audio/mpeg" } }); }
+          catch (e) { return json({ error: String(e.message || e) }, 502); }
         }
-        return json({ error: "voice failed: " + (last?.message || "no audio") }, 502);
+        const r = await freeTTS(this.env, text, "en", String(body.voice || "").replace(/^aura:/, ""));
+        return r.bytes ? new Response(r.bytes, { headers: { "content-type": "audio/mpeg" } }) : json({ error: "voice failed: " + r.error }, 502);
       }
       if (p === "/ai/image" && m === "POST") {
         const models = (this.env.IMAGE_MODELS || "@cf/black-forest-labs/flux-1-schnell").split(",").map(s => s.trim());
@@ -428,7 +416,7 @@ Give 6 titles, sorted best first. Never invent facts that aren't in the script.`
       if (p === "/settings" && m === "PUT") {
         const cur = await this.get("settings", {}), list = v => (Array.isArray(v) ? v : String(v || "").split(/[\n,]+/)).map(x => String(x).trim()).filter(Boolean).slice(0, 60);
         const next = { ...cur };
-        for (const k of ["youtubeHandle", "region", "timezone", "assistantName", "language"]) if (body[k] !== undefined) next[k] = String(body[k]).trim().slice(0, 100);
+        for (const k of ["youtubeHandle", "region", "timezone", "assistantName", "language", "freeVoice"]) if (body[k] !== undefined) next[k] = String(body[k]).trim().slice(0, 100);
         if (body.keywords !== undefined) next.keywords = list(body.keywords).slice(0, 3);
         if (body.competitors !== undefined) next.competitors = list(body.competitors);
         if (body.spanishKeywords !== undefined) next.spanishKeywords = list(body.spanishKeywords).slice(0, 3);
@@ -496,6 +484,32 @@ Answer ONLY with JSON: {"score": 7, "why": "one or two sentences", "better": ["3
   }
 }
 // Workers AI returns base64 strings, byte arrays or streams depending on the model
+async function freeTTS(env, text, lang, speaker) {
+  const models = (env.TTS_MODELS || "@cf/deepgram/aura-2-en,@cf/deepgram/aura-1").split(",").map(x => x.trim().replace("aura-2-en", "aura-2-" + lang));
+  let last;
+  for (const model of models) {
+    try {
+      const input = { text, encoding: "mp3", ...(speaker && model.includes("aura-2") ? { speaker } : {}) };
+      const bytes = await toBytes((r => r?.audio ?? r)(await env.AI.run(model, input)));
+      if (bytes?.length > 500) return { bytes, model };
+      last = new Error("empty audio");
+    } catch (e) { last = e; }
+  }
+  return { error: last?.message || "no audio" };
+}
+// Mark on ElevenLabs (the same voice the videos use)
+async function elevenTTS(env, text) {
+  const voice = env.ELEVENLABS_VOICE_ID || "WTUK291rZZ9CLPCiFTfh";
+  let err;
+  for (const model of [...new Set([env.ELEVENLABS_MODEL || "eleven_v4", "eleven_multilingual_v2"])]) {
+    const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voice}?output_format=mp3_44100_128`, { method: "POST",
+      headers: { "xi-api-key": env.ELEVENLABS_API_KEY, "content-type": "application/json", accept: "audio/mpeg" },
+      body: JSON.stringify({ text, model_id: model, voice_settings: { stability: 0.45, similarity_boost: 0.8, style: 0.2, use_speaker_boost: true } }) });
+    if (r.ok) return new Uint8Array(await r.arrayBuffer());
+    err = new Error(`ElevenLabs ${r.status}`); if (![400, 422].includes(r.status)) break;
+  }
+  throw err;
+}
 async function toBytes(x) {
   if (!x) return null;
   if (typeof x === "string") { const bin = atob(x); const out = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i); return out; }
