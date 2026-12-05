@@ -96,7 +96,8 @@ async function connectMeta(vault, config) {
     const long = (await getJSON(`${GRAPH}/oauth/access_token?grant_type=fb_exchange_token&client_id=${id}&client_secret=${encodeURIComponent(secret)}&fb_exchange_token=${encodeURIComponent(user)}`)).access_token;
     const pages = (await getJSON(`${GRAPH}/me/accounts?fields=id,name,access_token,instagram_business_account{id,username}&limit=100&access_token=${long}`)).data || [];
     const want = config.channels.find(c => c.platform === "facebook")?.facebookPageId;
-    const page = pages.find(p => p.id === want) || pages.find(p => p.instagram_business_account) || pages[0];
+    const mine = p => /rat\s*soci/i.test(p.name + " " + (p.instagram_business_account?.username || ""));
+    const page = pages.find(p => p.id === want) || pages.find(mine) || pages.find(p => p.instagram_business_account) || pages[0];
     if (!page) throw new Error("the token can't see any Facebook page: when generating it, choose your page and add pages_show_list + business_management");
     vault.meta = { seed: user, pageToken: page.access_token, pageId: page.id, pageName: page.name, igId: page.instagram_business_account?.id, igUser: page.instagram_business_account?.username };
     console.log(`✓ Meta connected: page "${page.name}"${vault.meta.igUser ? ", Instagram @" + vault.meta.igUser : " (no Instagram linked)"}`);
