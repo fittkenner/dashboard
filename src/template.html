@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
-<meta name="theme-color" content="#0b0b0b">
+<meta name="theme-color" content="#06030c">
 <meta http-equiv="Content-Security-Policy" content="__CSP__">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -203,22 +203,136 @@
   label.field { display: grid; gap: 5px; font-size: 14px; }
   label.field .note { font-size: 12px; }
 
-  /* The AI's virus avatar */
-  .virus { flex: none; overflow: visible; }
-  .virus .v-spikes { transform-origin: 50px 50px; animation: v-spin 24s linear infinite; }
-  .virus .v-body { transform-origin: 50px 50px; animation: v-breathe 3.2s ease-in-out infinite; }
-  .virus .v-eyes { transform-origin: 50px 47px; animation: v-blink 5s infinite; }
-  .virus.thinking .v-spikes { animation-duration: 2.4s; }
-  .virus.thinking .v-body { animation-duration: .9s; }
-  @keyframes v-spin { to { transform: rotate(360deg); } }
-  @keyframes v-breathe { 50% { transform: scale(1.05); } }
-  @keyframes v-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
-  @media (prefers-reduced-motion: reduce) { .virus * { animation: none !important; } }
+  /* The AI's phantom avatar */
+  .phantom { flex: none; overflow: visible; }
+  .phantom .ph-float { animation: ph-float 3.6s ease-in-out infinite; }
+  .phantom .ph-aura { transform-origin: 50px 54px; animation: ph-aura 3.6s ease-in-out infinite; }
+  .phantom .ph-curl { transform-origin: 50px 20px; animation: ph-curl 2.8s ease-in-out infinite; }
+  .phantom .ph-eyes { transform-origin: 50px 46px; animation: ph-blink 5s infinite; }
+  .phantom.thinking .ph-float { animation-duration: 1.2s; }
+  .phantom.thinking .ph-aura { animation-duration: 1.2s; }
+  .phantom.thinking .ph-pupil { animation: ph-think 1.2s ease-in-out infinite; }
+  @keyframes ph-float { 50% { transform: translateY(-4px); } }
+  @keyframes ph-aura { 50% { transform: scale(1.08); opacity: .75; } }
+  @keyframes ph-curl { 50% { transform: rotate(8deg); } }
+  @keyframes ph-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
+  @keyframes ph-think { 50% { fill: #E7C6FF; } }
+  @media (prefers-reduced-motion: reduce) { .phantom * { animation: none !important; } }
   .ai-head { display: flex; gap: 12px; align-items: center; margin-bottom: 12px; }
   .ai-head strong { font-size: 18px; display: block; }
   .msg-row { display: flex; gap: 8px; align-items: flex-end; }
   .msg-row .msg { max-width: calc(88% - 36px); }
   @media (max-width: 560px) { .vid { min-width: 220px; } .vid img { width: 72px; height: 40px; } .hero { grid-template-columns: 1fr; } main { padding-left: 14px; padding-right: 14px; } }
+
+  /* ═════════ Theme: "Phantom glass" — black space, violet light, frosted glass panels ═════════ */
+  :root {
+    --page: #06030c; --surface: rgba(255,255,255,.055); --surface-2: rgba(255,255,255,.08); --sunken: rgba(0,0,0,.35);
+    --text: #f4efff; --text-2: #a99bc4; --grid: rgba(255,255,255,.08); --axis: rgba(255,255,255,.16); --ring: rgba(255,255,255,.12);
+    --up: #5ef2b0; --down: #ff7a9c; --warn: #ffc65c; --focus: #c49bff;
+    --s1: #9b5cff; --s2: #ff7ad9; --s3: #45e0d0; --s4: #ffc65c; --s5: #ff5c8a; --s6: #6cf28c; --s7: #7aa2ff; --s8: #ff8a5c;
+    --glass: rgba(24, 12, 44, .42); --glass-2: rgba(40, 20, 72, .5); --edge: rgba(255,255,255,.14); --edge-hi: rgba(255,255,255,.28);
+    --glow: 0 0 0 1px rgba(255,255,255,.06) inset, 0 1px 0 rgba(255,255,255,.18) inset, 0 20px 50px -20px rgba(0,0,0,.7);
+    --radius: 22px;
+    font: 15px/1.5 -apple-system, "SF Pro Display", "SF Pro Text", system-ui, "Segoe UI", Roboto, sans-serif;
+  }
+  body { background: var(--page); min-height: 100dvh; }
+  body::before { content: ""; position: fixed; inset: -20vmax; z-index: -2; pointer-events: none;
+    background:
+      radial-gradient(40vmax 40vmax at 15% 10%, rgba(155,92,255,.75), transparent 60%),
+      radial-gradient(35vmax 35vmax at 90% 25%, rgba(255,122,217,.35), transparent 60%),
+      radial-gradient(45vmax 45vmax at 70% 95%, rgba(91,46,200,.65), transparent 60%),
+      radial-gradient(30vmax 30vmax at 5% 85%, rgba(69,224,208,.12), transparent 60%);
+    filter: blur(20px); animation: drift 40s ease-in-out infinite alternate; }
+  body::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: .12;
+    background-image: radial-gradient(rgba(255,255,255,.5) .6px, transparent .6px); background-size: 3px 3px;
+    mask-image: radial-gradient(ellipse at center, transparent 30%, black 100%); -webkit-mask-image: radial-gradient(ellipse at center, transparent 30%, black 100%); }
+  @keyframes drift { to { transform: translate3d(-4vmax, 3vmax, 0) rotate(6deg); } }
+  @media (prefers-reduced-motion: reduce) { body::before { animation: none; } }
+
+  /* Glass surfaces */
+  .card, .item, .tr, #lock form, .seg, #tip, .panel, .alert, .thumb-card {
+    background: linear-gradient(155deg, rgba(255,255,255,.10), rgba(255,255,255,.02) 40%, rgba(255,255,255,.04)), var(--glass);
+    border: 1px solid var(--edge); box-shadow: var(--glow);
+    backdrop-filter: blur(24px) saturate(160%); -webkit-backdrop-filter: blur(24px) saturate(160%);
+  }
+  .card { border-radius: var(--radius); padding: 20px 20px 16px; }
+  .item, .tr { border-radius: 18px; background: linear-gradient(155deg, rgba(255,255,255,.08), rgba(255,255,255,.02)), var(--glass-2); }
+  .card .item, .card .tr { backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .panel { border-radius: 16px; }
+  .alert { border-color: rgba(255,198,92,.4); background: linear-gradient(155deg, rgba(255,198,92,.14), rgba(255,198,92,.04)), var(--glass); }
+
+  /* Buttons: glass pills; primary is a violet light */
+  .btn { border-radius: 999px; padding: 9px 16px; border: 1px solid var(--edge); background: rgba(255,255,255,.07);
+    box-shadow: 0 1px 0 rgba(255,255,255,.15) inset; backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+    transition: transform .15s ease, background .2s, border-color .2s, box-shadow .2s; }
+  .btn:hover { border-color: var(--edge-hi); background: rgba(255,255,255,.12); }
+  .btn:active { transform: scale(.97); }
+  .btn.primary { border: 1px solid rgba(255,255,255,.25); color: #fff; font-weight: 650;
+    background: linear-gradient(135deg, #b47bff, #7b3cf0 55%, #5a22c9);
+    box-shadow: 0 1px 0 rgba(255,255,255,.35) inset, 0 8px 24px -6px rgba(155,92,255,.7); }
+  .btn.primary:hover { box-shadow: 0 1px 0 rgba(255,255,255,.35) inset, 0 10px 30px -4px rgba(155,92,255,.9); }
+  .btn.danger { color: var(--down); }
+  .toggle[aria-pressed=true] { border-color: rgba(180,123,255,.7); background: rgba(155,92,255,.25); }
+
+  /* Fields */
+  textarea, input[type=text], input[type=number], input[type=date], #lock input[type=password], select {
+    background: rgba(0,0,0,.28); border: 1px solid var(--edge); border-radius: 14px; color: var(--text);
+    box-shadow: 0 1px 2px rgba(0,0,0,.4) inset; transition: border-color .2s, box-shadow .2s; }
+  textarea:focus, input:focus, select:focus { outline: none; border-color: rgba(180,123,255,.8); box-shadow: 0 0 0 4px rgba(155,92,255,.18); }
+  select { padding: 9px 12px; }
+
+  /* Segmented controls */
+  .seg { border-radius: 999px; padding: 4px; }
+  .seg button { border-radius: 999px; padding: 6px 14px; }
+  .seg button[aria-pressed=true] { background: linear-gradient(135deg, rgba(180,123,255,.55), rgba(123,60,240,.55)); color: #fff; box-shadow: 0 1px 0 rgba(255,255,255,.25) inset; }
+
+  /* Header */
+  header.top h1 { font-size: 26px; font-weight: 750; letter-spacing: -.02em;
+    background: linear-gradient(120deg, #fff, #d9bfff 45%, #b47bff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+  /* Navigation: a floating glass dock */
+  .views { position: sticky; top: max(10px, env(safe-area-inset-top)); z-index: 6; width: fit-content; max-width: 100%; margin: 0 auto 22px;
+    border: 1px solid var(--edge); border-radius: 999px; padding: 6px; gap: 4px;
+    background: linear-gradient(155deg, rgba(255,255,255,.12), rgba(255,255,255,.03)), rgba(18,8,34,.55);
+    box-shadow: var(--glow); backdrop-filter: blur(28px) saturate(180%); -webkit-backdrop-filter: blur(28px) saturate(180%); }
+  .views a { border: 0; border-radius: 999px; padding: 9px 16px; color: var(--text-2); transition: background .25s, color .25s; }
+  .views a:hover { color: var(--text); background: rgba(255,255,255,.06); }
+  .views a[aria-current=page] { color: #fff; border: 0;
+    background: linear-gradient(135deg, rgba(180,123,255,.6), rgba(110,50,230,.6)); box-shadow: 0 1px 0 rgba(255,255,255,.3) inset, 0 6px 18px -6px rgba(155,92,255,.8); }
+  @media (max-width: 700px) {
+    .views { position: fixed; top: auto; left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); width: auto; margin: 0;
+      justify-content: space-around; border-radius: 28px; padding: 6px; border: 1px solid var(--edge);
+      background: linear-gradient(155deg, rgba(255,255,255,.14), rgba(255,255,255,.04)), rgba(18,8,34,.6); }
+    .views a { padding: 7px 8px; border-radius: 20px; font-size: 10.5px; }
+    .views a[aria-current=page] { color: #fff; }
+    main { padding-bottom: 110px; }
+  }
+
+  /* Lock screen */
+  #lock form { border-radius: 30px; padding: 36px 30px; }
+  #lock-ghost { justify-self: center; margin-top: -8px; }
+  #lock h1 { text-align: center; } #lock p { text-align: center; }
+  #lock h1 { font-size: 26px; background: linear-gradient(120deg, #fff, #c49bff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+  /* Numbers & details */
+  .hero .big { background: linear-gradient(180deg, #fff, #cdb2ff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .chip { background: rgba(255,255,255,.07); border: 1px solid var(--edge); }
+  .track { background: rgba(0,0,0,.35); }
+  .bar { background: rgba(0,0,0,.35); } .bar > span { background: linear-gradient(90deg, #7b3cf0, #ff7ad9); box-shadow: 0 0 12px rgba(155,92,255,.8); }
+  .stages span { background: rgba(255,255,255,.1); } .stages span.done { background: rgba(180,123,255,.45); } .stages span.now { background: linear-gradient(90deg, #b47bff, #ff7ad9); box-shadow: 0 0 10px rgba(255,122,217,.7); }
+  .proj { border-left: 3px solid #b47bff; } .proj.finished { border-left-color: var(--up); }
+  .dot { background: #ff7ad9; box-shadow: 0 0 8px #ff7ad9; } .dot.ok { background: var(--up); box-shadow: 0 0 8px var(--up); }
+  .msg.user { background: linear-gradient(135deg, rgba(180,123,255,.55), rgba(110,50,230,.55)); border: 1px solid rgba(255,255,255,.18); }
+  .msg.assistant { background: rgba(255,255,255,.07); border: 1px solid var(--edge); }
+  .tag { background: rgba(255,255,255,.07); } .badge { background: rgba(94,242,176,.15); }
+  .tr .x .mult { color: #ff7ad9; text-shadow: 0 0 14px rgba(255,122,217,.6); } .tr .x .mult.hot { color: var(--up); text-shadow: 0 0 14px rgba(94,242,176,.6); }
+  .thumb-card[aria-pressed=true] { border-color: #b47bff; box-shadow: var(--glow), 0 0 0 3px rgba(155,92,255,.3); }
+  .ai-head strong { font-size: 20px; }
+  section > h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .12em; color: var(--text-2); font-weight: 650; }
+  .card, .item, .tr { animation: rise .45s cubic-bezier(.2,.8,.2,1) both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(8px) scale(.99); } }
+  @media (prefers-reduced-motion: reduce) { .card, .item, .tr { animation: none; } }
+  ::selection { background: rgba(155,92,255,.45); }
 </style>
 </head>
 <body>
@@ -226,6 +340,7 @@
 
 <div id="lock" hidden>
   <form id="lock-form" autocomplete="off">
+    <div id="lock-ghost"></div>
     <h1>__TITLE__</h1>
     <p class="muted">This dashboard is encrypted. Enter the password to open it.</p>
     <input id="password" type="password" placeholder="Password" aria-label="Password" autocomplete="current-password" required>
@@ -332,7 +447,7 @@
     <div class="card studio-off needs-studio" hidden></div>
     <div class="has-studio">
       <div id="hub-list-view">
-        <div class="row"><h2 class="grow-0">Video Hub</h2><div class="note">Your videos from idea to published. Orange waits for you; the AI does its part when you move to the next step.</div></div>
+        <div class="row"><h2 class="grow-0">Video Hub</h2><div class="note">Your videos from idea to published. Pink means it waits for you; the AI does its part when you move to the next step.</div></div>
         <section class="card form" id="av">
           <div class="row" id="av-head"></div>
           <input type="text" id="av-topic" placeholder="What's the video about? e.g. 5 facts about octopuses nobody knows" aria-label="Video topic">
@@ -496,7 +611,7 @@ const savedKey = () => db("readonly", s => s.get(KEY_NAME));
 const saveKey = k => db("readwrite", s => s.put(k, KEY_NAME));
 const forgetKey = () => db("readwrite", s => s.delete(KEY_NAME));
 
-function showLock() { $("booting").hidden = true; $("lock").hidden = false; $("password").focus(); }
+function showLock() { $("booting").hidden = true; $("lock").hidden = false; $("lock-ghost").replaceChildren(virusAvatar(84)); $("password").focus(); }
 $("lock-form").addEventListener("submit", async e => {
   e.preventDefault();
   $("lock-error").textContent = "Unlocking…";
@@ -800,24 +915,35 @@ function drawVideos() {
   $("videos").replaceChildren(t);
 }
 
-// The AI's face: a little virus — round body, ten knobbed spikes that turn slowly, eyes that blink.
+// The AI's face: a little purple phantom — a floating wisp of smoke with a curl on top, a wavy tail,
+// glowing eyes that blink and a sly smile. "thinking" makes it glow and float faster.
 function virusAvatar(size = 40, mood = "idle") {
-  const s = sv("svg", { viewBox: "0 0 100 100", width: size, height: size, class: "virus " + mood, role: "img", "aria-label": (D?.settings?.assistantName || "AI") });
-  const defs = sv("defs", {}), g = sv("radialGradient", { id: "vg" + size, cx: "38%", cy: "32%", r: "70%" });
-  g.append(sv("stop", { offset: "0%", "stop-color": "#7CF5C8" }), sv("stop", { offset: "60%", "stop-color": "#1FB58A" }), sv("stop", { offset: "100%", "stop-color": "#0B6B52" }));
-  defs.append(g); s.append(defs);
-  const spikes = sv("g", { class: "v-spikes" });
-  for (let i = 0; i < 10; i++) {
-    const a = i * 36 * Math.PI / 180, x1 = 50 + Math.cos(a) * 28, y1 = 50 + Math.sin(a) * 28, x2 = 50 + Math.cos(a) * 43, y2 = 50 + Math.sin(a) * 43;
-    spikes.append(sv("line", { x1, y1, x2, y2, stroke: "#1FB58A", "stroke-width": 4, "stroke-linecap": "round" }), sv("circle", { cx: x2, cy: y2, r: 5, fill: "#7CF5C8", stroke: "#0B6B52", "stroke-width": 2 }));
+  const id = "ph" + Math.random().toString(36).slice(2, 7);
+  const s = sv("svg", { viewBox: "0 0 100 100", width: size, height: size, class: "phantom " + (mood || "idle"), role: "img", "aria-label": (D?.settings?.assistantName || "AI") });
+  const defs = sv("defs", {});
+  const body = sv("radialGradient", { id: id + "b", cx: "40%", cy: "30%", r: "75%" });
+  body.append(sv("stop", { offset: "0%", "stop-color": "#E7C6FF" }), sv("stop", { offset: "45%", "stop-color": "#A15CF6" }), sv("stop", { offset: "100%", "stop-color": "#4A1590" }));
+  const glow = sv("radialGradient", { id: id + "g", cx: "50%", cy: "50%", r: "50%" });
+  glow.append(sv("stop", { offset: "0%", "stop-color": "#B57CFF", "stop-opacity": ".55" }), sv("stop", { offset: "100%", "stop-color": "#B57CFF", "stop-opacity": "0" }));
+  defs.append(body, glow); s.append(defs);
+  s.append(sv("circle", { cx: 50, cy: 54, r: 46, fill: `url(#${id}g)`, class: "ph-aura" }));
+  const float = sv("g", { class: "ph-float" });
+  // body: round head, two little arms, a wavy smoke tail; the curl on top is its "flame"
+  float.append(
+    sv("path", { d: "M50 6c6 4 6 10 1 13 7-1 10 5 6 9", fill: "none", stroke: "#C9A0FF", "stroke-width": 4, "stroke-linecap": "round", class: "ph-curl" }),
+    sv("path", { class: "ph-body", fill: `url(#${id}b)`, stroke: "#2B0B55", "stroke-width": 2.2, "stroke-linejoin": "round",
+      d: "M50 20C31 20 21 34 21 52v26c0 4 4 6 7 3l5-5 6 7c2 2 5 2 7 0l4-5 4 5c2 2 5 2 7 0l6-7 5 5c3 3 7 1 7-3V52C79 34 69 20 50 20z" }),
+    sv("path", { d: "M22 55c-7 2-10 7-9 12 4-1 7-4 9-7M78 55c7 2 10 7 9 12-4-1-7-4-9-7", fill: "#8C47E8", stroke: "#2B0B55", "stroke-width": 2, "stroke-linejoin": "round" }),
+    sv("ellipse", { cx: 40, cy: 33, rx: 9, ry: 5, fill: "#fff", opacity: ".28", transform: "rotate(-25 40 33)" })
+  );
+  const eyes = sv("g", { class: "ph-eyes" });
+  for (const [x, r] of [[39, -12], [61, 12]]) {
+    eyes.append(sv("path", { d: `M${x - 7} 47q7-7 14 0q-7 6-14 0z`, fill: "#0D0418", transform: `rotate(${r} ${x} 46)` }),
+      sv("circle", { cx: x, cy: 46.5, r: 3.2, fill: "#7DF9FF", class: "ph-pupil" }), sv("circle", { cx: x + 1.2, cy: 45.3, r: 1, fill: "#fff" }));
   }
-  const body = sv("g", { class: "v-body" });
-  body.append(sv("circle", { cx: 50, cy: 50, r: 31, fill: `url(#vg${size})`, stroke: "#0B6B52", "stroke-width": 2.5 }));
-  for (const [cx, cy, r] of [[36, 64, 3.2], [64, 66, 2.4], [70, 40, 2.8], [32, 40, 2]]) body.append(sv("circle", { cx, cy, r, fill: "#0B6B52", opacity: .35 }));
-  const eyes = sv("g", { class: "v-eyes" });
-  for (const x of [41, 59]) { eyes.append(sv("ellipse", { cx: x, cy: 47, rx: 5.5, ry: 7, fill: "#0b0b0b" }), sv("circle", { cx: x + 1.8, cy: 44.5, r: 1.8, fill: "#fff" })); }
-  body.append(eyes, sv("path", { d: "M44 59q6 5 12 0", fill: "none", stroke: "#0b0b0b", "stroke-width": 2.6, "stroke-linecap": "round", class: "v-mouth" }));
-  s.append(spikes, body);
+  float.append(eyes, sv("path", { d: "M41 60q9 6 18-1", fill: "none", stroke: "#0D0418", "stroke-width": 2.8, "stroke-linecap": "round", class: "ph-mouth" }),
+    sv("circle", { cx: 33, cy: 57, r: 3, fill: "#FF8AD8", opacity: ".45" }), sv("circle", { cx: 67, cy: 57, r: 3, fill: "#FF8AD8", opacity: ".45" }));
+  s.append(float);
   return s;
 }
 
