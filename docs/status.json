@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-05T01:36:34.939Z",
+  "updated": "2026-12-05T06:07:20.721Z",
   "channels": [
     {
       "id": "youtube",
@@ -16,13 +16,12 @@
       "id": "instagram",
       "platform": "instagram",
       "ok": false,
-      "error": "not connected yet: add the META_APP_ID, META_APP_SECRET and META_USER_TOKEN secrets"
+      "error": "no Instagram Business/Creator account is linked to your Facebook page"
     },
     {
       "id": "facebook",
       "platform": "facebook",
-      "ok": false,
-      "error": "not connected yet: add the META_APP_ID, META_APP_SECRET and META_USER_TOKEN secrets"
+      "ok": true
     }
   ]
 }
