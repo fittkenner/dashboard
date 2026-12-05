@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-05T06:08:03.452Z",
+  "updated": "2026-12-05T06:40:36.319Z",
   "channels": [
     {
       "id": "youtube",
@@ -10,7 +10,7 @@
       "id": "tiktok",
       "platform": "tiktok",
       "ok": false,
-      "error": "not connected yet: add the TIKTOK_CLIENT_KEY and TIKTOK_CLIENT_SECRET secrets"
+      "error": "not signed in yet: open the TikTok login link and save the address you land on as TIKTOK_AUTH_CODE"
     },
     {
       "id": "instagram",
