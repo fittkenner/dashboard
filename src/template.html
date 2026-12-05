@@ -207,16 +207,17 @@
   .phantom { flex: none; overflow: visible; }
   .phantom .ph-float { animation: ph-float 3.6s ease-in-out infinite; }
   .phantom .ph-aura { transform-origin: 50px 54px; animation: ph-aura 3.6s ease-in-out infinite; }
-  .phantom .ph-curl { transform-origin: 50px 20px; animation: ph-curl 2.8s ease-in-out infinite; }
+  .phantom .ph-curl { transform-origin: 50px 22px; animation: ph-curl 2.8s ease-in-out infinite; }
   .phantom .ph-eyes { transform-origin: 50px 46px; animation: ph-blink 5s infinite; }
   .phantom.thinking .ph-float { animation-duration: 1.2s; }
   .phantom.thinking .ph-aura { animation-duration: 1.2s; }
-  .phantom.thinking .ph-pupil { animation: ph-think 1.2s ease-in-out infinite; }
+  .phantom .ph-eye { filter: drop-shadow(0 0 3px #FF3D8B); }
+  .phantom.thinking .ph-eye { animation: ph-think 1.2s ease-in-out infinite; }
   @keyframes ph-float { 50% { transform: translateY(-4px); } }
   @keyframes ph-aura { 50% { transform: scale(1.08); opacity: .75; } }
-  @keyframes ph-curl { 50% { transform: rotate(8deg); } }
+  @keyframes ph-curl { 50% { transform: scaleY(1.08); } }
   @keyframes ph-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
-  @keyframes ph-think { 50% { fill: #E7C6FF; } }
+  @keyframes ph-think { 50% { filter: drop-shadow(0 0 8px #FF3D8B) brightness(1.4); } }
   @media (prefers-reduced-motion: reduce) { .phantom * { animation: none !important; } }
   .ai-head { display: flex; gap: 12px; align-items: center; margin-bottom: 12px; }
   .ai-head strong { font-size: 18px; display: block; }
@@ -915,34 +916,48 @@ function drawVideos() {
   $("videos").replaceChildren(t);
 }
 
-// The AI's face: a little purple phantom — a floating wisp of smoke with a curl on top, a wavy tail,
-// glowing eyes that blink and a sly smile. "thinking" makes it glow and float faster.
+// The AI's face: an evil purple phantom — a wisp of shadow with a smoky horn-curl, a ragged tail,
+// glowing magenta eyes under angry brows and a crooked fanged smirk. "thinking" makes the eyes flare.
 function virusAvatar(size = 40, mood = "idle") {
   const id = "ph" + Math.random().toString(36).slice(2, 7);
   const s = sv("svg", { viewBox: "0 0 100 100", width: size, height: size, class: "phantom " + (mood || "idle"), role: "img", "aria-label": (D?.settings?.assistantName || "AI") });
   const defs = sv("defs", {});
-  const body = sv("radialGradient", { id: id + "b", cx: "40%", cy: "30%", r: "75%" });
-  body.append(sv("stop", { offset: "0%", "stop-color": "#E7C6FF" }), sv("stop", { offset: "45%", "stop-color": "#A15CF6" }), sv("stop", { offset: "100%", "stop-color": "#4A1590" }));
+  const body = sv("radialGradient", { id: id + "b", cx: "38%", cy: "28%", r: "80%" });
+  body.append(sv("stop", { offset: "0%", "stop-color": "#B987FF" }), sv("stop", { offset: "40%", "stop-color": "#6A2BD1" }), sv("stop", { offset: "100%", "stop-color": "#1A0738" }));
   const glow = sv("radialGradient", { id: id + "g", cx: "50%", cy: "50%", r: "50%" });
-  glow.append(sv("stop", { offset: "0%", "stop-color": "#B57CFF", "stop-opacity": ".55" }), sv("stop", { offset: "100%", "stop-color": "#B57CFF", "stop-opacity": "0" }));
-  defs.append(body, glow); s.append(defs);
-  s.append(sv("circle", { cx: 50, cy: 54, r: 46, fill: `url(#${id}g)`, class: "ph-aura" }));
+  glow.append(sv("stop", { offset: "0%", "stop-color": "#7B2CFF", "stop-opacity": ".6" }), sv("stop", { offset: "100%", "stop-color": "#7B2CFF", "stop-opacity": "0" }));
+  const eye = sv("radialGradient", { id: id + "e", cx: "50%", cy: "50%", r: "50%" });
+  eye.append(sv("stop", { offset: "0%", "stop-color": "#FFE3F1" }), sv("stop", { offset: "45%", "stop-color": "#FF3D8B" }), sv("stop", { offset: "100%", "stop-color": "#B0005A" }));
+  defs.append(body, glow, eye); s.append(defs);
+  s.append(sv("circle", { cx: 50, cy: 55, r: 47, fill: `url(#${id}g)`, class: "ph-aura" }));
   const float = sv("g", { class: "ph-float" });
-  // body: round head, two little arms, a wavy smoke tail; the curl on top is its "flame"
   float.append(
-    sv("path", { d: "M50 6c6 4 6 10 1 13 7-1 10 5 6 9", fill: "none", stroke: "#C9A0FF", "stroke-width": 4, "stroke-linecap": "round", class: "ph-curl" }),
-    sv("path", { class: "ph-body", fill: `url(#${id}b)`, stroke: "#2B0B55", "stroke-width": 2.2, "stroke-linejoin": "round",
-      d: "M50 20C31 20 21 34 21 52v26c0 4 4 6 7 3l5-5 6 7c2 2 5 2 7 0l4-5 4 5c2 2 5 2 7 0l6-7 5 5c3 3 7 1 7-3V52C79 34 69 20 50 20z" }),
-    sv("path", { d: "M22 55c-7 2-10 7-9 12 4-1 7-4 9-7M78 55c7 2 10 7 9 12-4-1-7-4-9-7", fill: "#8C47E8", stroke: "#2B0B55", "stroke-width": 2, "stroke-linejoin": "round" }),
-    sv("ellipse", { cx: 40, cy: 33, rx: 9, ry: 5, fill: "#fff", opacity: ".28", transform: "rotate(-25 40 33)" })
+    // two smoky horn-curls
+    sv("path", { d: "M36 24c-6-6-6-13 0-17-1 6 3 9 7 11", fill: "none", stroke: "#8E52F5", "stroke-width": 4, "stroke-linecap": "round", class: "ph-curl" }),
+    sv("path", { d: "M64 24c6-6 6-13 0-17 1 6-3 9-7 11", fill: "none", stroke: "#8E52F5", "stroke-width": 4, "stroke-linecap": "round", class: "ph-curl" }),
+    // body with a ragged smoke tail
+    sv("path", { class: "ph-body", fill: `url(#${id}b)`, stroke: "#0E0320", "stroke-width": 2.4, "stroke-linejoin": "round",
+      d: "M50 18C30 18 19 33 19 52v24c0 3 3 5 6 2l4-6 4 10 6-8 5 9 6-9 6 9 5-9 6 8 4-10 4 6c3 3 6 1 6-2V52C81 33 70 18 50 18z" }),
+    // clawed little arms
+    sv("path", { d: "M21 54c-8 0-13 5-13 10l4-2 1 4 3-3 2 3c2-4 4-7 6-8M79 54c8 0 13 5 13 10l-4-2-1 4-3-3-2 3c-2-4-4-7-6-8", fill: "#5A20B8", stroke: "#0E0320", "stroke-width": 2, "stroke-linejoin": "round" }),
+    sv("ellipse", { cx: 38, cy: 30, rx: 8, ry: 4, fill: "#fff", opacity: ".18", transform: "rotate(-25 38 30)" })
   );
   const eyes = sv("g", { class: "ph-eyes" });
-  for (const [x, r] of [[39, -12], [61, 12]]) {
-    eyes.append(sv("path", { d: `M${x - 7} 47q7-7 14 0q-7 6-14 0z`, fill: "#0D0418", transform: `rotate(${r} ${x} 46)` }),
-      sv("circle", { cx: x, cy: 46.5, r: 3.2, fill: "#7DF9FF", class: "ph-pupil" }), sv("circle", { cx: x + 1.2, cy: 45.3, r: 1, fill: "#fff" }));
-  }
-  float.append(eyes, sv("path", { d: "M41 60q9 6 18-1", fill: "none", stroke: "#0D0418", "stroke-width": 2.8, "stroke-linecap": "round", class: "ph-mouth" }),
-    sv("circle", { cx: 33, cy: 57, r: 3, fill: "#FF8AD8", opacity: ".45" }), sv("circle", { cx: 67, cy: 57, r: 3, fill: "#FF8AD8", opacity: ".45" }));
+  // narrow, slanted glowing eyes + heavy angry brows
+  eyes.append(
+    sv("path", { d: "M29 42l16 6q-7 6-15 0z", fill: `url(#${id}e)`, class: "ph-eye" }),
+    sv("path", { d: "M71 42l-16 6q7 6 15 0z", fill: `url(#${id}e)`, class: "ph-eye" }),
+    sv("circle", { cx: 39, cy: 47.6, r: 1.6, fill: "#1A0010" }), sv("circle", { cx: 61, cy: 47.6, r: 1.6, fill: "#1A0010" }),
+    sv("path", { d: "M27 38l19 7", stroke: "#0E0320", "stroke-width": 3.2, "stroke-linecap": "round" }),
+    sv("path", { d: "M73 38l-19 7", stroke: "#0E0320", "stroke-width": 3.2, "stroke-linecap": "round" })
+  );
+  // crooked smirk with two fangs
+  const mouth = sv("g", { class: "ph-mouth" });
+  mouth.append(
+    sv("path", { d: "M36 60q12 8 30-4q-2 9-14 10q-11 0-16-6z", fill: "#14031F", stroke: "#0E0320", "stroke-width": 1.6, "stroke-linejoin": "round" }),
+    sv("path", { d: "M43 62.5l2.5 5 2-4.6zM56 61.5l1.8 5 2.4-5.4z", fill: "#F4ECFF" })
+  );
+  float.append(eyes, mouth);
   s.append(float);
   return s;
 }
