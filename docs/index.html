@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#06030c">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-8OAyisZRAtxrPJwFibIRtU5qTjSBNN59frmMJWACiG8='; style-src 'sha256-AjDugOnvFVaMnl7tbwn8QTstoz8Kkj2pMUHZOtQpR0o='; img-src 'self' data: blob: https://i.ytimg.com https://*.tiktokcdn.com https://*.tiktokcdn-us.com https://*.tiktokcdn-eu.com https://*.cdninstagram.com https://*.fbcdn.net; connect-src 'self' https://studio.samuelfitt02.workers.dev; media-src blob:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-AXCDa3v9e0A6ESXjlhFdBlwujJoABWP5PBKAyJWGJos='; style-src 'sha256-GlqdjBhzTkXpgTn9NH40E7FWdioM4FHr6cuGzPZfVmk='; img-src 'self' data: blob: https://i.ytimg.com https://*.tiktokcdn.com https://*.tiktokcdn-us.com https://*.tiktokcdn-eu.com https://*.cdninstagram.com https://*.fbcdn.net; connect-src 'self' https://studio.samuelfitt02.workers.dev; media-src blob:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon.svg">
@@ -139,6 +139,34 @@
   .row > .btn, .row > .grow-0 { flex: 0 0 auto; }
   .btn:disabled { opacity: .55; cursor: progress; }
   .btn.danger { color: var(--down); }
+  .wiz-steps { display: flex; gap: 6px; list-style: none; margin: 0; padding: 0; counter-reset: st; }
+  .wiz-steps li { flex: 1; text-align: center; padding: 7px 4px; border-radius: 999px; font-size: 13px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); color: var(--text-2); counter-increment: st; transition: all .3s; }
+  .wiz-steps li::before { content: counter(st) " · "; }
+  .wiz-steps li.on { color: #fff; background: linear-gradient(135deg, rgba(168,85,247,.45), rgba(236,72,153,.3)); border-color: rgba(216,180,254,.5); box-shadow: 0 0 18px rgba(168,85,247,.35); }
+  .wiz-steps li.done { color: #e9d5ff; }
+  .wiz { display: grid; gap: 10px; animation: rise .35s ease; }
+  .slider-row { display: flex; align-items: center; gap: 12px; }
+  .slider-row input[type=range] { flex: 1; accent-color: #c084fc; }
+  .slider-row output { min-width: 64px; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { border: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.05); color: inherit; border-radius: 999px; padding: 5px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+  .chip.on, .chip:hover { border-color: rgba(216,180,254,.6); background: rgba(168,85,247,.25); }
+  .scenes { display: grid; gap: 8px; }
+  .scene { display: grid; grid-template-columns: 28px 1fr auto; gap: 8px; align-items: start; padding: 10px; border-radius: 14px; background: rgba(255,255,255,.035); border: 1px solid rgba(255,255,255,.08); }
+  .scene .num { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; background: rgba(168,85,247,.3); }
+  .scene .fields { display: grid; gap: 6px; }
+  .scene textarea, .scene input { width: 100%; }
+  .scene .tools { display: grid; gap: 4px; }
+  .scene .tools button { padding: 4px 8px; min-width: 0; }
+  .meter-row .note b { color: #e9d5ff; }
+  .over { color: #f9a8d4 !important; }
+  .avseg { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+  .avopt { text-align: left; display: grid; gap: 2px; padding: 12px; border-radius: 16px; cursor: pointer; color: inherit; font: inherit; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.1); transition: all .2s; }
+  .avopt span { font-size: 12px; color: var(--text-2); }
+  .avopt.on { background: linear-gradient(135deg, rgba(168,85,247,.35), rgba(236,72,153,.18)); border-color: rgba(216,180,254,.6); box-shadow: 0 0 22px rgba(168,85,247,.3); }
+  .avopt:disabled { opacity: .35; cursor: default; }
+  .toggles label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+  .aivid audio { width: 100%; grid-column: 1 / -1; }
   .aivid { display: grid; grid-template-columns: 96px 1fr; gap: 12px; align-items: start; }
   .aivid .thumb { width: 96px; height: auto; aspect-ratio: 9/16; border-radius: 10px; background: var(--surface-2); object-fit: cover; display: grid; place-items: center; overflow: hidden; }
   .aivid video { width: 100%; max-width: 360px; aspect-ratio: 9/16; border-radius: 12px; background: #000; grid-column: 1 / -1; }
@@ -536,12 +564,40 @@
         <div class="row"><h2 class="grow-0">Video Hub</h2><div class="note">Your videos from idea to published. Pink means it waits for you; the AI does its part when you move to the next step.</div></div>
         <section class="card form" id="av">
           <div class="row" id="av-head"></div>
-          <input type="text" id="av-topic" placeholder="What's the video about? e.g. 5 facts about octopuses nobody knows" aria-label="Video topic">
-          <div class="row">
-            <select id="av-length" aria-label="Length"><option>15-25 seconds</option><option selected>30-45 seconds</option><option>50-60 seconds</option></select>
-            <input type="text" id="av-style" placeholder="Style (optional): funny, dark mystery, calm…" aria-label="Style">
+          <ol class="wiz-steps" id="av-steps"><li data-s="1">Idea</li><li data-s="2">Script</li><li data-s="3">Make it</li></ol>
+          <div class="wiz" id="av-s1">
+            <input type="text" id="av-topic" placeholder="What's the video about? e.g. What if a building was 2 km tall?" aria-label="Video topic">
+            <div class="slider-row"><label for="av-sec">Length</label><input type="range" id="av-sec" min="10" max="180" step="5" value="45"><output id="av-sec-out">45 s</output></div>
+            <div class="chips" id="av-sec-presets"><button class="chip" data-v="15">15 s</button><button class="chip" data-v="30">30 s</button><button class="chip" data-v="45">45 s</button><button class="chip" data-v="60">60 s</button><button class="chip" data-v="90">90 s</button><button class="chip" data-v="150">2:30</button></div>
+            <div class="row">
+              <select id="av-tone" aria-label="Tone"><option>Curious and surprising</option><option>Funny</option><option>Dark mystery</option><option>Calm and clear</option><option>Hype, fast</option><option>Scary story</option></select>
+              <select id="av-style" aria-label="Picture style"><option value="pixel art, retro 16-bit game look, rich colors">Pixel art (channel style)</option><option value="cinematic, realistic, dramatic light">Cinematic</option><option value="3D render, soft light, cute">3D cartoon</option><option value="anime style, vivid">Anime</option><option value="comic book, bold ink">Comic</option><option value="dark, moody, foggy, horror">Dark / horror</option><option value="">No style</option></select>
+            </div>
+            <textarea id="av-notes" rows="2" placeholder="Notes for the script (optional): facts to include, who it's for, ending…" aria-label="Notes"></textarea>
+            <div class="row"><button class="btn grow-0" id="av-own">I'll write it myself</button><div class="note">Step 1 of 3: the AI writes a script you can edit before anything is made.</div><button class="btn primary" id="av-write">✨ Write script</button></div>
           </div>
-          <div class="row"><div class="note">AI voice, AI pictures and subtitles, 9:16. It's made in the cloud (usually 5–20 min): you can close the app.</div><button class="btn primary" id="av-go">Make video</button></div>
+          <div class="wiz" id="av-s2" hidden>
+            <input type="text" id="av-title" placeholder="Title" aria-label="Title">
+            <div class="row meter-row"><div class="note" id="av-count"></div><button class="btn grow-0" id="av-rewrite">↻ New script</button><button class="btn grow-0" id="av-copy">Copy script</button></div>
+            <div class="scenes" id="av-scenes"></div>
+            <button class="btn" id="av-add">＋ Add scene</button>
+            <textarea id="av-caption" rows="2" placeholder="Post caption and hashtags" aria-label="Caption"></textarea>
+            <div class="row"><button class="btn grow-0" id="av-back1">← Back</button><div class="note">Step 2 of 3: change anything. Each scene is one picture plus what the voice says.</div><button class="btn primary" id="av-next">Next →</button></div>
+          </div>
+          <div class="wiz" id="av-s3" hidden>
+            <div class="note">What should I make?</div>
+            <div class="avseg" id="av-mode" role="radiogroup" aria-label="Output">
+              <button class="avopt on" data-v="video+voice" role="radio"><b>🎬 Video + voice</b><span>Pictures, voice and subtitles</span></button>
+              <button class="avopt" data-v="video" role="radio"><b>🎞️ Video only</b><span>No voice: subtitles you read</span></button>
+              <button class="avopt" data-v="voice" role="radio"><b>🎙️ Voice only</b><span>The narration as an mp3</span></button>
+            </div>
+            <div class="avseg" id="av-voice" role="radiogroup" aria-label="Voice">
+              <button class="avopt on" data-v="mark" role="radio"><b>Mark · ElevenLabs</b><span>Channel voice (free voice if it fails)</span></button>
+              <button class="avopt" data-v="free" role="radio"><b>Free voice</b><span>Doesn't use ElevenLabs credits</span></button>
+            </div>
+            <div class="row toggles"><label><input type="checkbox" id="av-capt" checked> Subtitles</label><label><input type="checkbox" id="av-music"> Soft background music</label></div>
+            <div class="row"><button class="btn grow-0" id="av-back2">← Back</button><div class="note" id="av-sum"></div><button class="btn primary" id="av-go">Make it</button></div>
+          </div>
           <div class="err" id="av-err" role="alert"></div>
           <div class="list" id="av-list"></div>
         </section>
@@ -582,8 +638,8 @@
   <div id="view-trending" hidden>
     <div class="row"><h2 class="grow-0">Trending</h2><div class="note" id="tr-note"></div></div>
     <div class="filters">
-      <div class="seg" id="tr-source"></div>
-      <div class="seg" id="tr-format"></div>
+      <div class="avseg" id="tr-source"></div>
+      <div class="avseg" id="tr-format"></div>
     </div>
     <div class="card studio-off" id="tr-setup" hidden></div>
     <div class="list" id="tr-list"></div>
@@ -611,7 +667,7 @@
   <div id="next-up"></div>
   <div class="filters" role="group" aria-label="Time range">
     <span class="muted">Range</span>
-    <div class="seg" id="range"></div>
+    <div class="avseg" id="range"></div>
   </div>
 
   <div class="card hero" id="hero"></div>
@@ -638,7 +694,7 @@
 
 <script>
 "use strict";
-const BOX = {"v":1,"it":600000,"salt":"Toyov+R664tyc9yUSsEeEQ==","iv":"Tn0MjvtWj1S/d4K1","data":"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"};
+const BOX = {"v":1,"it":600000,"salt":"Toyov+R664tyc9yUSsEeEQ==","iv":"P7ABHzfRqO3Cg0zn","data":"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"};
 const DB_NAME = "creator-dashboard", KEY_NAME = "key";
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -1327,16 +1383,19 @@ function videoCard(v) {
   th.append(virusAvatar(48, v.status === "done" ? "" : "thinking"));
   info.append(el("strong", null, v.title || v.topic));
   if (v.status === "done") {
-    blobOf(`/videos/${v.id}/thumb`).then(u => { const i = el("img", "thumb"); i.src = u; i.alt = ""; th.replaceWith(i); }).catch(() => {});
-    info.append(el("div", "note", `${v.duration || "?"} s · ${(v.size / 1048576).toFixed(1)} MB · ${ago(v.done)}`));
-    const row = el("div", "row"), play = el("button", "btn primary grow-0", "▶ Watch"), dl = el("button", "btn grow-0", "Download"), del = el("button", "btn danger grow-0", "Delete");
+    if (v.thumbParts) blobOf(`/videos/${v.id}/thumb`).then(u => { const i = el("img", "thumb"); i.src = u; i.alt = ""; th.replaceWith(i); }).catch(() => {});
+    const mp3 = v.fileType === "mp3", kind = { "video+voice": "Video + voice", video: "Video only", voice: "Voice only" }[v.mode] || "Video";
+    if (mp3) th.replaceChildren(el("div", "note", "🎙️"));
+    info.append(el("div", "note", `${kind} · ${v.duration || "?"} s · ${(v.size / 1048576).toFixed(1)} MB${v.voiceUsed ? " · " + v.voiceUsed : ""} · ${ago(v.done)}`));
+    const row = el("div", "row"), play = el("button", "btn primary grow-0", mp3 ? "▶ Listen" : "▶ Watch"), dl = el("button", "btn grow-0", "Download"), del = el("button", "btn danger grow-0", "Delete");
+    const again = el("button", "btn grow-0", "✎ Use script again"); again.addEventListener("click", () => avReuse(v));
     play.addEventListener("click", () => busy(play, null, async () => {
-      const u = await blobOf(`/videos/${v.id}/file`), vid = el("video"); vid.controls = true; vid.playsInline = true; vid.src = u;
-      it.querySelector("video")?.remove(); it.append(vid); vid.play().catch(() => {});
+      const u = await blobOf(`/videos/${v.id}/file`), vid = el(mp3 ? "audio" : "video"); vid.controls = true; vid.playsInline = true; vid.src = u;
+      it.querySelector("video, audio")?.remove(); it.append(vid); vid.play().catch(() => {});
     }));
-    dl.addEventListener("click", () => busy(dl, null, async () => { const a = el("a"); a.href = await blobOf(`/videos/${v.id}/file`); a.download = (v.title || "video").replace(/[^\w\- ]+/g, "").trim().slice(0, 60) + ".mp4"; document.body.append(a); a.click(); a.remove(); }));
+    dl.addEventListener("click", () => busy(dl, null, async () => { const a = el("a"); a.href = await blobOf(`/videos/${v.id}/file`); a.download = (v.title || "video").replace(/[^\w\- ]+/g, "").trim().slice(0, 60) + (mp3 ? ".mp3" : ".mp4"); document.body.append(a); a.click(); a.remove(); }));
     del.addEventListener("click", () => { if (confirm("Delete this video?")) busy(del, null, async () => { await api("/videos/" + v.id, "DELETE"); await loadVideos(); }); });
-    row.append(play, dl, copyBtn(`${v.title}\n\n${v.caption || ""}`, "Copy caption"), copyBtn(v.script || "", "Copy script"), del);
+    row.append(play, dl, again, copyBtn(`${v.title}\n\n${v.caption || ""}`, "Copy caption"), copyBtn(v.script || "", "Copy script"), del);
     info.append(row);
   } else if (v.status === "failed") {
     info.append(el("div", "err", "Didn't work: " + (v.error || "unknown error")));
@@ -1354,16 +1413,99 @@ function videoCard(v) {
 }
 function drawVideos2() {
   const head = $("av-head"), who = el("div");
-  who.append(el("strong", null, `Ask ${aiNameText()} for a video`), el("div", "note", "Faceless short, ready to post"));
+  who.append(el("strong", null, `${aiNameText()}'s video studio`), el("div", "note", "Script first, then video + voice, video only or voice only. Made in the cloud: you can close the app."));
   head.replaceChildren(virusAvatar(44), who);
   const list = $("av-list"); list.replaceChildren(...(AV.list || []).map(videoCard));
 }
-$("av-go").addEventListener("click", () => busy($("av-go"), $("av-err"), async () => {
+// ── The 3-step video maker: idea → script (editable) → make it (video+voice / video / voice) ──
+const AVD_KEY = "av-draft";
+const AVD = Object.assign({ step: 1, seconds: 45, title: "", caption: "", scenes: [], mode: "video+voice", voice: "mark", captions: true, music: false }, JSON.parse(localStorage.getItem(AVD_KEY) || "{}"));
+const avSave = () => localStorage.setItem(AVD_KEY, JSON.stringify(AVD));
+const avWords = () => AVD.scenes.reduce((n, x) => n + (x.say.match(/\S+/g) || []).length, 0);
+function avStep(n) {
+  AVD.step = n; avSave();
+  for (const i of [1, 2, 3]) $("av-s" + i).hidden = i !== n;
+  for (const li of $("av-steps").children) { const k = +li.dataset.s; li.className = k === n ? "on" : k < n ? "done" : ""; }
+  if (n === 2) drawScenes();
+  if (n === 3) avSummary();
+}
+function avSec(v) {
+  AVD.seconds = +v; $("av-sec").value = v; $("av-sec-out").textContent = v >= 60 ? `${Math.floor(v / 60)}:${String(v % 60).padStart(2, "0")}` : v + " s";
+  for (const c of $("av-sec-presets").children) c.classList.toggle("on", +c.dataset.v === +v);
+  avSave();
+}
+function avCount() {
+  const w = avWords(), sec = Math.round(w / 2.5), target = AVD.seconds;
+  const off = Math.abs(sec - target) > Math.max(6, target * 0.2);
+  $("av-count").replaceChildren(el("b", null, `${AVD.scenes.length} scenes · ${w} words · about ${sec} s`), document.createTextNode(` (you asked for ${target} s)`));
+  $("av-count").classList.toggle("over", off);
+}
+function drawScenes() {
+  $("av-title").value = AVD.title; $("av-caption").value = AVD.caption;
+  const box = $("av-scenes"); box.replaceChildren();
+  AVD.scenes.forEach((sc, i) => {
+    const row = el("div", "scene"), f = el("div", "fields"), tools = el("div", "tools");
+    const say = el("textarea"); say.rows = 2; say.value = sc.say; say.placeholder = "What the voice says"; say.setAttribute("aria-label", `Scene ${i + 1} narration`);
+    const img = el("input"); img.type = "text"; img.value = sc.image; img.placeholder = "Picture: what we see"; img.setAttribute("aria-label", `Scene ${i + 1} picture`);
+    say.addEventListener("input", () => { sc.say = say.value; avSave(); avCount(); });
+    img.addEventListener("input", () => { sc.image = img.value; avSave(); });
+    f.append(say, img);
+    const mk = (t, label, fn, dis) => { const b = el("button", "btn grow-0", t); b.title = label; b.setAttribute("aria-label", label); b.disabled = !!dis; b.addEventListener("click", () => { fn(); avSave(); drawScenes(); }); return b; };
+    tools.append(mk("↑", "Move up", () => AVD.scenes.splice(i - 1, 0, AVD.scenes.splice(i, 1)[0]), i === 0),
+      mk("↓", "Move down", () => AVD.scenes.splice(i + 1, 0, AVD.scenes.splice(i, 1)[0]), i === AVD.scenes.length - 1),
+      mk("✕", "Delete scene", () => AVD.scenes.splice(i, 1)));
+    row.append(el("div", "num", String(i + 1)), f, tools); box.append(row);
+  });
+  avCount();
+}
+function avSummary() {
+  const w = avWords(), m = AVD.mode;
+  for (const b of $("av-mode").children) b.classList.toggle("on", b.dataset.v === m);
+  for (const b of $("av-voice").children) { b.classList.toggle("on", b.dataset.v === AVD.voice); b.disabled = m === "video"; }
+  $("av-capt").checked = AVD.captions; $("av-capt").disabled = m === "voice"; $("av-music").checked = AVD.music;
+  $("av-sum").textContent = `${AVD.scenes.length} scenes, about ${Math.round(w / 2.5)} s · ${m === "voice" ? "mp3" : "9:16 video"}${m === "video" ? "" : " · " + (AVD.voice === "mark" ? "Mark" : "free voice")}`;
+  $("av-go").textContent = m === "voice" ? "🎙️ Make the voice" : "🎬 Make the video";
+}
+async function avWrite(btn) {
   const topic = $("av-topic").value.trim(); if (!topic) { $("av-err").textContent = "Write what the video is about."; return; }
-  await api("/videos", "POST", { topic, language: "English", length: $("av-length").value, style: $("av-style").value.trim(), context: aiContext().slice(0, 1500) });
-  $("av-topic").value = ""; $("av-style").value = "";
-  await loadVideos();
+  await busy(btn, $("av-err"), async () => {
+    const r = await api("/videos/script", "POST", { topic, seconds: AVD.seconds, tone: $("av-tone").value, style: $("av-style").value, context: [$("av-notes").value.trim(), aiContext().slice(0, 1200)].filter(Boolean).join("\n\n") });
+    Object.assign(AVD, { topic, title: r.title, caption: r.caption, scenes: r.scenes, tone: $("av-tone").value, style: $("av-style").value });
+    avStep(2);
+  });
+}
+$("av-sec").addEventListener("input", e => avSec(e.target.value));
+$("av-sec-presets").addEventListener("click", e => { const c = e.target.closest(".chip"); if (c) avSec(c.dataset.v); });
+$("av-write").addEventListener("click", () => avWrite($("av-write")));
+$("av-rewrite").addEventListener("click", () => { if (!AVD.scenes.length || confirm("Replace this script with a new one?")) avWrite($("av-rewrite")); });
+$("av-own").addEventListener("click", () => { Object.assign(AVD, { topic: $("av-topic").value.trim(), title: $("av-topic").value.trim(), caption: "", scenes: [{ say: "", image: "" }] }); avStep(2); });
+$("av-add").addEventListener("click", () => { AVD.scenes.push({ say: "", image: "" }); avSave(); drawScenes(); $("av-scenes").lastElementChild?.querySelector("textarea")?.focus(); });
+$("av-copy").addEventListener("click", () => navigator.clipboard.writeText(`${AVD.title}\n\n${AVD.scenes.map(x => x.say).join("\n\n")}`).then(() => { $("av-copy").textContent = "Copied ✓"; setTimeout(() => { $("av-copy").textContent = "Copy script"; }, 1500); }));
+$("av-title").addEventListener("input", e => { AVD.title = e.target.value; avSave(); });
+$("av-caption").addEventListener("input", e => { AVD.caption = e.target.value; avSave(); });
+$("av-back1").addEventListener("click", () => avStep(1));
+$("av-back2").addEventListener("click", () => avStep(2));
+$("av-next").addEventListener("click", () => {
+  AVD.scenes = AVD.scenes.filter(x => x.say.trim() || x.image.trim());
+  if (!AVD.scenes.length) { $("av-err").textContent = "Add at least one scene."; return; }
+  $("av-err").textContent = ""; avStep(3);
+});
+$("av-mode").addEventListener("click", e => { const b = e.target.closest(".avopt"); if (b) { AVD.mode = b.dataset.v; avSave(); avSummary(); } });
+$("av-voice").addEventListener("click", e => { const b = e.target.closest(".avopt"); if (b && !b.disabled) { AVD.voice = b.dataset.v; avSave(); avSummary(); } });
+$("av-capt").addEventListener("change", e => { AVD.captions = e.target.checked; avSave(); });
+$("av-music").addEventListener("change", e => { AVD.music = e.target.checked; avSave(); });
+$("av-go").addEventListener("click", () => busy($("av-go"), $("av-err"), async () => {
+  await api("/videos", "POST", { topic: AVD.topic || AVD.title, title: AVD.title, caption: AVD.caption, scenes: AVD.scenes, seconds: AVD.seconds, mode: AVD.mode, voice: AVD.voice,
+    captions: AVD.captions, music: AVD.music, style: AVD.style || "", tone: AVD.tone || "", language: "English" });
+  Object.assign(AVD, { title: "", caption: "", scenes: [], topic: "" }); $("av-topic").value = ""; $("av-notes").value = "";
+  avStep(1); await loadVideos();
 }));
+function avReuse(v) {
+  const scenes = v.scenes?.length ? v.scenes : (v.script || "").split(/\n\n+/).filter(Boolean).map(say => ({ say, image: "" }));
+  Object.assign(AVD, { topic: v.topic, title: v.title || v.topic, caption: v.caption || "", scenes: scenes.map(x => ({ ...x })), seconds: v.seconds || AVD.seconds, style: v.style, tone: v.tone });
+  avStep(2); $("av").scrollIntoView({ behavior: "smooth" });
+}
+avSec(AVD.seconds); avStep(AVD.scenes.length ? AVD.step : 1);
 async function openProject(id) {
   if (location.hash !== "#hub") location.hash = "#hub";
   $("hp-err").textContent = "";
