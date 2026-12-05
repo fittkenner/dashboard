@@ -57,4 +57,8 @@ if (ttKey && config.siteUrl) {
     .replace("<title>Connected</title>", "<title>Connect TikTok</title>")
     .replace(/<main>[\s\S]*<\/main>/, () => `<main><h1>Connect TikTok</h1><p><a href="${auth.replace(/&/g, "&amp;")}">Sign in with TikTok</a> and allow access. You'll land on a page that says "Almost done": copy its whole address and save it as the <code>TIKTOK_AUTH_CODE</code> secret.</p></main>`));
 }
+// GitHub Pages serves the repo root (index.html there redirects to docs/): public pages that other
+// sites link to (TikTok/Meta login, legal pages) must also live at the root, with their exact address
+if (!process.env.OUT_DIR) for (const f of ["callback.html", "privacy.html", "terms.html", "connect-tiktok.html"])
+  if (existsSync(path.join(SITE, f))) copyFileSync(path.join(SITE, f), path.join(ROOT, f));
 console.log(`Built ${path.relative(ROOT, SITE)}/index.html (${(html.length / 1024).toFixed(0)} KB, encrypted)`);
