@@ -32,7 +32,7 @@ html = html.replace("__CSP__", csp);
 
 mkdirSync(SITE, { recursive: true });
 writeFileSync(path.join(SITE, "index.html"), html);
-for (const f of ["sw.js", "manifest.webmanifest", "icon.svg", "callback.html"]) copyFileSync(path.join(ROOT, "src", f), path.join(SITE, f));
+for (const f of ["sw.js", "manifest.webmanifest", "icon.svg", "callback.html", "privacy.html", "terms.html"]) copyFileSync(path.join(ROOT, "src", f), path.join(SITE, f));
 writeFileSync(path.join(SITE, ".nojekyll"), "");
 
 // A public status file with no numbers in it: which channels updated and why the others didn't
