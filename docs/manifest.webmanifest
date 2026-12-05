@@ -1,12 +1,12 @@
 {
-  "name": "Creator Dashboard",
-  "short_name": "Dashboard",
+  "name": "Rat Society",
+  "short_name": "Rat Society",
   "description": "Private stats for my channels.",
   "lang": "en",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#0b0b0b",
-  "theme_color": "#0b0b0b",
+  "background_color": "#06030c",
+  "theme_color": "#06030c",
   "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
 }
