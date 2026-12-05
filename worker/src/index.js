@@ -1,6 +1,7 @@
+import Anthropic from "@anthropic-ai/sdk";
 // Studio: the backend of the dashboard's Studio section.
 //   AI chat · video ideas · scripts (write, revise with notes, edit, approve) · title check
-// AI runs on Workers AI (free daily allowance). Everything is stored in one SQLite-backed Durable Object.
+// AI: Claude when the ANTHROPIC_API_KEY secret is set, otherwise Workers AI (free daily allowance). Everything is stored in one SQLite-backed Durable Object.
 // Every request needs "Authorization: Bearer <STUDIO_TOKEN>"; the token travels inside the encrypted page.
 import { DurableObject } from "cloudflare:workers";
 
@@ -49,7 +50,40 @@ function context(ctx) {
   return "\n\nThe creator's channels right now (from their dashboard):\n" + String(ctx).slice(0, 6000);
 }
 
+// Claude first when the ANTHROPIC_API_KEY secret is set; the free Workers AI models otherwise (or if Claude fails)
+async function askClaude(env, messages, maxTokens) {
+  const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, maxRetries: 1, timeout: 90_000 });
+  const system = messages.filter(m => m.role === "system").map(m => String(m.content)).join("\n\n");
+  const convo = [];
+  for (const m of messages.filter(m => m.role !== "system")) {
+    const role = m.role === "assistant" ? "assistant" : "user", text = String(m.content || "").trim() || "…";
+    if (convo.length && convo[convo.length - 1].role === role) convo[convo.length - 1].content += "\n\n" + text;
+    else convo.push({ role, content: text });
+  }
+  if (!convo.length || convo[0].role !== "user") convo.unshift({ role: "user", content: "Hi" });
+  const model = env.CLAUDE_MODEL || "claude-opus-5-5";
+  const response = await client.beta.messages.create({
+    model, max_tokens: Math.max(8000, maxTokens * 4),            // room for thinking plus the answer
+    betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
+    output_config: { effort: env.CLAUDE_EFFORT || "medium" },
+    ...(system ? { system } : {}), messages: convo
+  });
+  if (response.stop_reason === "refusal") throw new Error("Claude declined this request");
+  const text = response.content.filter(b => b.type === "text").map(b => b.text).join("").trim();
+  if (!text) throw new Error("empty answer from Claude");
+  return { text, model: response.model };
+}
+
 async function ask(env, messages, { maxTokens = 1800, temperature = 0.7 } = {}) {
+  if (env.ANTHROPIC_API_KEY) {
+    try { return await askClaude(env, messages, maxTokens); }
+    catch (e) {
+      if (e instanceof Anthropic.AuthenticationError) console.log("Claude: the API key was rejected");
+      else if (e instanceof Anthropic.RateLimitError) console.log("Claude: rate limited");
+      else if (e instanceof Anthropic.APIError) console.log(`Claude: API error ${e.status}`);
+      else console.log("Claude: " + String(e?.message || e).slice(0, 200));
+    }
+  }
   const models = (env.AI_MODELS || "@cf/meta/llama-3.1-8b-instruct").split(",").map(s => s.trim()).filter(Boolean);
   let last = null;
   for (const model of models) {
@@ -74,6 +108,13 @@ const CHANNEL_RULES = `Channel rules (Rat Society: strange facts from a suspicio
 - Something new at least every 15 seconds. For videos over 40 seconds, add a small false ending near the middle.
 - The piece the title promises comes at 73-90% of the video, and the ending answers the title clearly.
 - Facts must be true and checkable. Prefer real numbers with a familiar comparison.`;
+const TITLE_GUIDE = `Title guide: score each title on 6 yes/no questions (1 point each):
+1. Does it name one concrete, visible thing (an object you could picture)?
+2. Does it promise a reason or a payoff the video really gives ("here's why", "what happens")?
+3. Is there a surprise, a contradiction or a number?
+4. Is it under 60 characters and easy to read in one glance?
+5. Does it avoid clickbait the video doesn't deliver, and avoid questions that can be answered "no"?
+6. Would a curious 10-year-old AND an adult both want to click?`;
 const clampSec = x => Math.max(10, Math.min(180, Math.round(+x || 40)));
 const cleanScene = x => ({ say: String(x?.say || "").trim().slice(0, 600), image: String(x?.image || "").trim().slice(0, 600) });
 
@@ -280,10 +321,30 @@ Reply with JSON only, in English:
         await this.put("videos", [v.id, ...(await this.get("videos", []))].slice(0, 100));
         return json({ video: v });
       }
-      mm = p.match(/^\/videos\/([\w-]+)(?:\/(file|thumb|retry))?$/);
+      mm = p.match(/^\/videos\/([\w-]+)(?:\/(file|thumb|retry|kit))?$/);
       if (mm) {
         const key = "video:" + mm[1], v = await this.get(key, null);
         if (!v) return json({ error: "not found" }, 404);
+        if (mm[2] === "kit" && m === "POST") {
+          // Everything to publish it: scored titles, per-platform texts, thumbnail words
+          const script = String(v.script || (v.scenes || []).map(x => x.say).join("\n\n")).slice(0, 6000);
+          const prompt = `Video: ${v.title || v.topic}\nScript:\n${script}\n\n${TITLE_GUIDE}
+Make the publishing kit for this vertical short (English only). Reply with JSON only:
+{"titles":[{"title":"...","score":0-6,"why":"which of the 6 questions it passes"}],
+ "youtube":{"title":"best title, under 70 chars","description":"2-4 short paragraphs + 'Rat Society: strange facts from a suspicious source.' + 3-5 hashtags starting with #Shorts","tags":"15 comma-separated search tags without #"},
+ "tiktok":{"caption":"hook line + 1-2 sentences + emoji","hashtags":"5 hashtags incl. #learnontiktok"},
+ "instagram":{"caption":"first line is the hook, then 2-3 sentences, end with 'Save this for later 👀'","hashtags":"5 hashtags"},
+ "facebook":{"caption":"hook + 2 sentences + a question to drive comments","hashtags":"3-5 hashtags"},
+ "thumbnail":["3 options of 2-4 BIG words for the cover"]}
+Give 6 titles, sorted best first. Never invent facts that aren't in the script.`;
+          try {
+            const a = await ask(this.env, [{ role: "system", content: "You are an expert YouTube Shorts / TikTok packager. You answer with valid JSON only." }, { role: "user", content: prompt }], { maxTokens: 2500, temperature: 0.8 });
+            const kit = parseJSON(a.text);
+            if (!kit?.youtube) return json({ error: "The AI didn't return a kit. Try again." }, 502);
+            v.kit = { ...kit, model: a.model, t: Date.now() }; await this.put(key, v);
+            return json({ kit: v.kit });
+          } catch (e) { return json({ error: String(e.message || e) }, 502); }
+        }
         if (mm[2] === "file" || mm[2] === "thumb") {
           const n = mm[2] === "file" ? v.parts : v.thumbParts, prefix = `vbin:${v.id}:${mm[2]}:`;
           if (!n) return json({ error: "not ready" }, 404);
@@ -370,6 +431,7 @@ Reply with JSON only, in English:
         for (const k of ["youtubeHandle", "region", "timezone", "assistantName", "language"]) if (body[k] !== undefined) next[k] = String(body[k]).trim().slice(0, 100);
         if (body.keywords !== undefined) next.keywords = list(body.keywords).slice(0, 3);
         if (body.competitors !== undefined) next.competitors = list(body.competitors);
+        if (body.spanishKeywords !== undefined) next.spanishKeywords = list(body.spanishKeywords).slice(0, 3);
         next.updated = Date.now();
         await this.put("settings", next);
         return json({ settings: next });

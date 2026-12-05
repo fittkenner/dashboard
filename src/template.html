@@ -445,6 +445,64 @@
   .avatar-pic.thinking img { animation-duration: 1.1s; filter: drop-shadow(0 0 12px rgba(255,61,139,.8)) drop-shadow(0 6px 14px rgba(90,20,200,.6)); }
   .avatar-pic.thinking::before { animation-duration: 1.1s; }
   @media (prefers-reduced-motion: reduce) { .avatar-pic img, .avatar-pic::before { animation: none; } }
+  /* ───── Game layer: HUD, neon glass, quests ───── */
+  .card, .item, .tr, .seg, .panel { backdrop-filter: blur(32px) saturate(190%); -webkit-backdrop-filter: blur(32px) saturate(190%); }
+  .card { position: relative; }
+  /* HUD corner brackets on every card */
+  .card { background-image: linear-gradient(155deg, rgba(255,255,255,.12), rgba(255,255,255,.02) 40%, rgba(255,255,255,.05)),
+    linear-gradient(#d9bfff, #d9bfff), linear-gradient(#d9bfff, #d9bfff), linear-gradient(#d9bfff, #d9bfff), linear-gradient(#d9bfff, #d9bfff);
+    background-size: 100% 100%, 14px 2px, 2px 14px, 14px 2px, 2px 14px;
+    background-position: 0 0, 10px 10px, 10px 10px, calc(100% - 10px) calc(100% - 10px), calc(100% - 10px) calc(100% - 10px);
+    background-repeat: no-repeat; background-color: var(--glass); }
+  section > h2, .row > h2 { text-transform: uppercase; letter-spacing: .14em; font-size: 13px; color: #d9bfff; text-shadow: 0 0 14px rgba(180,123,255,.7); }
+  section > h2::before { content: "▸ "; color: #ff4fd8; }
+  .num, .big { font-variant-numeric: tabular-nums; }
+  .hud { display: grid; grid-template-columns: auto 1fr; gap: 18px; align-items: center; margin-bottom: 14px;
+    background-color: rgba(40,12,70,.5); border-color: rgba(216,180,254,.35); box-shadow: var(--glow), 0 0 40px -10px rgba(168,85,247,.6); }
+  .lvl { position: relative; width: 108px; height: 108px; }
+  .lvl-ring { width: 108px; height: 108px; filter: drop-shadow(0 0 10px rgba(255,79,216,.55)); }
+  .lvl-ring .track { fill: none; stroke: rgba(255,255,255,.1); stroke-width: 9; }
+  .lvl-ring .fill { fill: none; stroke: #ff4fd8; stroke-width: 9; stroke-linecap: round; transition: stroke-dasharray 1s ease; animation: ringglow 3s ease-in-out infinite; }
+  @keyframes ringglow { 50% { stroke: #b47bff; } }
+  .lvl-n { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; font-size: 36px; font-weight: 800; line-height: 1; }
+  .lvl-n small { display: block; font-size: 11px; letter-spacing: .2em; color: #d9bfff; }
+  .hud-rank { font-size: 22px; font-weight: 800; letter-spacing: .02em; background: linear-gradient(90deg, #fff, #ffb3f0, #b47bff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .xpbar { height: 10px; border-radius: 99px; background: rgba(255,255,255,.08); overflow: hidden; margin: 8px 0 12px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); }
+  .xpbar span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #7b3cf0, #ff4fd8); box-shadow: 0 0 14px #ff4fd8; position: relative; overflow: hidden; }
+  .xpbar span::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,.55), transparent); transform: translateX(-100%); animation: xpshine 2.6s ease-in-out infinite; }
+  @keyframes xpshine { to { transform: translateX(100%); } }
+  .hud-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .hud-stat { text-align: center; padding: 8px 4px; border-radius: 14px; background: rgba(0,0,0,.25); border: 1px solid rgba(255,255,255,.08); }
+  .hud-stat b { display: block; font-size: 18px; }
+  .hud-stat span { font-size: 11px; color: var(--text-2); text-transform: uppercase; letter-spacing: .06em; }
+  .quests { display: grid; gap: 8px; margin-bottom: 18px; }
+  .quest, .tip-row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px; text-decoration: none; color: inherit;
+    background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); transition: transform .15s, border-color .2s, background .2s; }
+  .quest:hover, .tip-row:hover { transform: translateX(3px); border-color: rgba(216,180,254,.5); background: rgba(168,85,247,.12); }
+  .quest .grow { flex: 1; }
+  .quest.done { opacity: .65; } .quest.done .grow { text-decoration: line-through; }
+  .qi { width: 34px; height: 34px; flex: none; display: grid; place-items: center; border-radius: 10px; background: linear-gradient(135deg, rgba(180,123,255,.35), rgba(255,79,216,.2)); border: 1px solid rgba(216,180,254,.3); }
+  .quest.done .qi { background: rgba(94,242,176,.25); color: #5ef2b0; }
+  .qx { font-size: 12px; color: #ffc65c; font-weight: 700; }
+  #coach { display: grid; gap: 8px; }
+  .when-next { margin: 14px 0; }
+  .when-next .big { font-size: 30px; font-weight: 800; text-shadow: 0 0 20px rgba(180,123,255,.6); }
+  .heat { display: grid; grid-template-columns: 34px repeat(6, 1fr); gap: 4px; margin: 6px 0 12px; font-size: 11px; }
+  .heat .hl { color: var(--text-2); text-align: center; align-self: center; }
+  .heat .hc { height: 22px; border-radius: 6px; background: color-mix(in srgb, #ff4fd8 calc(var(--v) * 100%), rgba(255,255,255,.05)); box-shadow: 0 0 calc(var(--v) * 14px) rgba(255,79,216,calc(var(--v) * .8)); }
+  .heat .hc.now { outline: 2px solid #5ef2b0; outline-offset: 1px; }
+  .kit-wrap, .thumb-maker { grid-column: 1 / -1; display: grid; gap: 10px; margin-top: 8px; }
+  .kit { display: grid; gap: 10px; }
+  .kit-sec { padding: 12px; border-radius: 14px; background: rgba(0,0,0,.22); border: 1px solid rgba(255,255,255,.08); display: grid; gap: 8px; }
+  .kit-h { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .kit-t { white-space: pre-wrap; font: inherit; font-size: 13px; margin: 0; color: var(--text); }
+  .kit-title { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; }
+  .pips { display: inline-flex; gap: 3px; }
+  .pips i { width: 7px; height: 16px; border-radius: 3px; background: rgba(255,255,255,.12); }
+  .pips i.on { background: linear-gradient(#5ef2b0, #2bb57d); box-shadow: 0 0 8px rgba(94,242,176,.6); }
+  .thumb-maker canvas { width: 100%; max-width: 270px; border-radius: 14px; box-shadow: 0 12px 40px -10px #000; }
+  @media (max-width: 520px) { .hud { grid-template-columns: 1fr; justify-items: center; text-align: center; } .hud-mid { width: 100%; } .hud-stats { grid-template-columns: repeat(2, 1fr); } }
+  @media (prefers-reduced-motion: reduce) { .xpbar span::after, .lvl-ring .fill { animation: none; } }
 </style>
 </head>
 <body>
@@ -638,8 +696,8 @@
   <div id="view-trending" hidden>
     <div class="row"><h2 class="grow-0">Trending</h2><div class="note" id="tr-note"></div></div>
     <div class="filters">
-      <div class="avseg" id="tr-source"></div>
-      <div class="avseg" id="tr-format"></div>
+      <div class="seg" id="tr-source"></div>
+      <div class="seg" id="tr-format"></div>
     </div>
     <div class="card studio-off" id="tr-setup" hidden></div>
     <div class="list" id="tr-list"></div>
@@ -652,6 +710,7 @@
       <label class="field">Your YouTube channel<input type="text" id="se-handle" placeholder="@yourhandle"><span class="note">Used for your stats (needs the YOUTUBE_API_KEY secret).</span></label>
       <label class="field">Country for YouTube Trending<input type="text" id="se-region" placeholder="US" maxlength="2"><span class="note">Two letters: US, MX, ES, AR, CO…</span></label>
       <label class="field">Your niche: up to 3 searches<input type="text" id="se-keywords" placeholder="desk setup, diy furniture, woodworking"><span class="note">Comma separated. Each search runs every 3 hours.</span></label>
+      <label class="field">Spanish inspiration: up to 3 searches<input type="text" id="se-es" placeholder="datos curiosos, qué pasaría si, cómo funciona"><span class="note">Spanish Shorts doing well for these searches show up in Trending → 🇪🇸 Spanish inspo, so you can make an original English version. Every 6 hours.</span></label>
       <label class="field">Competitors to watch<textarea id="se-competitors" rows="5" placeholder="@channel1&#10;@channel2"></textarea><span class="note">One YouTube @handle per line. Their new videos are scored against their normal.</span></label>
       <label class="field">Time zone<select id="se-tz"></select></label>
       <label class="field">Your AI's name<input type="text" id="se-name" placeholder="Alfred"></label>
@@ -664,14 +723,18 @@
   </div>
 
   <div id="view-stats">
+  <div id="hud"></div>
   <div id="next-up"></div>
   <div class="filters" role="group" aria-label="Time range">
     <span class="muted">Range</span>
-    <div class="avseg" id="range"></div>
+    <div class="seg" id="range"></div>
   </div>
 
   <div class="card hero" id="hero"></div>
   <div id="alerts"></div>
+
+  <section id="coach-sec"><h2>Coach · what to do next</h2><div class="card" id="coach"></div></section>
+  <section id="when-sec"><h2>When to post</h2><div class="card" id="when"></div></section>
 
   <section><h2>Channels</h2><div class="grid" id="channels"></div></section>
 
@@ -1395,7 +1458,10 @@ function videoCard(v) {
     }));
     dl.addEventListener("click", () => busy(dl, null, async () => { const a = el("a"); a.href = await blobOf(`/videos/${v.id}/file`); a.download = (v.title || "video").replace(/[^\w\- ]+/g, "").trim().slice(0, 60) + (mp3 ? ".mp3" : ".mp4"); document.body.append(a); a.click(); a.remove(); }));
     del.addEventListener("click", () => { if (confirm("Delete this video?")) busy(del, null, async () => { await api("/videos/" + v.id, "DELETE"); await loadVideos(); }); });
-    row.append(play, dl, again, copyBtn(`${v.title}\n\n${v.caption || ""}`, "Copy caption"), copyBtn(v.script || "", "Copy script"), del);
+    const kitB = el("button", "btn grow-0", v.kit ? "🏷️ Post kit" : "🏷️ Titles & captions"), thB = el("button", "btn grow-0", "🖼️ Thumbnail");
+    kitB.addEventListener("click", () => openKit(v, it, kitB)); thB.addEventListener("click", () => openThumb(v, it));
+    if (mp3) thB.hidden = true;
+    row.append(play, dl, kitB, thB, again, copyBtn(`${v.title}\n\n${v.caption || ""}`, "Copy caption"), copyBtn(v.script || "", "Copy script"), del);
     info.append(row);
   } else if (v.status === "failed") {
     info.append(el("div", "err", "Didn't work: " + (v.error || "unknown error")));
@@ -1583,13 +1649,16 @@ function seg(id, options, key) {
 }
 function drawTrending() {
   const t = D.trending;
-  seg("tr-source", [["niche", "Your niche"], ["popular", "YouTube " + (t?.region || "US")]], "source");
+  seg("tr-source", [["niche", "Your niche"], ["spanish", "🇪🇸 Spanish inspo"], ["popular", "YouTube " + (t?.region || "US")]], "source");
   seg("tr-format", [["all", "All"], ["short", "Shorts"], ["long", "Long"]], "format");
   const setup = $("tr-setup"), list = $("tr-list"); list.replaceChildren();
   $("tr-note").textContent = t ? `Measured every hour · updated ${ago(t.updated)}` : "";
   if (!t) { setup.hidden = false; setup.replaceChildren(el("strong", null, "Trending needs your YouTube key."), el("p", "note", "Save the YOUTUBE_API_KEY secret in GitHub; it is the same key your YouTube stats use.")); return; }
-  const rows = (TR.source === "niche" ? t.niche : t.popular).filter(v => TR.format === "all" || (TR.format === "short") === v.short);
-  setup.hidden = !(TR.source === "niche" && !t.niche.length);
+  if (TR.source === "spanish") localStorage.setItem("quest-inspo", new Date().toDateString());
+  const rows = (TR.source === "niche" ? t.niche : TR.source === "spanish" ? (t.spanish || []) : t.popular).filter(v => TR.format === "all" || (TR.format === "short") === v.short);
+  setup.hidden = !((TR.source === "niche" && !t.niche.length) || (TR.source === "spanish" && !(t.spanish || []).length));
+  if (TR.source === "spanish" && !setup.hidden) { setup.replaceChildren(el("strong", null, "Spanish inspiration arrives with the next update."), el("p", "note", "It searches Spanish Shorts from the last 14 days (\u201cdatos curiosos\u201d, \u201cqué pasaría si\u201d, \u201ccómo funciona\u201d by default; change them in Settings) every 6 hours.")); }
+  else
   if (!setup.hidden) {
     const go = Object.assign(el("a", null, "Open Settings"), { href: "#settings" });
     setup.replaceChildren(el("strong", null, "Tell it what your niche is."), el("p", "note", "In Settings add up to 3 searches and the competitor channels you want to watch. They show up here after the next hourly update."), go);
@@ -1604,8 +1673,12 @@ function drawTrending() {
       ST.ideas = (await api("/ideas", "POST", { title: "Inspired by: " + v.title, notes: `${v.url}\n${v.channel} · ${compact(v.views)} views${v.score ? ` · ${v.score}× ${v.scoreKind === "normal" ? "their normal" : "their subscribers"}` : ""}` })).ideas;
       use.textContent = "Added to Ideas ✓";
     }));
-    if (D.studio?.url) { const rr = el("div", "row"); rr.append(use); info.append(rr); }
-    if (v.score != null && TR.source === "niche") { const m = el("div", "mult num" + (v.score >= 3 ? " hot" : ""), v.score + "×"); m.title = v.scoreKind === "normal" ? "Views compared with this channel's typical video" : "Views compared with the channel's subscribers"; x.append(m, el("div", "note", v.scoreKind === "normal" ? "their normal" : "their subs")); }
+    if (D.studio?.url) {
+      const rr = el("div", "row"); rr.append(use);
+      if (TR.source === "spanish") { const en = el("button", "btn primary grow-0", "🇺🇸 Make an English version"); en.addEventListener("click", () => avInspire(v)); rr.append(en); }
+      info.append(rr);
+    }
+    if (v.score != null && TR.source !== "popular") { const m = el("div", "mult num" + (v.score >= 3 ? " hot" : ""), v.score + "×"); m.title = v.scoreKind === "normal" ? "Views compared with this channel's typical video" : "Views compared with the channel's subscribers"; x.append(m, el("div", "note", v.scoreKind === "normal" ? "their normal" : "their subs")); }
     x.append(el("div", "note num", v.lastHour != null ? `+${compact(v.lastHour)} last hour` : `${compact(v.perHour)}/h avg`));
     r.append(img, info, x); list.append(r);
   }
@@ -1620,11 +1693,11 @@ async function drawSettings() {
   let s = D.settings || {};
   try { s = { ...s, ...(await api("/settings")).settings }; } catch (e) { $("se-err").textContent = e.message; }
   $("se-handle").value = s.youtubeHandle || ""; $("se-region").value = s.region || "US";
-  $("se-keywords").value = (s.keywords || []).join(", "); $("se-competitors").value = (s.competitors || []).join("\n");
+  $("se-keywords").value = (s.keywords || []).join(", "); $("se-es").value = (s.spanishKeywords || []).join(", "); $("se-competitors").value = (s.competitors || []).join("\n");
   tz.value = s.timezone || D.timezone || "America/Los_Angeles"; $("se-name").value = s.assistantName || "";
 }
 $("se-save").addEventListener("click", () => busy($("se-save"), $("se-err"), async () => {
-  const r = await api("/settings", "PUT", { youtubeHandle: $("se-handle").value, region: $("se-region").value || "US", keywords: $("se-keywords").value, competitors: $("se-competitors").value, timezone: $("se-tz").value, assistantName: $("se-name").value });
+  const r = await api("/settings", "PUT", { youtubeHandle: $("se-handle").value, region: $("se-region").value || "US", keywords: $("se-keywords").value, spanishKeywords: $("se-es").value, competitors: $("se-competitors").value, timezone: $("se-tz").value, assistantName: $("se-name").value });
   D.settings = { ...D.settings, ...r.settings }; aiName();
   $("se-save").textContent = "Saved ✓"; setTimeout(() => { $("se-save").textContent = "Save"; }, 1800);
 }));
@@ -1725,9 +1798,191 @@ function drawUpdated() {
   $("updated").textContent = `Updated ${ago(D.generatedAt)} · ${mins > 0 ? "next update in ~" + mins + " min" : "next update any minute"}`;
   $("updated").title = dateTime(D.generatedAt);
 }
+// ───────── Spanish inspiration → an original English video ─────────
+function avInspire(v) {
+  $("av-topic").value = v.title;
+  $("av-notes").value = `Inspired by a Spanish Short that is doing well: "${v.title}" (${compact(v.views)} views, ${v.url}). Make an ORIGINAL English video on the same idea: a new hook, our own true facts and our own structure. Don't translate it word for word.`;
+  AVD.step = 1; avSave(); location.hash = "#hub";
+  setTimeout(() => { avStep(1); $("av").scrollIntoView({ behavior: "smooth" }); $("av-topic").focus(); }, 300);
+}
+
+// ───────── Publishing kit: scored titles + texts for every platform ─────────
+function kitView(k) {
+  const box = el("div", "kit");
+  const sec = (title, text) => { const c = el("div", "kit-sec"), h = el("div", "kit-h"); h.append(el("strong", null, title), copyBtn(text, "Copy")); c.append(h, el("pre", "kit-t", text)); return c; };
+  const tl = el("div", "kit-sec"); tl.append(el("strong", null, "Titles, scored on the 6-question guide"));
+  for (const t of (k.titles || []).slice(0, 6)) {
+    const r = el("div", "kit-title"), sc = Math.max(0, Math.min(6, +t.score || 0));
+    const pips = el("span", "pips"); for (let i = 0; i < 6; i++) pips.append(el("i", i < sc ? "on" : ""));
+    const tx = el("div"); tx.append(el("div", null, t.title), el("div", "note", t.why || ""));
+    r.append(pips, tx, copyBtn(t.title, "Copy")); tl.append(r);
+  }
+  box.append(tl);
+  if (k.youtube) box.append(sec("YouTube", `${k.youtube.title}\n\n${k.youtube.description}\n\nTags: ${k.youtube.tags || ""}`));
+  if (k.tiktok) box.append(sec("TikTok", `${k.tiktok.caption}\n\n${k.tiktok.hashtags || ""}`));
+  if (k.instagram) box.append(sec("Instagram", `${k.instagram.caption}\n\n${k.instagram.hashtags || ""}`));
+  if (k.facebook) box.append(sec("Facebook", `${k.facebook.caption}\n\n${k.facebook.hashtags || ""}`));
+  box.append(el("div", "note", `Made by ${/claude/i.test(k.model || "") ? "Claude" : "the free AI"} · ${ago(k.t)}`));
+  return box;
+}
+async function openKit(v, it, btn) {
+  it.querySelector(".kit-wrap")?.remove();
+  const wrap = el("div", "kit-wrap"); it.append(wrap);
+  const draw = k => { const again = el("button", "btn grow-0", "↻ New kit"); again.addEventListener("click", () => make(again)); const r = el("div", "row"); r.append(again); wrap.replaceChildren(kitView(k), r); };
+  const make = b => busy(b, null, async () => { const k = (await api(`/videos/${v.id}/kit`, "POST", {})).kit; v.kit = k; draw(k); }).then(() => {}, e => wrap.append(el("div", "err", e.message)));
+  if (v.kit) draw(v.kit); else { wrap.append(el("div", "note", `${aiNameText()} is writing your titles and captions…`)); await make(btn); }
+}
+
+// ───────── Thumbnail maker: the video's first picture + big words, made on this device ─────────
+async function openThumb(v, it) {
+  it.querySelector(".thumb-maker")?.remove();
+  const box = el("div", "thumb-maker"), c = el("canvas"), txt = el("input"), colors = el("div", "chips");
+  c.width = 540; c.height = 960; txt.type = "text"; txt.maxLength = 40;
+  txt.value = (v.kit?.thumbnail?.[0] || (v.title || "").split(/\s+/).slice(0, 4).join(" ")).toUpperCase(); txt.setAttribute("aria-label", "Thumbnail words");
+  let color = "#ffe14d", img = null;
+  for (const col of ["#ffe14d", "#ffffff", "#ff4fd8", "#5ef2b0", "#ff5c5c"]) { const b = el("button", "chip"); b.style.background = col; b.style.width = "34px"; b.setAttribute("aria-label", "Text color"); b.addEventListener("click", () => { color = col; paint(); }); colors.append(b); }
+  try { const u = await blobOf(`/videos/${v.id}/thumb`); img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = u; }); } catch {}
+  const words = (ctx, W, H, size) => {
+    const lines = []; let line = "";
+    for (const w of txt.value.toUpperCase().split(/\s+/).filter(Boolean)) { const t = line ? line + " " + w : w; ctx.font = `900 ${size}px "DejaVu Sans", Impact, system-ui, sans-serif`; if (ctx.measureText(t).width > W * 0.86 && line) { lines.push(line); line = w; } else line = t; }
+    if (line) lines.push(line); return lines;
+  };
+  function draw(ctx, W, H) {
+    ctx.fillStyle = "#12041f"; ctx.fillRect(0, 0, W, H);
+    if (img) { const k = Math.max(W / img.width, H / img.height); ctx.drawImage(img, (W - img.width * k) / 2, (H - img.height * k) / 2, img.width * k, img.height * k); }
+    const g = ctx.createLinearGradient(0, H * 0.45, 0, H); g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(10,0,20,.85)"); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    const size = Math.round(Math.min(W, H) * (W > H ? 0.13 : 0.15)), lines = words(ctx, W, H, size);
+    ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineJoin = "round";
+    const y0 = (W > H ? H * 0.72 : H * 0.74) - (lines.length - 1) * size * 0.55;
+    lines.forEach((l, i) => { const y = y0 + i * size * 1.1; ctx.lineWidth = size * 0.2; ctx.strokeStyle = "#000"; ctx.strokeText(l, W / 2, y); ctx.fillStyle = color; ctx.fillText(l, W / 2, y); });
+  }
+  function paint() { draw(c.getContext("2d"), c.width, c.height); }
+  const save = (W, H, name) => { const k = el("canvas"); k.width = W; k.height = H; draw(k.getContext("2d"), W, H); const a = el("a"); a.href = k.toDataURL("image/png"); a.download = name; document.body.append(a); a.click(); a.remove(); };
+  txt.addEventListener("input", paint);
+  const r = el("div", "row"), b1 = el("button", "btn primary grow-0", "Download 1080×1920"), b2 = el("button", "btn grow-0", "Download 1280×720 (YouTube)");
+  const base = (v.title || "thumbnail").replace(/[^\w\- ]+/g, "").trim().slice(0, 40) || "thumbnail";
+  b1.addEventListener("click", () => save(1080, 1920, base + " 1080x1920.png")); b2.addEventListener("click", () => save(1280, 720, base + " 1280x720.png"));
+  r.append(b1, b2);
+  const ideas = el("div", "chips"); for (const t of v.kit?.thumbnail || []) { const b = el("button", "chip", t); b.addEventListener("click", () => { txt.value = t.toUpperCase(); paint(); }); ideas.append(b); }
+  box.append(c, txt, ideas, colors, r); it.append(box); paint();
+}
+
+// ───────── Game layer: level, XP, rank, daily quests, streak ─────────
+const RANKS = ["Sewer Rookie", "Alley Scout", "Cheese Hunter", "Night Crawler", "Rat Captain", "Rat King", "Society Legend"];
+function gameState() {
+  const followers = D.channels.reduce((a, c) => { const p = series(c.id); return a + (p.length ? p[p.length - 1].followers : 0); }, 0);
+  const posts = Object.values(D.videos || {}).reduce((a, l) => a + l.length, 0);
+  const made = (AV.list || []).filter(v => v.status === "done");
+  const xp = followers * 10 + posts * 60 + made.length * 150;
+  let level = 1; while (250 * level * level <= xp) level++;
+  const from = 250 * (level - 1) ** 2, to = 250 * level ** 2;
+  const days = new Set(made.map(v => new Date(v.done).toDateString()));
+  let streak = 0; for (let d = new Date(); days.has(d.toDateString()) || (streak === 0 && d.toDateString() === new Date().toDateString()); d = new Date(d - DAY)) { if (days.has(d.toDateString())) streak++; else if (streak === 0) continue; if (streak > 365) break; }
+  const today = new Date().toDateString();
+  const quests = [
+    ["🎬", "Make a video today", made.some(v => new Date(v.done).toDateString() === today), 150, "#hub"],
+    ["🇪🇸", "Check the Spanish inspiration", localStorage.getItem("quest-inspo") === today, 40, "#trending"],
+    ["🏷️", "Get titles & captions for a video", made.some(v => v.kit && new Date(v.kit.t).toDateString() === today), 60, "#hub"],
+    ["⏰", "Post in a best-time slot", false, 80, "#home"]
+  ];
+  quests[3][2] = !!bestNow();
+  return { followers, posts, made: made.length, xp, level, pct: (xp - from) / (to - from), toNext: to - xp, rank: RANKS[Math.min(RANKS.length - 1, Math.floor((level - 1) / 2))], streak, quests };
+}
+function drawHud() {
+  const box = $("hud"); if (!box) return;
+  const g = gameState(), hud = el("div", "card hud");
+  const ring = sv("svg", { viewBox: "0 0 120 120", class: "lvl-ring", "aria-hidden": "true" });
+  const C = 2 * Math.PI * 52;
+  ring.append(sv("circle", { cx: 60, cy: 60, r: 52, class: "track" }), sv("circle", { cx: 60, cy: 60, r: 52, class: "fill", "stroke-dasharray": `${(C * g.pct).toFixed(1)} ${C.toFixed(1)}`, transform: "rotate(-90 60 60)" }));
+  const lv = el("div", "lvl"); lv.append(ring, Object.assign(el("div", "lvl-n"), { innerHTML: `<small>LV</small>${g.level}` }));
+  const mid = el("div", "hud-mid");
+  mid.append(el("div", "hud-rank", g.rank), el("div", "note num", `${compact(g.xp)} XP · ${compact(g.toNext)} XP to level ${g.level + 1}`));
+  const bar = el("div", "xpbar"), f = el("span"); f.style.width = (g.pct * 100).toFixed(1) + "%"; bar.append(f); mid.append(bar);
+  const stats = el("div", "hud-stats");
+  for (const [k, n] of [["Followers", compact(g.followers)], ["Posts", g.posts], ["AI videos", g.made], ["🔥 Streak", g.streak + "d"]]) { const s = el("div", "hud-stat"); s.append(el("b", "num", String(n)), el("span", null, k)); stats.append(s); }
+  mid.append(stats);
+  hud.append(lv, mid);
+  const q = el("div", "card quests"), qh = el("div", "row"); qh.append(el("strong", "grow-0", "Daily quests"), el("span", "note", `${g.quests.filter(x => x[2]).length}/${g.quests.length} done · resets at midnight`));
+  q.append(qh);
+  for (const [ic, label, done, xp, href] of g.quests) { const a = Object.assign(el("a", "quest" + (done ? " done" : "")), { href }); a.append(el("span", "qi", done ? "✓" : ic), el("span", "grow", label), el("span", "qx num", `+${xp} XP`)); q.append(a); }
+  box.replaceChildren(hud, q);
+}
+
+// ───────── When to post: research for short videos + this channel's own results ─────────
+// Starting points from 2026 studies (Buffer: 1.8M YouTube videos, 9.6M Instagram posts; SocialPilot; Metricool: 2M+ TikToks).
+// Local time of the viewer; this channel's own numbers take over as soon as there are enough posts.
+const SLOTS = {
+  youtube: { label: "YouTube Shorts", best: [[5, 16, 19], [6, 16, 19], [4, 16, 19]], why: "Friday 4–7 PM is the strongest Shorts window; Saturday and Thursday next. Avoid 3–7 AM and Sunday nights." },
+  tiktok: { label: "TikTok", best: [[5, 18, 20], [6, 18, 20], [0, 18, 20], [4, 18, 20]], why: "6–8 PM wins most often, with weekends strong." },
+  instagram: { label: "Instagram Reels", best: [[4, 9, 10], [3, 12, 13], [3, 18, 19]], why: "Thursday 9 AM, Wednesday noon and Wednesday 6 PM top the 2026 data." },
+  facebook: { label: "Facebook Reels", best: [[3, 12, 13], [4, 9, 10], [5, 18, 20]], why: "Few Reels studies: follow Instagram's slots (same Meta audience) and let your own numbers decide." }
+};
+const DAYN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+function slotScore(plat, d, h) { const s = SLOTS[plat]; if (!s) return 0; let best = 0; s.best.forEach(([dd, a, b], i) => { if (dd === d && h >= a && h < b) best = Math.max(best, 1 - i * 0.18); else if (h >= a - 1 && h < b + 1) best = Math.max(best, 0.35 - i * 0.05); }); if (h >= 3 && h < 7) best = Math.min(best, 0.05); return best; }
+function nextSlot(plat, from = Date.now()) {
+  const s = SLOTS[plat]; let bestT = null;
+  for (const [d, a] of s.best) { const t = new Date(from); t.setMinutes(0, 0, 0); t.setHours(a); let add = (d - t.getDay() + 7) % 7; if (add === 0 && t.getTime() < from) add = 7; t.setDate(t.getDate() + add); if (!bestT || t < bestT) bestT = t; }
+  return bestT;
+}
+function bestNow() { const n = new Date(); return Object.keys(SLOTS).find(p => slotScore(p, n.getDay(), n.getHours()) >= 0.8); }
+function ownTiming(c) {
+  const vids = (D.videos?.[c.id] || []).filter(v => v.published && (v.views ?? v.likes) != null && Date.now() - v.published > 2 * DAY);
+  if (vids.length < 8) return null;
+  const base = median(vids.map(v => v.views ?? v.likes)) || 1, buckets = {};
+  for (const v of vids) { const t = new Date(v.published), k = `${DAYN[t.getDay()]} ${["night", "night", "morning", "midday", "afternoon", "evening"][Math.floor(t.getHours() / 4)]}`; (buckets[k] ||= []).push((v.views ?? v.likes) / base); }
+  const best = Object.entries(buckets).filter(([, a]) => a.length >= 2).map(([k, a]) => [k, median(a), a.length]).sort((a, b) => b[1] - a[1])[0];
+  return best && best[1] >= 1.1 ? { slot: best[0], x: best[1], n: best[2] } : null;
+}
+function drawWhen() {
+  const box = $("when"); if (!box) return; box.replaceChildren();
+  const plats = [...new Set(D.channels.map(c => c.platform))].filter(p => SLOTS[p]);
+  const pick = el("div", "seg"); WHEN.p = plats.includes(WHEN.p) ? WHEN.p : plats[0];
+  for (const p of plats) { const b = el("button", null, SLOTS[p].label); b.setAttribute("aria-pressed", String(WHEN.p === p)); b.addEventListener("click", () => { WHEN.p = p; drawWhen(); }); pick.append(b); }
+  const s = SLOTS[WHEN.p], nx = nextSlot(WHEN.p), now = bestNow();
+  const big = el("div", "when-next");
+  big.append(el("div", "label", now === WHEN.p ? "🟢 Right now is a great time to post" : "Next best time"),
+    el("div", "big num", nx.toLocaleDateString("en-US", { weekday: "long" }) + " " + nx.toLocaleTimeString("en-US", { hour: "numeric" })),
+    el("div", "note", `in ${Math.max(1, Math.round((nx - Date.now()) / HOUR))} h · your local time`));
+  // Heat map: 7 days × 6 blocks of 4 hours
+  const heat = el("div", "heat"); heat.append(el("span"));
+  for (const b of ["12a", "4a", "8a", "12p", "4p", "8p"]) heat.append(el("span", "hl", b));
+  for (let d = 0; d < 7; d++) {
+    heat.append(el("span", "hl", DAYN[d]));
+    for (let k = 0; k < 6; k++) { let m = 0; for (let h = k * 4; h < k * 4 + 4; h++) m = Math.max(m, slotScore(WHEN.p, d, h)); const c = el("span", "hc"); c.style.setProperty("--v", m.toFixed(2)); c.title = `${DAYN[d]} ${k * 4}:00–${k * 4 + 4}:00`; if (new Date().getDay() === d && Math.floor(new Date().getHours() / 4) === k) c.classList.add("now"); heat.append(c); }
+  }
+  const own = D.channels.filter(c => c.platform === WHEN.p).map(c => [c, ownTiming(c)]).find(x => x[1]);
+  const mine = el("div", "note", own ? `📈 Your own posts: ${own[1].slot} has done best so far (${own[1].x.toFixed(1)}× your typical, ${own[1].n} posts). Trust this over the studies.` : "📈 After 8+ posts here, your own best day and time show up too: your audience beats any study.");
+  box.append(pick, big, heat, el("div", "note", s.why), mine);
+}
+const WHEN = { p: null };
+
+// ───────── Coach: concrete next steps from your numbers (instant, no AI cost) ─────────
+function drawCoach() {
+  const box = $("coach"); if (!box) return; box.replaceChildren();
+  const tips = [], rows = videoRows(), g = gameState();
+  const last = Math.max(0, ...rows.map(r => r.published || 0)), gap = last ? (Date.now() - last) / DAY : null;
+  if (gap == null) tips.push(["🎬", "Post your first video", "Channels grow from consistency. Make one in the Video Hub: the cloud does the work.", "#hub"]);
+  else if (gap > 3) tips.push(["⏳", `${Math.floor(gap)} days since your last post`, "Short channels grow with 3–5 posts a week. Queue 2 videos now and post them on your best slots.", "#hub"]);
+  const hit = rows.filter(r => r.ratio >= 2).sort((a, b) => b.ratio - a.ratio)[0];
+  if (hit) tips.push(["🔥", `“${hit.title.slice(0, 60)}” did ${hit.ratio.toFixed(1)}× your normal`, "Make a part 2 or the same format on a new topic while the algorithm remembers it.", "#hub"]);
+  const flop = rows.filter(r => r.ratio != null && r.ratio < 0.5 && Date.now() - r.published > 2 * DAY).length;
+  if (flop >= 2) tips.push(["🪝", `${flop} posts got under half your usual views`, "The first 2 seconds decide it: start with the most surprising image or line, no intro. Use “Titles & captions” to test hooks.", "#hub"]);
+  const hot = (D.trending?.niche || []).find(v => v.score >= 3);
+  if (hot) tips.push(["📡", `Hot in your niche: ${hot.score}× normal`, hot.title.slice(0, 90), "#trending"]);
+  if ((D.trending?.spanish || []).length) tips.push(["🇪🇸", "Spanish ideas waiting", `${D.trending.spanish.length} Spanish Shorts are doing well: turn one into an original English video.`, "#trending"]);
+  const fb = D.channels.find(c => c.platform === "facebook"), ig = D.channels.find(c => c.platform === "instagram");
+  if ([fb, ig].some(c => c && (series(c.id).slice(-1)[0]?.followers ?? 0) < 50)) tips.push(["🔁", "Cross-post every Short", "Post the same vertical video to Instagram and Facebook Reels: same work, more reach. Use the Post kit for each caption.", "#hub"]);
+  tips.push(["⏰", `Next best slot: ${nextSlot(WHEN.p || "youtube").toLocaleString("en-US", { weekday: "short", hour: "numeric" })}`, "Schedule the post for then. Better timing gives a small boost; the hook matters more.", "#home"]);
+  if (g.streak < 2) tips.push(["🔥", "Start a streak", "One AI video a day keeps the streak (and the channel) alive.", "#hub"]);
+  for (const [ic, t, d, href] of tips.slice(0, 6)) { const a = Object.assign(el("a", "tip-row"), { href }); const tx = el("div"); tx.append(el("strong", null, t), el("div", "note", d)); a.append(el("span", "qi", ic), tx); box.append(a); }
+  const ask = el("button", "btn primary", `🧠 Ask ${aiNameText()} for a full review`);
+  ask.addEventListener("click", () => { location.hash = "#studio"; ST.tab = "chat"; setTimeout(() => { drawStudio(); $("chat-input").value = "Review my channels with all my numbers: what's working, what isn't, and give me a plan for the next 7 days (what to post, when, and which hooks/titles)."; $("chat-input").focus(); }, 200); });
+  const r = el("div", "row"); r.append(ask); box.append(r);
+}
+
 function drawAll() {
   $("exact").setAttribute("aria-pressed", String(PREF.exact));
-  drawRange(); drawUpdated(); drawHero(); drawAlerts(); drawChannels(); drawDaily(); drawGoals(); drawVideos();
+  drawRange(); drawUpdated(); drawHud(); drawHero(); drawAlerts(); drawCoach(); drawWhen(); drawChannels(); drawDaily(); drawGoals(); drawVideos();
 }
 $("exact").addEventListener("click", () => { PREF.exact = !PREF.exact; savePrefs(); drawAll(); });
 
@@ -1736,7 +1991,7 @@ function start(data) {
   document.title = data.title || document.title; $("title").textContent = data.title || "Creator Dashboard";
   $("booting").hidden = true; $("lock").hidden = true; $("app").hidden = false;
   drawAll(); aiName(); route();
-  if (data.studio?.url) loadHub();
+  if (data.studio?.url) { loadHub(); loadVideos().then(() => { drawHud(); drawCoach(); }); }
   setInterval(drawUpdated, 60000);
 }
 </script>

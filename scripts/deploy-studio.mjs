@@ -19,11 +19,16 @@ const token = studioToken(process.env.DASHBOARD_PASSWORD);
 const hash = createHash("sha256");
 for (const f of files(dir).sort()) hash.update(f + "\0" + readFileSync(f));
 hash.update(createHash("sha256").update(token).digest("hex"));   // a new password means a new token: redeploy
+const claudeKey = process.env.ANTHROPIC_API_KEY || "";
+hash.update(createHash("sha256").update("claude:" + claudeKey).digest("hex"));   // adding/changing the Claude key: redeploy
 const digest = hash.digest("hex").slice(0, 16);
 const prev = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
 if (prev.url && prev.hash === digest) { console.log(`Studio: up to date (${prev.url})`); process.exit(0); }
 
 const run = (args, input) => spawnSync("npx", ["--yes", "wrangler@4", ...args], { cwd: dir, input, encoding: "utf8", env: process.env });
+// The worker's npm packages (the Anthropic SDK), bundled by wrangler
+const inst = spawnSync("npm", ["ci", "--no-audit", "--no-fund"], { cwd: dir, encoding: "utf8", env: process.env });
+if (inst.status !== 0) { warn("Studio: could not install its packages: " + ((inst.stderr || "").split("\n").find(l => /ERR/.test(l)) || "")); process.exit(0); }
 const d = run(["deploy"]);
 const out = (d.stdout || "") + (d.stderr || "");
 console.log(out.replace(/[A-Za-z0-9_-]{30,}/g, "…"));
@@ -36,5 +41,10 @@ if (d.status !== 0) {
 const url = out.match(/https:\/\/[a-z0-9.-]+\.workers\.dev/i)?.[0] || prev.url;
 const s = run(["secret", "put", "STUDIO_TOKEN"], token + "\n");
 if (s.status !== 0) { warn("Studio: could not set its access token: " + ((s.stderr || s.stdout || "").split("\n").find(l => l.trim()) || "")); process.exit(0); }
+if (claudeKey) {
+  const c = run(["secret", "put", "ANTHROPIC_API_KEY"], claudeKey + "\n");
+  if (c.status !== 0) warn("Studio: could not save the Claude key: " + ((c.stderr || c.stdout || "").split("\n").find(l => l.trim()) || ""));
+  else console.log("Studio: Claude is connected.");
+} else console.log("::notice::Studio: no ANTHROPIC_API_KEY secret, so Alfred uses the free AI. Add the secret to use Claude.");
 writeFileSync(file, JSON.stringify({ url, hash: digest, deployed: new Date().toISOString() }, null, 2) + "\n");
 console.log(`Studio deployed: ${url}`);

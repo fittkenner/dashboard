@@ -110,6 +110,33 @@ export async function collectTrending({ key, settings, prev, now }) {
       }
     } catch (e) { warnings.push("search videos: " + e.message); }
   }
+  // Spanish inspiration: the most-viewed Spanish Shorts of the last 14 days for the niche (every 6 h, 100 units per search)
+  const esKw = (settings.spanishKeywords?.length ? settings.spanishKeywords : ["datos curiosos", "qué pasaría si", "cómo funciona"]).slice(0, 3);
+  out.esSearched = prev?.esSearched || {}; out.esSearchedAt = prev?.esSearchedAt || {};
+  for (const kw of esKw) {
+    if (now - (out.esSearchedAt[kw] || 0) < 6 * 36e5 - 6e5) continue;
+    try {
+      const after = new Date(now - 14 * 864e5).toISOString();
+      const r = await yt(`search?part=id&type=video&videoDuration=short&order=viewCount&maxResults=15&relevanceLanguage=es&regionCode=MX&publishedAfter=${after}&q=${encodeURIComponent(kw)}`, key);
+      out.esSearched[kw] = r.items.map(i => i.id.videoId).filter(Boolean); out.esSearchedAt[kw] = now;
+    } catch (e) { warnings.push(`Spanish search "${kw}": ${e.message}`); }
+  }
+  for (const k of Object.keys(out.esSearched)) if (!esKw.includes(k)) { delete out.esSearched[k]; delete out.esSearchedAt[k]; }
+  const esIds = [...new Map(Object.entries(out.esSearched).flatMap(([kw, vs]) => vs.map(id => [id, kw]))).entries()];
+  out.spanish = [];
+  if (esIds.length) {
+    try {
+      const vs = await videos(esIds.map(x => x[0]), key), subs = await channelInfo(vs.map(v => v.snippet.channelId), key);
+      for (const v of vs) {
+        const lang = (v.snippet.defaultAudioLanguage || v.snippet.defaultLanguage || "es").slice(0, 2);
+        if (lang !== "es") continue;
+        const sc = +subs.get(v.snippet.channelId)?.statistics?.subscriberCount || 0, x = shape(v, now, { source: "spanish", keyword: esIds.find(y => y[0] === v.id)[1] });
+        out.spanish.push({ ...x, subs: sc, score: sc ? +(x.views / sc).toFixed(1) : null, scoreKind: "subs" });
+      }
+      out.spanish.sort((a, b) => b.perHour - a.perHour);
+      out.spanish = out.spanish.slice(0, 40);
+    } catch (e) { warnings.push("Spanish videos: " + e.message); }
+  }
   for (const v of out.popular) {
     const old = (prev?.popular || []).find(x => x.id === v.id);
     v.lastHour = old && now - old.seenAt < 2.5 * 36e5 ? Math.max(0, v.views - old.views) : null; v.seenAt = now;
