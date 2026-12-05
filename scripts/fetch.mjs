@@ -119,13 +119,37 @@ async function facebook(ch) {
   return { url: p.link, snapshot: { t: now, followers: p.followers_count ?? p.fan_count } };
 }
 
+// Instagram Login (no Facebook page needed): IG_ACCESS_TOKEN from the Meta app's "Generate access tokens".
+// It lasts 60 days; it is refreshed here every week and the fresh one is kept in the encrypted vault.
+async function instagramDirect(seed) {
+  const IG = "https://graph.instagram.com";
+  if (!VAULT.ig || VAULT.ig.seed !== seed) VAULT.ig = { seed, token: seed, refreshed: 0 };
+  if (now - (VAULT.ig.refreshed || 0) > 7 * 864e5) {
+    try {
+      const r = await getJSON(`${IG}/refresh_access_token?grant_type=ig_refresh_token&access_token=${encodeURIComponent(VAULT.ig.token)}`);
+      if (r.access_token) VAULT.ig = { ...VAULT.ig, token: r.access_token, refreshed: now, expires: now + (r.expires_in || 5184000) * 1000 };
+    } catch (e) { if (!VAULT.ig.refreshed) VAULT.ig.refreshed = now - 6 * 864e5; }   // brand-new tokens can't be refreshed for 24 h: try again tomorrow
+  }
+  const t = encodeURIComponent(VAULT.ig.token);
+  const u = await getJSON(`${IG}/me?fields=user_id,username,followers_count,media_count&access_token=${t}`);
+  const media = await getJSON(`${IG}/me/media?fields=id,caption,media_type,media_url,thumbnail_url,permalink,timestamp,like_count,comments_count&limit=20&access_token=${t}`);
+  return { u, media };
+}
+
 async function instagram(ch) {
+  if (process.env.IG_ACCESS_TOKEN && !VAULT.meta?.igId) {
+    const { u, media } = await instagramDirect(process.env.IG_ACCESS_TOKEN.trim());
+    return igResult(u, media);
+  }
   const token = metaToken();
-  if (!token) needMeta();
+  if (!token) { if (!process.env.IG_ACCESS_TOKEN) throw new Error("not connected yet: add the IG_ACCESS_TOKEN secret"); needMeta(); }
   const igId = ch.instagramUserId || VAULT.meta?.igId;
   if (!igId) throw new Error("no Instagram Business/Creator account is linked to your Facebook page");
   const u = await getJSON(`${GRAPH}/${igId}?fields=username,followers_count,media_count&access_token=${token}`);
   const media = await getJSON(`${GRAPH}/${igId}/media?fields=id,caption,media_type,media_url,thumbnail_url,permalink,timestamp,like_count,comments_count&limit=20&access_token=${token}`);
+  return igResult(u, media);
+}
+function igResult(u, media) {
   return {
     url: `https://www.instagram.com/${u.username}`,
     snapshot: { t: now, followers: u.followers_count, posts: u.media_count },
