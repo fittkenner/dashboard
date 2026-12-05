@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#0b0b0b">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-oeU3iEd97Xy4azQ0NWDadnWxQFVqwQceHS/o/4A/Rvs='; style-src 'sha256-u7Wlfi+foXYNvNhAgJ99fo8m2Zaod/byHd831DL5cwc='; img-src 'self' data: blob: https://i.ytimg.com https://*.tiktokcdn.com https://*.tiktokcdn-us.com https://*.tiktokcdn-eu.com https://*.cdninstagram.com https://*.fbcdn.net; connect-src 'self' https://studio.samuelfitt02.workers.dev; media-src blob:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-8RSw7KrdxMOdVus83U+7tNcp+KXe3YX1R6jcTFkRjNw='; style-src 'sha256-u7Wlfi+foXYNvNhAgJ99fo8m2Zaod/byHd831DL5cwc='; img-src 'self' data: blob: https://i.ytimg.com https://*.tiktokcdn.com https://*.tiktokcdn-us.com https://*.tiktokcdn-eu.com https://*.cdninstagram.com https://*.fbcdn.net; connect-src 'self' https://studio.samuelfitt02.workers.dev; media-src blob:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon.svg">
@@ -337,7 +337,6 @@
           <div class="row" id="av-head"></div>
           <input type="text" id="av-topic" placeholder="What's the video about? e.g. 5 facts about octopuses nobody knows" aria-label="Video topic">
           <div class="row">
-            <select id="av-lang" aria-label="Language"><option>English</option><option>Spanish</option></select>
             <select id="av-length" aria-label="Length"><option>15-25 seconds</option><option selected>30-45 seconds</option><option>50-60 seconds</option></select>
             <input type="text" id="av-style" placeholder="Style (optional): funny, dark mystery, calm…" aria-label="Style">
           </div>
@@ -435,7 +434,7 @@
 
 <script>
 "use strict";
-const BOX = {"v":1,"it":600000,"salt":"Toyov+R664tyc9yUSsEeEQ==","iv":"kPXKf9rjFCCOZiWQ","data":"rLlZpGOU8NjNIqCdXShtOxIfQOIoTiK8glJK1QZHkUmIZvZIKhVjx6gHa2h0yvZW+QT2v6ALXunjMxaoHhGsn8+MXQxsQ5cCHUfwwYbyElYqKtdjG5hkijoveI9wuKXW7mD91HYhixxjsj5mvxeWDSWLuDSLKgr/NYUXScvHnYEMzHUm0RJp1WtJcedbK/x0O6RtETFbr6SPVOzT6PZ0ndzp23k8nIHtzFyIF68lsLbzj45H3JyXzrVRmGOvbTjf0mrAof5lZWHHhF/MKAiMuiM2dsNp7iO0l9+zsLFwzt7oVTvuRV9sk4MZfKLvodQadHJ82Z9nAm2pq2JEVjHZ0qhL7aclKBgIxeu/iZsja2aWLtJ8umnd+biq3WtVggbmBVF5JlOVGhPZWFN8rtL9c+iIubX+bXYmrZ3udBPiOV3f67Vhv8dIk17+jHZ7vIcMaKWYaWf3CHc+xVgsyL1XU7O4lN8QlMazSt0ZuTQyxyD43jJQyIb18eVbhGUIFKhnfJ8a+Fiz0W8fbhRhFTEXagu61dOcspqkI/iPGJnG/I7EzvxELxjNEu0RufOtKk3ZuOyIlGG7lwCapPvV5WFrx47hMxHhl7LlJB80mhgfvQA31KX65bEBmQVm8+ObxKsIDUbNV6cEts/55l3k6aetJc9As4kstNAgx9i7RGNL5sxqtQI6R9uLCD/3qIIrLr+JFwf9juZKkT311za9m6NXOoT9hNE2k2V/laDzbEMk7O8Usjk/x+NgcH8XGrmWUOj/MtecyZGr6ZxXsdTRgw=="};
+const BOX = {"v":1,"it":600000,"salt":"Toyov+R664tyc9yUSsEeEQ==","iv":"UhC0rinAvOVHwRwd","data":"5ugHOkUORu2Yy5+5rFYF3jQ9c9WQ+KUf/WYU5Tyyq1EeHQe3xdcXbJVMoOpe7+qx26xfgj9hh8ZN7QZxTM44VdH2iiYMK17l9P9u5ji816Id/DY4oIDWKLyCI5YPxmLU8o+ffvrTHfFGQEINwpB3pRNcLrvYDpuK9zxb97QB2EkF447cWdC5cB32zWdB5zymYUrJOZLJYOLtd28uYySf0G+kMijgM3K9oEhkVoI+R5kDePp7+F3DtHmGWutH+TXhTF2q4RNyR6oQRdLqGFZ64PGj26/1j4TRrq/Q/+guoHnYkEUpziqcO8ZBDF38sREFOBf+VbTmJiliFEF0Cc0E8ovdEbvaItg2f+Yk4/UJ3V15XQQrCqtiVlW3G8YNfX0lz4kugl1dWNIX0UTjJhf8uxc7UXgH1rWcZDfIXb0FCYDzYfIIdrmyKnqRbc1bYLkc2QK3sbA9JRNKJzoYIjltEgrbYIIIBKFWyTTa+S/ZeyQLNvV9rRRUot6qa0QA61oHaEMvMv91g6O8dcUnq0hoy9cDdzAbqpOyeBssSjPlvG1/k7HLf+nLyTJNTKFtgg+L8Vxnh4y9foHmOakXiyIz5SCt4QuFHYt0G3bXV3Hz2nsScvnah9V27rSCu7U+HmmnQShL93Ps/j5OJwQ+E/qfqrWQ3gAL1vvRblKYFpupYxkEhBJEtqhTLHesgkKehMWA7jovfC5bnN+JEvxsToEEMTwiSq22sy/94b9mqRRTwfAY8DpEwmbOqW2Y83kgnBZ8WWTCX7hmgwVvpvvWSg=="};
 const DB_NAME = "creator-dashboard", KEY_NAME = "key";
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -1112,7 +1111,7 @@ function drawVideos2() {
 }
 $("av-go").addEventListener("click", () => busy($("av-go"), $("av-err"), async () => {
   const topic = $("av-topic").value.trim(); if (!topic) { $("av-err").textContent = "Write what the video is about."; return; }
-  await api("/videos", "POST", { topic, language: $("av-lang").value, length: $("av-length").value, style: $("av-style").value.trim(), context: aiContext().slice(0, 1500) });
+  await api("/videos", "POST", { topic, language: "English", length: $("av-length").value, style: $("av-style").value.trim(), context: aiContext().slice(0, 1500) });
   $("av-topic").value = ""; $("av-style").value = "";
   await loadVideos();
 }));
