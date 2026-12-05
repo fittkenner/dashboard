@@ -1,28 +1,28 @@
 {
-  "title": "Creator Dashboard",
+  "title": "Rat Society",
   "timezone": "America/Los_Angeles",
   "updateEveryMinutes": 60,
   "channels": [
     {
       "id": "youtube",
       "platform": "youtube",
-      "name": "YouTube",
-      "youtubeHandle": ""
+      "name": "@ratsocietty",
+      "youtubeHandle": "@ratsocietty"
     },
     {
       "id": "tiktok",
       "platform": "tiktok",
-      "name": "TikTok"
+      "name": "@ratsocietty"
     },
     {
       "id": "instagram",
       "platform": "instagram",
-      "name": "Instagram"
+      "name": "@ratsocietty"
     },
     {
       "id": "facebook",
       "platform": "facebook",
-      "name": "Facebook"
+      "name": "ratsocietty"
     }
   ],
   "goals": [
