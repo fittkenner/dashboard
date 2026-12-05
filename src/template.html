@@ -337,7 +337,6 @@
           <div class="row" id="av-head"></div>
           <input type="text" id="av-topic" placeholder="What's the video about? e.g. 5 facts about octopuses nobody knows" aria-label="Video topic">
           <div class="row">
-            <select id="av-lang" aria-label="Language"><option>English</option><option>Spanish</option></select>
             <select id="av-length" aria-label="Length"><option>15-25 seconds</option><option selected>30-45 seconds</option><option>50-60 seconds</option></select>
             <input type="text" id="av-style" placeholder="Style (optional): funny, dark mystery, calm…" aria-label="Style">
           </div>
@@ -1112,7 +1111,7 @@ function drawVideos2() {
 }
 $("av-go").addEventListener("click", () => busy($("av-go"), $("av-err"), async () => {
   const topic = $("av-topic").value.trim(); if (!topic) { $("av-err").textContent = "Write what the video is about."; return; }
-  await api("/videos", "POST", { topic, language: $("av-lang").value, length: $("av-length").value, style: $("av-style").value.trim(), context: aiContext().slice(0, 1500) });
+  await api("/videos", "POST", { topic, language: "English", length: $("av-length").value, style: $("av-style").value.trim(), context: aiContext().slice(0, 1500) });
   $("av-topic").value = ""; $("av-style").value = "";
   await loadVideos();
 }));
