@@ -70,8 +70,11 @@ async function tiktok(ch, vault, config) {
   if (!tok.access_token) throw new Error(tok.error_description || "could not refresh the TikTok login: sign in again");
   vault.tiktok = { ...vault.tiktok, refresh: tok.refresh_token || vault.tiktok.refresh, refreshExpires: tok.refresh_expires_in ? now + tok.refresh_expires_in * 1000 : vault.tiktok.refreshExpires };
   const auth = { authorization: `Bearer ${tok.access_token}` };
-  const u = (await getJSON(`${TT}/user/info/?fields=open_id,display_name,username,profile_deep_link,follower_count,likes_count,video_count`, { headers: auth })).data.user;
-  const list = await getJSON(`${TT}/video/list/?fields=id,title,video_description,create_time,cover_image_url,share_url,view_count,like_count,comment_count`, {
+  // Ask only for what this login allowed (the app may not have every permission yet)
+  const granted = String(tok.scope || "user.info.basic,user.info.profile,user.info.stats,video.list").split(","), has = s => granted.includes(s);
+  const fields = ["open_id", "display_name", ...(has("user.info.profile") ? ["username", "profile_deep_link"] : []), ...(has("user.info.stats") ? ["follower_count", "likes_count", "video_count"] : [])];
+  const u = (await getJSON(`${TT}/user/info/?fields=${fields.join(",")}`, { headers: auth })).data.user;
+  const list = !has("video.list") ? {} : await getJSON(`${TT}/video/list/?fields=id,title,video_description,create_time,cover_image_url,share_url,view_count,like_count,comment_count`, {
     method: "POST", headers: { ...auth, "content-type": "application/json" }, body: JSON.stringify({ max_count: 20 })
   });
   const posts = (list.data?.videos || []).map(x => ({
@@ -79,7 +82,7 @@ async function tiktok(ch, vault, config) {
     thumb: x.cover_image_url, url: x.share_url, views: x.view_count ?? null, likes: x.like_count ?? null, comments: x.comment_count ?? null
   }));
   return {
-    url: u.username ? `https://www.tiktok.com/@${u.username}` : u.profile_deep_link,
+    url: u.username ? `https://www.tiktok.com/@${u.username}` : u.profile_deep_link || "https://www.tiktok.com/@ratsocietty",
     snapshot: { t: now, followers: u.follower_count, likes: u.likes_count, posts: u.video_count },
     posts
   };

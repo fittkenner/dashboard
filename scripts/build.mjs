@@ -48,14 +48,22 @@ writeFileSync(path.join(SITE, "status.json"), JSON.stringify({
 const config = JSON.parse(readFileSync(path.join(ROOT, "config.json"), "utf8"));
 const ttKey = config.tiktokClientKey || process.env.TIKTOK_CLIENT_KEY;
 if (ttKey && config.siteUrl) {
-  const auth = "https://www.tiktok.com/v2/auth/authorize/?" + new URLSearchParams({
-    client_key: ttKey, response_type: "code", state: "dashboard",
-    scope: "user.info.basic,user.info.profile,user.info.stats,video.list,video.upload,video.publish",
+  // Several buttons: if TikTok answers "scope", one of the permissions isn't enabled for the app yet, so try the next one
+  const sets = [
+    ["Everything (stats + posting)", "user.info.basic,user.info.profile,user.info.stats,video.list,video.upload,video.publish"],
+    ["Stats + upload drafts", "user.info.basic,user.info.profile,user.info.stats,video.list,video.upload"],
+    ["Stats only", "user.info.basic,user.info.profile,user.info.stats,video.list"],
+    ["Profile + follower count", "user.info.basic,user.info.profile,user.info.stats"],
+    ["Basic only", "user.info.basic"]
+  ];
+  const link = scope => "https://www.tiktok.com/v2/auth/authorize/?" + new URLSearchParams({
+    client_key: ttKey, response_type: "code", state: "dashboard", scope,
     redirect_uri: config.tiktokRedirectUri || new URL("callback.html", config.siteUrl).href
   });
+  const list = sets.map(([label, scope], i) => `<p><a href="${link(scope).replace(/&/g, "&amp;")}">${i + 1}. ${label}</a></p>`).join("");
   writeFileSync(path.join(SITE, "connect-tiktok.html"), readFileSync(path.join(ROOT, "src", "callback.html"), "utf8")
     .replace("<title>Connected</title>", "<title>Connect TikTok</title>")
-    .replace(/<main>[\s\S]*<\/main>/, () => `<main><h1>Connect TikTok</h1><p><a href="${auth.replace(/&/g, "&amp;")}">Sign in with TikTok</a> and allow access. You'll land on a page that says "Almost done": copy its whole address and save it as the <code>TIKTOK_AUTH_CODE</code> secret.</p></main>`));
+    .replace(/<main>[\s\S]*<\/main>/, () => `<main><h1>Connect TikTok</h1><p>Sign in with TikTok and allow access. Try option 1 first; if TikTok says "scope", go back and try the next one. You'll land on a page that says "Almost done": copy its whole address and save it as the <code>TIKTOK_AUTH_CODE</code> secret.</p>${list}</main>`));
 }
 // GitHub Pages serves the repo root (index.html there redirects to docs/): public pages that other
 // sites link to (TikTok/Meta login, legal pages) must also live at the root, with their exact address
