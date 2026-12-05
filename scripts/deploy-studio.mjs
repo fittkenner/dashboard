@@ -19,8 +19,8 @@ const token = studioToken(process.env.DASHBOARD_PASSWORD);
 const hash = createHash("sha256");
 for (const f of files(dir).sort()) hash.update(f + "\0" + readFileSync(f));
 hash.update(createHash("sha256").update(token).digest("hex"));   // a new password means a new token: redeploy
-const claudeKey = process.env.ANTHROPIC_API_KEY || "";
-hash.update(createHash("sha256").update("claude:" + claudeKey).digest("hex"));   // adding/changing the Claude key: redeploy
+const claudeKey = process.env.ANTHROPIC_API_KEY || "", xiKey = process.env.ELEVENLABS_API_KEY || "";
+hash.update(createHash("sha256").update("claude:" + claudeKey + "|xi:" + xiKey).digest("hex"));   // adding/changing the Claude key: redeploy
 const digest = hash.digest("hex").slice(0, 16);
 const prev = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
 if (prev.url && prev.hash === digest) { console.log(`Studio: up to date (${prev.url})`); process.exit(0); }
@@ -45,6 +45,10 @@ if (claudeKey) {
   const c = run(["secret", "put", "ANTHROPIC_API_KEY"], claudeKey + "\n");
   if (c.status !== 0) warn("Studio: could not save the Claude key: " + ((c.stderr || c.stdout || "").split("\n").find(l => l.trim()) || ""));
   else console.log("Studio: Claude is connected.");
-} else console.log("::notice::Studio: no ANTHROPIC_API_KEY secret, so Alfred uses the free AI. Add the secret to use Claude.");
+} else console.log("::notice::Studio: no ANTHROPIC_API_KEY secret yet: Alfred (Claude) is off until you add it.");
+if (xiKey) {
+  const c = run(["secret", "put", "ELEVENLABS_API_KEY"], xiKey + "\n");
+  if (c.status !== 0) warn("Studio: could not save the ElevenLabs key for the voice lab.");
+}
 writeFileSync(file, JSON.stringify({ url, hash: digest, deployed: new Date().toISOString() }, null, 2) + "\n");
 console.log(`Studio deployed: ${url}`);
