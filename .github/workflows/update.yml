@@ -52,6 +52,7 @@ jobs:
       - name: Encrypt and build the page
         run: npm run build
         env:
+          TIKTOK_CLIENT_KEY: ${{ secrets.TIKTOK_CLIENT_KEY }}
           DASHBOARD_PASSWORD: ${{ secrets.DASHBOARD_PASSWORD }}
       - name: Publish
         run: |
