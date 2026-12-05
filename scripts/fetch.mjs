@@ -225,7 +225,7 @@ if (process.env.YOUTUBE_API_KEY) {
     for (const w of warnings) { console.warn((process.env.GITHUB_ACTIONS ? "::warning::" : "") + "Trending: " + w); state.errors.push({ channel: "trending", message: w, t: now }); }
   } catch (e) { console.warn("Trending failed: " + e.message); state.trending = prev?.trending || null; }
 } else state.trending = null;
-state.settings = { region: settings.region || "US", keywords: settings.keywords || [], competitors: settings.competitors || [], youtubeHandle: settings.youtubeHandle || "", assistantName: settings.assistantName || "" };
+state.settings = { region: settings.region || "US", keywords: settings.keywords || [], competitors: settings.competitors || [], spanishKeywords: settings.spanishKeywords || [], youtubeHandle: settings.youtubeHandle || "", assistantName: settings.assistantName || "" };
 
 // Channels removed from config.json drop out of the dashboard
 for (const k of Object.keys(state.history)) if (!config.channels.some(c => c.id === k)) { delete state.history[k]; delete state.videos[k]; }
