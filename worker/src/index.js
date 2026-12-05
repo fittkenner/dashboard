@@ -94,14 +94,20 @@ const CHANNEL_RULES = `Channel rules (Rat Society: strange facts from a suspicio
 - Build it from 4 to 7 "pieces" (things you can picture). Close each piece with a line like "That's the ...".
 - Something new at least every 15 seconds. For videos over 40 seconds, add a small false ending near the middle.
 - The piece the title promises comes at 73-90% of the video, and the ending answers the title clearly.
-- Facts must be true and checkable. Prefer real numbers with a familiar comparison.`;
-const TITLE_GUIDE = `Title guide: score each title on 6 yes/no questions (1 point each):
-1. Does it name one concrete, visible thing (an object you could picture)?
-2. Does it promise a reason or a payoff the video really gives ("here's why", "what happens")?
-3. Is there a surprise, a contradiction or a number?
-4. Is it under 60 characters and easy to read in one glance?
-5. Does it avoid clickbait the video doesn't deliver, and avoid questions that can be answered "no"?
-6. Would a curious 10-year-old AND an adult both want to click?`;
+- Every fix names its part ("That's the ..."). No sentence over 20 words. Adult, clear words: no baby talk, no filler.
+- At least 2 comparisons with household things. At most one scientist, institution or year.
+- A tip for the viewer's home before the close. The close names what was built: no goodbye, no "subscribe", no "let me know".
+- Facts must be true and checkable, parts in their real order and place, US units. No "simplifications" that are false.
+- Something changes on screen every 2-3 seconds: describe each scene's image so it moves (new part, sign, camera).`;
+const TITLE_GUIDE = `Title guide: write 6-8 titles with different angles and score each one, 1 point per yes:
+1. Does it name the object in the first 5 words?
+2. Does it point to a concrete, visible part or detail?
+3. Does it promise a hidden reason or a clear result?
+4. Is it understood without watching the video?
+5. Is it 12 words or fewer (not counting hashtags)?
+6. Does its shape resemble two viral videos of the niche, without copying them?
+Drop any title that repeats the shape of the channel's last two, or promises something the video doesn't deliver. "NOT" in caps ("...is NOT for decoration") is worth testing. On YouTube, end with two on-topic hashtags.
+Descriptions: line 1 says what the video proves, naming the object the way people search it; then the parts in video order, the why in 2-3 sentences with the script's numbers, the home tip, and 5 hashtags including #Shorts. TikTok/Instagram/Facebook: short caption, max 5 on-topic hashtags. Tags: 10-15, common names, misspellings, "how does ... work", the parts. Thumbnails: the object cut open with an arrow to the key part, max 4 words, never repeating the title, readable at 160px wide.`;
 const clampSec = x => Math.max(10, Math.min(180, Math.round(+x || 40)));
 const cleanScene = x => ({ say: String(x?.say || "").trim().slice(0, 600), image: String(x?.image || "").trim().slice(0, 600) });
 
