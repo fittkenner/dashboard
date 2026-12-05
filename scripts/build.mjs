@@ -46,10 +46,11 @@ writeFileSync(path.join(SITE, "status.json"), JSON.stringify({
 
 // TikTok login link (the client key is public; it only identifies the app)
 const config = JSON.parse(readFileSync(path.join(ROOT, "config.json"), "utf8"));
-if (config.tiktokClientKey && config.siteUrl) {
+const ttKey = config.tiktokClientKey || process.env.TIKTOK_CLIENT_KEY;
+if (ttKey && config.siteUrl) {
   const auth = "https://www.tiktok.com/v2/auth/authorize/?" + new URLSearchParams({
-    client_key: config.tiktokClientKey, response_type: "code", state: "dashboard",
-    scope: "user.info.basic,user.info.profile,user.info.stats,video.list",
+    client_key: ttKey, response_type: "code", state: "dashboard",
+    scope: "user.info.basic,user.info.profile,user.info.stats,video.list,video.upload,video.publish",
     redirect_uri: config.tiktokRedirectUri || new URL("callback.html", config.siteUrl).href
   });
   writeFileSync(path.join(SITE, "connect-tiktok.html"), readFileSync(path.join(ROOT, "src", "callback.html"), "utf8")
