@@ -114,6 +114,10 @@ const KIT_SPEC = `"kit":{"titles":[{"title":"...","score":0-6,"why":"which of th
  "instagram":{"caption":"first line is the hook, then 2-3 sentences, end with 'Save this for later 👀'","hashtags":"5 hashtags"},
  "facebook":{"caption":"hook + 2 sentences + a question to drive comments","hashtags":"3-5 hashtags"},
  "thumbnail":["3 options of 2-4 BIG words for the cover"]}`;
+// Render time guess before any video has finished: fixed seconds + seconds per second of video (Pixel on GitHub's
+// small CPUs at 12 fps; 3D in full HD at 30 fps on your Mac's GPU). Then the helper waits for GitHub's 5-min check or the Mac's 20 s one.
+const RENDER_GUESS = { pixel: { fixed: 150, perSec: 10 }, "3d": { fixed: 180, perSec: 120 } };
+const START_WAIT = { pixel: 4 * 60e3, "3d": 30e3 }, CLAUDE_PLAN_MS = 8 * 60e3;
 const STAGE_FIELD = { script: "scriptId", record: "shotList", edit: "editPlan", thumbnail: "thumbs", publish: "captions" };
 const CLAUDE_INTRO = `You are Alfred's video brain for the Rat Society channel (@ratsocietty). Use the rat-society-channel skill and CLAUDE.md if they are available. Don't use tools to change files: just answer.
 ${ANIMATED}
@@ -179,6 +183,35 @@ export class Store extends DurableObject {
     return t;
   }
   taskView(t) { return { id: t.id, kind: t.kind, status: t.status, result: t.result, error: t.error, t: t.t, claimedAt: t.claimedAt || null }; }
+  // ── How long until a video is ready ──
+  // Seconds of work per second of video for each look: starts with a guess and learns from every finished video
+  async learnSpeed(v) {
+    if (!v.startedAt || !v.duration || v.fileType === "mp3") return;
+    const look = lookOf(v.look), stats = await this.get("rstats", {}), g = RENDER_GUESS[look], old = stats[look] || { perSec: g.perSec, n: 0 };
+    const sample = Math.min(g.perSec * 10, Math.max(g.perSec * 0.2, ((Date.now() - v.startedAt) / 1000 - g.fixed) / v.duration));
+    stats[look] = { perSec: old.n ? old.perSec * 0.6 + sample * 0.4 : sample, n: Math.min(old.n + 1, 99), t: Date.now() };
+    await this.put("rstats", stats);
+  }
+  // Fills startsAt / readyAt on the videos not done yet: each look has its own line (Pixel on GitHub, 3D on your Mac),
+  // one video at a time, oldest first. A fresh number from the runner wins over the estimate.
+  async etas(list) {
+    const stats = await this.get("rstats", {}), now = Date.now(), mac = await this.macOnline();
+    const est = v => { const look = lookOf(v.look), g = RENDER_GUESS[look]; return (g.fixed + (stats[look]?.perSec || g.perSec) * (v.seconds || 45)) * 1000; };
+    const lane = { pixel: now, "3d": now }, open = [...list].reverse().filter(v => ["working", "queued", "planning"].includes(v.status));
+    for (const v of open.filter(v => v.status === "working")) {
+      const look = lookOf(v.look), live = v.eta && now - (v.etaAt || 0) < 3 * 60e3;
+      v.readyAt = live ? v.eta : Math.max(now + 60e3, (v.startedAt || v.claimedAt || now) + est(v));
+      v.etaLive = !!live; lane[look] = Math.max(lane[look], v.readyAt);
+    }
+    for (const v of open.filter(v => v.status !== "working")) {
+      const look = lookOf(v.look);
+      // 3D and Claude's planning both need your Mac: while it's off nobody can say when
+      if ((look === "3d" || v.status === "planning") && !mac) { v.startsAt = v.readyAt = null; continue; }
+      const ready = now + (v.status === "planning" ? CLAUDE_PLAN_MS : 0) + START_WAIT[look];
+      v.startsAt = Math.max(lane[look], ready); v.readyAt = v.startsAt + est(v); v.etaLive = false;
+      lane[look] = v.readyAt;
+    }
+  }
   async macOnline() { const g = await this.get("gpu", null); return !!g && Date.now() - g.at < 3 * 60e3; }
   async patchVideo(id, patch) { const v = await this.get("video:" + id, null); if (v) { Object.assign(v, patch, { updated: Date.now() }); await this.put("video:" + id, v); } return v; }
   // A new video waits in "planning" until Claude sends its shot plan and publishing kit
@@ -464,7 +497,9 @@ Answer ONLY with a JSON array: [{"title": "...", "hook": "first 3 seconds", "why
       // ───────── AI videos: you order, the cloud runner (GitHub Actions) makes them ─────────
       if (p === "/videos" && m === "GET") {
         const ids = await this.get("videos", []), all = await this.ctx.storage.get(ids.map(id => "video:" + id));
-        return json({ videos: ids.map(id => all.get("video:" + id)).filter(Boolean).map(({ plan, ...v }) => v) });
+        const list = ids.map(id => all.get("video:" + id)).filter(Boolean).map(({ plan, ...v }) => v);
+        await this.etas(list);
+        return json({ videos: list });
       }
       if (p === "/videos/script" && m === "POST") {
         // Step 1 of the Video Hub: Claude (on the creator's Mac) writes a script they can read and edit before ordering
@@ -560,7 +595,7 @@ ${TITLE_GUIDE}`, { seconds: b.seconds });
         const v = list.find(x => fits(x) && x.status === "queued") || list.find(x => fits(x) && x.status === "working" && Date.now() - (x.claimedAt || 0) > stale);
         if (!v) return json({ job: null });
         if (gpu) await this.put("gpu", { at: Date.now(), device: String(body.device || "").slice(0, 80), busy: true });
-        Object.assign(v, { status: "working", claimedAt: Date.now(), step: "Starting", pct: 2, updated: Date.now() });
+        Object.assign(v, { status: "working", claimedAt: Date.now(), startedAt: Date.now(), step: "Starting", pct: 2, eta: null, updated: Date.now() });
         await this.put("video:" + v.id, v);
         return json({ job: v });
       }
@@ -568,11 +603,16 @@ ${TITLE_GUIDE}`, { seconds: b.seconds });
       if (mm && m === "POST") {
         const key = "video:" + mm[1], v = await this.get(key, null);
         if (!v) return json({ error: "not found" }, 404);
-        if (mm[2] === "progress") Object.assign(v, pick(body, ["step"]), { pct: Math.max(0, Math.min(99, +body.pct || 0)), claimedAt: Date.now() });
+        if (mm[2] === "progress") {
+          Object.assign(v, pick(body, ["step"]), { pct: Math.max(0, Math.min(99, +body.pct || 0)), claimedAt: Date.now() });
+          // The runner measures its own speed while drawing frames and says how many seconds are left
+          if (+body.eta > 0) Object.assign(v, { eta: Date.now() + Math.min(+body.eta, 48 * 3600) * 1000, etaAt: Date.now() });
+        }
         if (mm[2] === "fail") Object.assign(v, { status: "failed", error: String(body.error || "failed").slice(0, 500), step: "Failed" });
         if (mm[2] === "done") Object.assign(v, { status: "done", step: "Ready", pct: 100, title: String(body.title || v.topic).slice(0, 200), caption: String(body.caption || "").slice(0, 2200),
           script: String(body.script || "").slice(0, 24000), duration: +body.duration || 0, size: +body.size || 0, parts: +body.parts || 0, thumbParts: +body.thumbParts || 0,
           fileType: body.fileType === "mp3" ? "mp3" : "mp4", voiceUsed: String(body.voiceUsed || "").slice(0, 80), done: Date.now() });
+        if (mm[2] === "done") await this.learnSpeed(v);
         v.updated = Date.now(); await this.put(key, v);
         return json({ video: v });
       }

@@ -135,9 +135,11 @@ ${lines.join("\n")}
 `;
 }
 
+// Seconds to add the subtitles, encode the final video and upload it, after the frames are drawn
+const postSeconds = script => 25 + 0.35 * script.scenes.reduce((a, s) => a + (s.dur || 3), 0);
 async function make(job) {
   const dir = mkdtempSync(path.join(tmpdir(), "short-"));
-  const step = (s, pct) => { console.log(`  ${job.id}: ${s}`); return api(`/jobs/${job.id}/progress`, { method: "POST", body: { step: s, pct } }).catch(() => {}); };
+  const step = (s, pct, eta) => { console.log(`  ${job.id}: ${s}${eta ? ` (~${Math.ceil(eta / 60)} min left)` : ""}`); return api(`/jobs/${job.id}/progress`, { method: "POST", body: { step: s, pct, eta } }).catch(() => {}); };
   const mode = job.mode || "video+voice", wantVoice = mode !== "video", wantVideo = mode !== "voice";
   try {
     let script;
@@ -148,7 +150,7 @@ async function make(job) {
 
     for (let i = 0; i < n; i++) {
       const s = script.scenes[i];
-      if (wantVoice) await step(`Voice ${i + 1} of ${n}`, 10 + Math.round(50 * i / n));
+      if (wantVoice) await step(`Voice ${i + 1} of ${n}`, wantVideo ? 3 + Math.round(12 * i / n) : 10 + Math.round(70 * i / n));
       if (wantVoice && s.say) {
         s.audio = path.join(dir, `v${i}.audio`); writeFileSync(s.audio, await voice.say(s.say));
         s.voice = duration(s.audio);
@@ -180,11 +182,11 @@ async function make(job) {
       out = path.join(dir, "voice.mp3"); fileType = "mp3";
       run("ffmpeg", ["-y", "-i", sound, "-c:a", "libmp3lame", "-b:a", "160k", out]);
     } else {
-      await step("Putting the video together", 70);
+      await step("Putting the video together", 16);
       const vis = await visuals(job, script, dir, step);
       const captions = job.captions !== false && script.scenes.some(s => s.say);
       if (captions) writeFileSync(path.join(dir, "subs.ass"), subtitles(script.scenes));
-      await step(captions ? "Adding subtitles" : "Finishing", 85);
+      await step(captions ? "Adding subtitles" : "Finishing", 90, Math.round(postSeconds(script)));
       out = path.join(dir, "short.mp4");
       run("ffmpeg", ["-y", "-i", vis.video, "-i", sound,
         "-vf", `tpad=stop_mode=clone:stop_duration=2${captions ? `,ass=${path.join(dir, "subs.ass")}` : ""}`, "-c:v", "libx264", "-preset", "medium", "-crf", "23", "-maxrate", "6M", "-bufsize", "12M",
@@ -193,7 +195,7 @@ async function make(job) {
       run("ffmpeg", ["-y", "-ss", String(Math.min(2.5, script.scenes[0].dur * 0.7)), "-i", vis.video, "-vf", "scale=720:1280", "-q:v", "3", "-frames:v", "1", thumb]);
     }
 
-    await step("Uploading", 92);
+    await step("Uploading", 96, 20);
     const upload = async (file, kind) => {
       const buf = readFileSync(file); let parts = 0;
       for (let o = 0; o < buf.length; o += CHUNK) await api(`/jobs/${job.id}/${kind}/${parts++}`, { method: "PUT", raw: buf.subarray(o, o + CHUNK) });
@@ -216,7 +218,7 @@ function blenderCmd() {
 }
 async function visuals(job, script, dir, step) {
   const pixel = job.look !== "3d";
-  await step("Planning the shots", 62);
+  await step("Planning the shots", 17);
   // Claude already planned the shots on the Mac (job.plan); older orders fall back to the studio's planner
   const plan = job.plan && (job.plan.shots || []).length === script.scenes.length ? JSON.parse(JSON.stringify(job.plan))
     : (await api("/ai/scene3d", { method: "POST", body: { title: script.title, scenes: script.scenes.map(s => ({ say: s.say, image: s.image })) } })).plan;
@@ -233,9 +235,12 @@ async function visuals(job, script, dir, step) {
     let tail = "";
     const keep = d => { tail = (tail + d).slice(-3000); const m = String(d).match(/GPU: (.+)/); if (m) gpuName = m[1].trim(); };
     p.stdout.on("data", keep); p.stderr.on("data", keep);
+    // Time left = the frames still to draw at the speed measured so far, plus putting it together and uploading
+    const t0 = Date.now();
     const tick = setInterval(() => {
-      const n = existsSync(frames) ? readdirSync(frames).length : 0;
-      step(`${pixel ? "Drawing" : "Rendering"} frame ${n} of ${total}`, 66 + Math.round(16 * n / total));
+      const n = existsSync(frames) ? readdirSync(frames).length : 0, spent = (Date.now() - t0) / 1000;
+      const eta = n >= 3 ? Math.round((total - n) * spent / n + postSeconds(script)) : undefined;
+      step(`${pixel ? "Drawing" : "Rendering"} frame ${n} of ${total}`, 18 + Math.round(70 * n / total), eta);
     }, 15000);
     p.on("error", e => { clearInterval(tick); reject(new Error(`Blender didn't start (${e.message})`)); });
     p.on("close", code => { clearInterval(tick); code === 0 ? resolve() : reject(new Error(`Blender stopped (${code}): ${tail.split("\n").filter(l => /error|Error|Traceback/.test(l)).slice(-2).join(" ").slice(0, 300)}`)); });

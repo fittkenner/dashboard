@@ -1216,6 +1216,8 @@
   .vh-card .item-top > .note { white-space: nowrap; flex: none; }
   .vh-claude { display: flex; align-items: center; gap: 12px; text-align: left; color: var(--text); border-color: rgba(94,231,255,.45); }
   #hp-status .dot.work { background: var(--cy); box-shadow: 0 0 8px var(--cy); }
+  .vh-eta { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-2); }
+  .vh-eta b { font-size: 15px; color: var(--cy); min-width: 44px; }
   .vh-foot { font-size: 11.5px; color: var(--cy); }
   .vh-card.ready { grid-template-columns: 64px 1fr; }
   .vh-card.ready .thumb { width: 64px; }
@@ -3005,21 +3007,38 @@ function hubItems() {
   }
   return out;
 }
+// "~6 min" / "~1 h 20 min" and the clock time it'll be ready
+function leftText(at) {
+  const m = Math.max(1, Math.round((at - Date.now()) / 60e3));
+  return m < 60 ? `~${m} min` : `~${Math.floor(m / 60)} h${m % 60 >= 5 ? " " + (Math.round(m % 60 / 5) * 5) + " min" : ""}`;
+}
+const clockAt = at => new Date(at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+function vhEta(v) {
+  if (v.status === "working") return v.readyAt ? `${leftText(v.readyAt)} left · ready around ${clockAt(v.readyAt)}${v.etaLive ? "" : " (estimate)"}` : "";
+  if (!v.readyAt) return v.look === "3d" || v.status === "planning" ? "Time left shows when your Mac is on" : "";
+  const starts = v.startsAt && v.startsAt - Date.now() > 90e3 ? `starts in ${leftText(v.startsAt)} · ` : "";
+  return `${starts}ready in ${leftText(v.readyAt)}, around ${clockAt(v.readyAt)} (estimate)`;
+}
 function vhRunCard(v) {
   const failed = v.status === "failed", planning = v.status === "planning", macOn = !!CORE?.gpu?.online;
   const it = el("div", "item vh-card " + (failed ? "you" : "work")), top = el("div", "item-top"), name = el("div", "vh-name");
   const pct = Math.round(v.pct || 0), look = v.look === "3d" ? "🧊 3D Pro" : "👾 Pixel Pro";
   name.append(el("strong", null, v.title || v.topic),
-    el("span", "vh-badge " + (failed ? "you" : "work"), failed ? "Your turn" : planning ? "● Claude" : v.status === "queued" ? (v.look === "3d" ? "● GPU queued" : "● In line") : `● ${v.look === "3d" ? "GPU" : "Cloud"} ${pct} %`));
+    el("span", "vh-badge " + (failed ? "you" : "work"), failed ? "Your turn" : planning ? "● Claude" : v.status === "queued" ? `● ${v.look === "3d" ? "GPU" : "Cloud"} queued · 0 %` : `● ${v.look === "3d" ? "GPU" : "Cloud"} ${pct} %`));
   top.append(name, el("span", "note", `${look}${v.seconds ? " · " + (v.seconds >= 60 ? Math.round(v.seconds / 6) / 10 + " min" : v.seconds + " s") : ""}`));
   const now = planning ? 2 : 3, bar = el("div", "stages five");
   for (let i = 0; i < 5; i++) bar.append(el("span", i < now ? "done" : i === now ? "now" : ""));
   const status = el("div", "status");
   status.append(el("span", "dot"), failed ? "Didn't work: " + (v.error || "unknown error")
     : planning ? (macOn ? `Shots: ${v.step || "Claude is planning the shots on your Mac"}` : "Shots: waiting for your Mac, Claude plans them as soon as it's on")
-    : v.status === "queued" ? `Render: in line since ${ago(v.t)}, ${v.look === "3d" ? "your Mac renders it next" : "the cloud checks for new orders every few minutes"}` : `Render: ${v.step || "working"} · ${pct} %`);
+    : v.status === "queued" ? `Render: in line since ${ago(v.t)}, ${v.look === "3d" ? "your Mac renders it next" : "the cloud checks for new orders every few minutes"}` : `Render: ${v.step || "working"}`);
   it.append(top, bar, status);
-  if (!failed && v.status !== "queued") { const pb = el("div", "bar vh-pbar"), f = el("span"); f.style.width = Math.max(3, pct) + "%"; pb.append(f); it.append(pb); }
+  if (!failed) {
+    const pb = el("div", "bar vh-pbar"), f = el("span"); f.style.width = (v.status === "queued" ? 0 : Math.max(3, pct)) + "%"; pb.append(f);
+    const meta = el("div", "vh-eta"), eta = vhEta(v);
+    meta.append(el("b", "num", `${v.status === "queued" ? 0 : pct} %`), eta ? el("span", null, eta) : "");
+    it.append(pb, meta);
+  }
   const row = el("div", "row");
   if (failed) {
     const again = el("button", "btn primary grow-0", "Try again"), del = el("button", "btn danger grow-0", "Delete");
@@ -5054,6 +5073,13 @@ async function loadGpu() {
   try { CORE.gpu = (await api("/gpu")).gpu; } catch { CORE.gpu = null; }
   return CORE.gpu;
 }
+// The render queue tile: the one rendering now with its % and time left, else the first in line
+function queueLine(queue) {
+  if (!queue.length) return "Nothing waiting";
+  const now = queue.find(v => v.status === "working") || queue[0], name = (now.title || now.topic || "").slice(0, 28);
+  if (now.status === "working") return `${Math.round(now.pct || 0)} %${now.readyAt ? " · " + leftText(now.readyAt) + " left" : ""} · ${name}`;
+  return now.readyAt ? `Next ready in ${leftText(now.readyAt)} · ${name}` : name || null;
+}
 function coreLine() {
   const h = new Date().getHours(), hi = h < 5 ? "Working late, boss." : h < 12 ? "Good morning, boss." : h < 19 ? "Good afternoon, boss." : "Good evening, boss.";
   const list = AV.list || [], working = list.filter(v => v.status === "working" || v.status === "queued").length;
@@ -5106,7 +5132,7 @@ function drawCore() {
     sub(ro(aiNameText(), D.studio?.url ? "Online" : "Offline", "#studio", !!D.studio?.url), D.studio?.url ? "Claude on your Mac" : "Connect it in Settings"),
     sub(ro("Systems", mins <= every * 2 + 10 ? "Online" : "Behind", null, mins <= every * 2 + 10), "Updated " + (mins < 90 ? mins + " min" : Math.round(mins / 60) + " h") + " ago"),
     sub(ro("Mac GPU · 3D", gpuOn ? (gpu.busy ? "Rendering" : "Online") : "Offline", "#hub", gpuOn), gpuOn ? gpu.device || null : null),
-    sub(ro("Render queue", queue.length ? `${queue.length} in line` : "Empty", "#hub"), queue.length ? queue.map(v => v.title || v.topic || "").filter(Boolean).slice(0, 2).join(" · ") || null : "Nothing waiting"));
+    sub(ro("Render queue", queue.length ? `${queue.length} in line` : "Empty", "#hub"), queueLine(queue)));
   for (const c of D.channels.slice(0, 4)) {
     const pts = series(c.id), last = pts[pts.length - 1], d = change(pts, DAY);
     const a = ro(plat(c.platform).label + " · " + (c.platform === "youtube" ? "subs" : "followers"), last ? compact(last.followers) : "—", "#home");
