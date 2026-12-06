@@ -65,8 +65,23 @@ if (ttKey && config.siteUrl) {
     .replace("<title>Connected</title>", "<title>Connect TikTok</title>")
     .replace(/<main>[\s\S]*<\/main>/, () => `<main><h1>Connect TikTok</h1><p>Sign in with TikTok and allow access. Try option 1 first; if TikTok says "scope", go back and try the next one. You'll land on a page that says "Almost done": copy its whole address and save it as the <code>TIKTOK_AUTH_CODE</code> secret.</p>${list}</main>`));
 }
+// YouTube Analytics sign-in (Google OAuth, read-only). The client ID is public; it only identifies the app.
+const gId = config.googleClientId || process.env.GOOGLE_CLIENT_ID;
+if (config.siteUrl) {
+  const tpl = readFileSync(path.join(ROOT, "src", "callback.html"), "utf8");
+  writeFileSync(path.join(SITE, "yt-callback.html"), tpl.replace(/<main>[\s\S]*<\/main>/, () => `<main><h1>Almost done</h1><p>Copy the <strong>whole address</strong> of this page from your browser's address bar and save it as the <code>YOUTUBE_AUTH_CODE</code> secret on GitHub within a few minutes. Your stats connect on the next update.</p></main>`));
+  if (gId) {
+    const link = "https://accounts.google.com/o/oauth2/v2/auth?" + new URLSearchParams({
+      client_id: gId, response_type: "code", access_type: "offline", prompt: "consent", include_granted_scopes: "true",
+      scope: "https://www.googleapis.com/auth/yt-analytics.readonly https://www.googleapis.com/auth/youtube.readonly",
+      redirect_uri: new URL("yt-callback.html", config.siteUrl).href
+    });
+    writeFileSync(path.join(SITE, "connect-youtube.html"), tpl.replace("<title>Connected</title>", "<title>Connect YouTube Analytics</title>")
+      .replace(/<main>[\s\S]*<\/main>/, () => `<main><h1>Connect YouTube Analytics</h1><p>Sign in with the Google account that owns the channel and allow read-only access. If Google warns the app isn't verified, tap <strong>Advanced → Go to the app</strong> (it's your own app). You'll land on a page that says "Almost done": copy its whole address and save it as the <code>YOUTUBE_AUTH_CODE</code> secret.</p><p><a href="${link.replace(/&/g, "&amp;")}">Sign in with Google</a></p></main>`));
+  }
+}
 // GitHub Pages serves the repo root (index.html there redirects to docs/): public pages that other
 // sites link to (TikTok/Meta login, legal pages) must also live at the root, with their exact address
-if (!process.env.OUT_DIR) for (const f of ["callback.html", "privacy.html", "terms.html", "connect-tiktok.html"])
+if (!process.env.OUT_DIR) for (const f of ["callback.html", "privacy.html", "terms.html", "connect-tiktok.html", "yt-callback.html", "connect-youtube.html"])
   if (existsSync(path.join(SITE, f))) copyFileSync(path.join(SITE, f), path.join(ROOT, f));
 console.log(`Built ${path.relative(ROOT, SITE)}/index.html (${(html.length / 1024).toFixed(0)} KB, encrypted)`);

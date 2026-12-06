@@ -63,7 +63,32 @@ def reset():
     return bpy.context.scene
 
 
+FLAT = False   # 2D look: flat colors, dark outlines, front camera (set from plan["style"] == "flat")
+
+
+def flat_material(name, color, strength=1.0, outline=False):
+    """Flat 2D color (emission only, so the hex shows exactly). outline=True: the back faces of an inverted hull."""
+    m = bpy.data.materials.new(name); m.use_nodes = True
+    nt = m.node_tree; nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial"); em = nt.nodes.new("ShaderNodeEmission"); em.name = "flat"
+    em.inputs["Color"].default_value = hexcol(color); em.inputs["Strength"].default_value = strength
+    if outline:
+        geo = nt.nodes.new("ShaderNodeNewGeometry"); tr = nt.nodes.new("ShaderNodeBsdfTransparent"); mix = nt.nodes.new("ShaderNodeMixShader")
+        nt.links.new(geo.outputs["Backfacing"], mix.inputs[0]); nt.links.new(em.outputs[0], mix.inputs[1]); nt.links.new(tr.outputs[0], mix.inputs[2])
+        nt.links.new(mix.outputs[0], out.inputs["Surface"])
+    else:
+        nt.links.new(em.outputs[0], out.inputs["Surface"])
+    return m
+
+
+def glow_input(mat):
+    n = mat.node_tree.nodes
+    return n["flat"].inputs["Strength"] if "flat" in n else n["Principled BSDF"].inputs["Emission Strength"]
+
+
 def material(name, color, kind, palette):
+    if FLAT:
+        return flat_material(name, color, 1.25 if kind == "glow" else 1.0)
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     nt = m.node_tree; b = nt.nodes.get("Principled BSDF")
@@ -132,6 +157,10 @@ def add_shape(o, palette):
         s = max(sx, sy, sz)
         ob.scale = (s, s, s)
     ob.data.materials.append(material(o["id"] + "_m", o.get("color", palette["accent"]), o["material"], palette))
+    if FLAT and shape != "plane":   # cartoon outline: a slightly bigger, inside-out copy whose back shows as a dark line
+        ob.data.materials.append(flat_material(o["id"] + "_line", palette.get("line", "#0b0d18"), 1.0, outline=True))
+        sol = ob.modifiers.new("outline", "SOLIDIFY"); sol.thickness = -max(0.012, min(o["size"]) * 0.05); sol.offset = 1
+        sol.use_flip_normals = True; sol.material_offset = 1
     ob.location = o["pos"]
     ob.rotation_euler = Euler([math.radians(a) for a in o["rot"]])
     return ob
@@ -141,6 +170,8 @@ def world_and_lights(scene, palette):
     world = bpy.data.worlds.new("w"); scene.world = world; world.use_nodes = True
     bg = world.node_tree.nodes["Background"]
     bg.inputs["Color"].default_value = hexcol(palette["bg"]); bg.inputs["Strength"].default_value = 1.0
+    if FLAT:   # 2D: just the flat background color, no floor or lights (every color is exact)
+        return
     # Floor that curves up into a backdrop (no visible horizon)
     bpy.ops.mesh.primitive_plane_add(size=60, location=(0, 0, 0))
     floor = bpy.context.object; floor.name = "floor"
@@ -188,6 +219,8 @@ def build(plan, out_dir, preview=False):
     scene = reset()
     fps = int(plan.get("fps", 30))
     W, H = int(plan.get("width", 1080)), int(plan.get("height", 1920))
+    global FLAT
+    FLAT = plan.get("style") == "flat"
     pal = {"bg": "#14182a", "floor": "#1d2236", "accent": "#ff4d6d", **(plan.get("palette") or {})}
     scene.render.fps = fps; scene.render.resolution_x = W; scene.render.resolution_y = H; scene.render.resolution_percentage = 100
     scene.render.engine = "CYCLES"
@@ -198,7 +231,8 @@ def build(plan, out_dir, preview=False):
     scene.cycles.use_adaptive_sampling = True; scene.cycles.adaptive_threshold = 0.02
     scene.cycles.max_bounces = 6; scene.cycles.transmission_bounces = 6; scene.cycles.glossy_bounces = 3
     scene.render.use_persistent_data = True
-    scene.view_settings.view_transform = "AgX"; scene.view_settings.look = "AgX - Punchy"
+    if FLAT: scene.view_settings.view_transform = "Standard"
+    else: scene.view_settings.view_transform = "AgX"; scene.view_settings.look = "AgX - Punchy"
     scene.render.image_settings.file_format = "JPEG"; scene.render.image_settings.quality = 94; scene.render.image_settings.color_mode = "RGB"
     scene.render.film_transparent = False
 
@@ -246,6 +280,7 @@ def build(plan, out_dir, preview=False):
     cam = bpy.data.objects.new("cam", cam_data); scene.collection.objects.link(cam); scene.camera = cam
     tc = cam.constraints.new("TRACK_TO"); tc.target = look; tc.track_axis = "TRACK_NEGATIVE_Z"; tc.up_axis = "UP_Y"
     hfov = 2 * math.atan((36 * W / H) / 2 / cam_data.lens)
+    if FLAT: cam_data.type = "ORTHO"; cam_data.clip_end = 200
 
     az0 = -35.0
     for i, (sh, a) in enumerate(zip(shots, starts)):
@@ -290,8 +325,16 @@ def build(plan, out_dir, preview=False):
         elif kind == "top": e0, e1, a0, a1 = 62, 72, az - 15, az + 15
         elif kind == "low": e0, e1, z0, z1 = 6, 12, 1.1, 0.95
         elif kind == "side": a0, a1 = 75, 95
+        if FLAT:   # 2D: straight-on camera; push/pull zoom, others drift sideways a little
+            base = 2 * r * 1.2 / (W / H)
+            z0, z1 = {"push": (1.25, 0.9), "pull": (0.9, 1.25)}.get(kind, (1.05, 1.0))
+            a0, a1 = {"orbit": (-6, 6), "side": (6, -6)}.get(kind, (0, 0)); e0 = e1 = 70 if kind == "top" else 4
+            cam_data.ortho_scale = base
+            for fr, zz in ((a, z0), (b, z1)):
+                cam_data.ortho_scale = base * zz; cam_data.keyframe_insert("ortho_scale", frame=fr)
+            dist = 30
         for fr, zz, aa, ee in ((a, z0, a0, e0), (b, z1, a1, e1)):
-            d = dist * zz; ar, er = math.radians(aa), math.radians(ee)
+            d = (dist if FLAT else dist * zz); ar, er = math.radians(aa), math.radians(ee)
             key_transform(cam, fr, loc=(c.x + d * math.sin(ar) * math.cos(er), c.y - d * math.cos(ar) * math.cos(er), max(0.25, c.z + d * math.sin(er))))
             key_transform(look, fr, loc=c.copy())
         # Highlight: the arrow points at it from the side (as seen from the camera) and it glows
@@ -311,10 +354,9 @@ def build(plan, out_dir, preview=False):
             key_transform_q(tip, at(0.75), loc=gap(0.12), rot=q, scale=(size,) * 3)
             key_transform_q(tip, at(0.92), loc=gap(0.0), rot=q, scale=(size,) * 3)
             key_transform_q(tip, b, loc=gap(0.0), rot=q, scale=(0.0001,) * 3)
-            bsdf = objs[hl].active_material.node_tree.nodes["Principled BSDF"]
-            es = bsdf.inputs["Emission Strength"]; base = es.default_value
+            es = glow_input(objs[hl].data.materials[0]); base = es.default_value
             es.default_value = base; es.keyframe_insert("default_value", frame=a)
-            es.default_value = base + 1.2; es.keyframe_insert("default_value", frame=at(0.4))
+            es.default_value = base + (0.6 if FLAT else 1.2); es.keyframe_insert("default_value", frame=at(0.4))
             es.default_value = base; es.keyframe_insert("default_value", frame=b)
 
     # Smooth moves inside a shot, hard cuts between shots
@@ -323,7 +365,8 @@ def build(plan, out_dir, preview=False):
         if ad and ad.action:
             for fc in fcurves_of(ad.action):
                 for kp in fc.keyframe_points: kp.interpolation = "BEZIER"; kp.easing = "AUTO"
-    for fc in fcurves_of(cam.animation_data.action) + fcurves_of(look.animation_data.action):
+    zoom = fcurves_of(cam_data.animation_data.action) if cam_data.animation_data and cam_data.animation_data.action else []
+    for fc in fcurves_of(cam.animation_data.action) + fcurves_of(look.animation_data.action) + zoom:
         for kp in fc.keyframe_points:
             kp.handle_left_type = kp.handle_right_type = "AUTO_CLAMPED"
         pts = fc.keyframe_points

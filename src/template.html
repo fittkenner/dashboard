@@ -161,6 +161,7 @@
   .meter-row .note b { color: #e9d5ff; }
   .over { color: #f9a8d4 !important; }
   .avseg { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+  #av-look { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
   .avopt { text-align: left; display: grid; gap: 2px; padding: 12px; border-radius: 16px; cursor: pointer; color: inherit; font: inherit; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.1); transition: all .2s; }
   .avopt span { font-size: 12px; color: var(--text-2); }
   .avopt.on { background: linear-gradient(135deg, rgba(168,85,247,.35), rgba(236,72,153,.18)); border-color: rgba(216,180,254,.6); box-shadow: 0 0 22px rgba(168,85,247,.3); }
@@ -653,7 +654,8 @@
   .an-dlg { width: min(760px, calc(100vw - 20px)); max-height: calc(100dvh - 30px); padding: 0; border-radius: 26px; color: var(--text); border: 1px solid rgba(255,255,255,.2);
     background: linear-gradient(160deg, rgba(40,34,90,.92), rgba(10,10,28,.95)); box-shadow: 0 30px 80px rgba(0,0,0,.6), 0 0 60px rgba(94,231,255,.15); }
   .an-dlg::backdrop { background: rgba(3,3,12,.6); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
-  #an-body { padding: 18px; display: grid; gap: 14px; }
+  #an-body, #vs-body { padding: 18px; display: grid; gap: 14px; } .vs-dlg { width: min(980px, calc(100vw - 20px)); }
+  #vs-body .an-head a { font-weight: 700; color: var(--text); }
   .an-head { display: flex; gap: 12px; align-items: center; } .an-head .grow { flex: 1; min-width: 0; } .an-head img { width: 64px; height: 64px; object-fit: cover; border-radius: 14px; }
   .an-wait { padding: 30px 10px; text-align: center; font-family: var(--mono); color: var(--cy); animation: blink 1.6s ease-in-out infinite; }
   .an-top { display: grid; grid-template-columns: auto 1fr; gap: 16px; align-items: center; }
@@ -677,6 +679,34 @@
   #autopsy > *, #autopsy .an-sec, .an-cols > * { min-width: 0; } #autopsy .row { flex-wrap: wrap; } #autopsy .row .note { flex-basis: 100%; }
   #autopsy { display: grid; gap: 14px; } .an-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
   @media (max-width: 520px) { .an-top { grid-template-columns: 1fr; } }
+  /* ───── Stats ───── */
+  #stats-body { display: grid; gap: 14px; } #stats-body > *, .st-grid > * { min-width: 0; }
+  .st-filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; } .st-filters select { max-width: 100%; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+  .kpi { padding: 12px 14px; border-radius: 16px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.09); min-width: 0; }
+  .kpi small { display: block; font: 600 10px/1.2 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--text-2); }
+  .kpi b { display: block; font: 750 24px/1.2 var(--mono); margin-top: 6px; overflow-wrap: anywhere; }
+  .kpi span { display: block; font-size: 12px; color: var(--text-2); margin-top: 2px; }
+  .st-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); gap: 14px; }
+  .st-card { display: grid; gap: 8px; align-content: start; }
+  .st-h { margin: 0; font: 700 11px/1.2 var(--mono); letter-spacing: .22em; text-transform: uppercase; color: var(--cy); } .st-sub { margin-top: 10px; }
+  .st-t { display: block; max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+  tr.click { cursor: pointer; } tr.click:hover td { background: rgba(255,255,255,.03); }
+  .pk { display: grid; grid-template-columns: 30px repeat(24, minmax(0, 1fr)); gap: 2px; font-size: 10px; margin-top: 4px; }
+  .pk .hl { color: var(--text-2); text-align: center; align-self: center; white-space: nowrap; }
+  .pk .pc { height: 20px; border-radius: 4px; background: color-mix(in srgb, var(--cy) calc(var(--v) * 100%), rgba(255,255,255,.05)); }
+  .pk .pc.na { background: repeating-linear-gradient(135deg, rgba(255,255,255,.07) 0 2px, transparent 2px 5px); }
+  .pk .pc:hover { outline: 2px solid var(--text); outline-offset: -1px; }
+  .pk-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 11px; color: var(--text-2); margin-top: 8px; }
+  .pk-legend i { flex: 0 1 140px; width: 140px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, rgba(255,255,255,.05), var(--cy)); } .pk-na { margin-left: auto; }
+  .hbars { display: grid; gap: 4px; }
+  .hb { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(60px, 2fr) auto; gap: 10px; align-items: center; font: inherit; font-size: 13px; color: inherit; text-align: left; width: 100%; padding: 5px 6px; border: 0; border-radius: 8px; background: none; }
+  .hb .lb { display: flex; gap: 6px; align-items: center; min-width: 0; } .hb .lb > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hb .hb-tr { height: 10px; border-radius: 0 5px 5px 0; background: rgba(255,255,255,.05); overflow: hidden; } .hb .hb-tr > i { display: block; height: 100%; border-radius: 0 4px 4px 0; background: var(--c); min-width: 2px; }
+  .hb .vl { font-size: 12px; text-align: right; white-space: nowrap; }
+  .hb.click { cursor: pointer; } .hb.click:hover { background: rgba(255,255,255,.05); }
+  .ya-steps { display: grid; gap: 8px; } .ya-step { padding: 10px 12px; border-radius: 14px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); overflow-wrap: anywhere; }
+  @media (max-width: 520px) { .hb { grid-template-columns: minmax(0, 1fr) auto; row-gap: 4px; } .hb .hb-tr { grid-column: 1 / -1; grid-row: 2; } .pk { gap: 1px; grid-template-columns: 26px repeat(24, minmax(0, 1fr)); } .pk .pc { height: 16px; border-radius: 2px; } .pk .hl { font-size: 9px; } .kpi b { font-size: 20px; } }
 </style>
 </head>
 <body>
@@ -715,6 +745,7 @@
 
   <nav class="views" aria-label="Sections">
     <a href="#home" id="nav-home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Home</a>
+    <a href="#analytics" id="nav-analytics"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Stats</a>
     <a href="#hub" id="nav-hub"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="m3 7 3-4h4l-3 4m6 0 3-4h4l-3 4"/></svg>Video Hub</a>
     <a href="#trending" id="nav-trending"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg>Trending</a>
     <a href="#studio" id="nav-studio"><span id="nav-ai-icon"></span><span id="nav-ai-label">AI</span></a>
@@ -793,6 +824,11 @@
     </div>
   </div>
 
+  <div id="view-analytics" hidden>
+    <h2>Stats</h2>
+    <div id="stats-body"></div>
+  </div>
+
   <div id="view-hub" hidden>
     <div class="card studio-off needs-studio" hidden></div>
     <div class="has-studio">
@@ -810,6 +846,7 @@
             </div>
             <div class="avseg" id="av-look" role="radiogroup" aria-label="Look">
               <button class="avopt on" data-v="pixel" role="radio"><b>👾 Pixel Pro</b><span>Made in the cloud · your computer can be off</span></button>
+              <button class="avopt" data-v="2d" role="radio"><b>✏️ 2D Pro</b><span>Flat cartoon animation · cloud, computer can be off</span></button>
               <button class="avopt" data-v="3d" role="radio"><b>🧊 3D Pro · Blender</b><span id="av-gpu">Rendered on your Mac's GPU</span></button>
             </div>
             <textarea id="av-notes" rows="2" placeholder="Notes for the script (optional): facts to include, who it's for, ending…" aria-label="Notes"></textarea>
@@ -942,6 +979,7 @@
   <footer>Data is encrypted in this page and only opens with your password.</footer>
 </main>
 <dialog id="an-dlg" class="an-dlg" aria-label="Video analysis"><div id="an-body"></div></dialog>
+<dialog id="vs-dlg" class="an-dlg vs-dlg" aria-label="Post stats"><div id="vs-body"></div></dialog>
 <div id="tip" role="status" hidden></div>
 
 <script>
@@ -1100,11 +1138,11 @@ function chartBox(draw, rows, headers) {
 const PAD = { l: 44, r: 10, t: 10, b: 22 };
 
 // A single-series line over time (followers). Not a zero-based area: a line can start where the data starts.
-function lineChart(pts, color, label) {
+function lineChart(pts, color, label, key = "followers") {
   if (pts.length < 2) return el("div", "empty", pts.length ? "One snapshot so far — the line appears after the next update." : "No data yet.");
   const draw = W => {
     const H = 150, iw = W - PAD.l - PAD.r, ih = H - PAD.t - PAD.b;
-    const t0 = pts[0].t, t1 = pts[pts.length - 1].t, vs = pts.map(p => p.followers);
+    const t0 = pts[0].t, t1 = pts[pts.length - 1].t, vs = pts.map(p => p[key]);
     const ticks = niceTicks(Math.min(...vs), Math.max(...vs), 3), y0 = ticks[0], y1 = ticks[ticks.length - 1];
     const X = t => PAD.l + (t1 === t0 ? iw / 2 : (t - t0) / (t1 - t0) * iw), Y = v => PAD.t + ih - (v - y0) / (y1 - y0 || 1) * ih;
     const s = sv("svg", { width: W, height: H, role: "img", "aria-label": `${label}: ${compact(vs[0])} to ${compact(vs[vs.length - 1])}` });
@@ -1113,9 +1151,9 @@ function lineChart(pts, color, label) {
       const tx = sv("text", { x: PAD.l - 8, y: Y(v) + 4, "text-anchor": "end" }); tx.textContent = compact(v); s.append(tx);
     }
     for (const [t, a] of [[t0, "start"], [t1, "end"]]) { const tx = sv("text", { x: X(t), y: H - 4, "text-anchor": a }); tx.textContent = shortDate(t); s.append(tx); }
-    s.append(sv("path", { d: pts.map((p, i) => (i ? "L" : "M") + X(p.t).toFixed(1) + " " + Y(p.followers).toFixed(1)).join(""), fill: "none", stroke: color, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }));
+    s.append(sv("path", { d: pts.map((p, i) => (i ? "L" : "M") + X(p.t).toFixed(1) + " " + Y(p[key]).toFixed(1)).join(""), fill: "none", stroke: color, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }));
     const last = pts[pts.length - 1];
-    s.append(sv("circle", { cx: X(last.t), cy: Y(last.followers), r: 4, fill: color, stroke: "var(--surface)", "stroke-width": 2 }));
+    s.append(sv("circle", { cx: X(last.t), cy: Y(last[key]), r: 4, fill: color, stroke: "var(--surface)", "stroke-width": 2 }));
     // Hover layer: crosshair + marker + tooltip, hit area is the whole plot
     const cross = sv("line", { y1: PAD.t, y2: PAD.t + ih, stroke: "var(--text-2)", "stroke-width": 1, "stroke-dasharray": "3 3", visibility: "hidden" });
     const dot = sv("circle", { r: 5, fill: color, stroke: "var(--surface)", "stroke-width": 2, visibility: "hidden" });
@@ -1124,26 +1162,26 @@ function lineChart(pts, color, label) {
     const move = e => {
       const r = s.getBoundingClientRect(), t = t0 + (e.clientX - r.left - PAD.l) / iw * (t1 - t0);
       let p = pts[0]; for (const q of pts) if (Math.abs(q.t - t) < Math.abs(p.t - t)) p = q;
-      const x = X(p.t), y = Y(p.followers);
+      const x = X(p.t), y = Y(p[key]);
       cross.setAttribute("x1", x); cross.setAttribute("x2", x); dot.setAttribute("cx", x); dot.setAttribute("cy", y);
       cross.setAttribute("visibility", "visible"); dot.setAttribute("visibility", "visible");
-      showTip(r.left + x, r.top + y, dateTime(p.t), exactFmt(p.followers) + " " + label);
+      showTip(r.left + x, r.top + y, dateTime(p.t), exactFmt(p[key]) + " " + label);
     };
     const leave = () => { cross.setAttribute("visibility", "hidden"); dot.setAttribute("visibility", "hidden"); hideTip(); };
     hit.addEventListener("pointermove", move); hit.addEventListener("pointerdown", move); hit.addEventListener("pointerleave", leave);
     return s;
   };
-  return chartBox(draw, pts.map(p => [dateTime(p.t), exactFmt(p.followers)]), ["Time", label]);
+  return chartBox(draw, pts.map(p => [dateTime(p.t), exactFmt(p[key])]), ["Time", label]);
 }
 
 // Daily gains: zero-based bars, rounded data end, 2px gaps
-function barChart(days, color, label) {
-  if (!days.length) return el("div", "empty", "Needs at least two days of snapshots.");
+function barChart(days, color, label, o = {}) {
+  if (!days.length) return el("div", "empty", o.empty || "Needs at least two days of snapshots.");
   const draw = W => {
-    const H = 200, iw = W - PAD.l - PAD.r, ih = H - PAD.t - PAD.b, vs = days.map(d => d.v);
+    const H = o.h || 200, iw = W - PAD.l - PAD.r, ih = H - PAD.t - PAD.b, vs = days.map(d => d.v);
     const ticks = niceTicks(Math.min(0, ...vs), Math.max(0, ...vs), 4), y0 = ticks[0], y1 = ticks[ticks.length - 1];
     const Y = v => PAD.t + ih - (v - y0) / (y1 - y0 || 1) * ih, slot = iw / days.length, bw = Math.max(1, Math.min(28, slot - 2));
-    const s = sv("svg", { width: W, height: H, role: "img", "aria-label": `${label} per day` });
+    const s = sv("svg", { width: W, height: H, role: "img", "aria-label": `${label} ${o.per || "per day"}` });
     for (const v of ticks) {
       s.append(sv("line", { x1: PAD.l, x2: W - PAD.r, y1: Y(v), y2: Y(v), stroke: v === 0 ? "var(--axis)" : "var(--grid)", "stroke-width": 1 }));
       const tx = sv("text", { x: PAD.l - 8, y: Y(v) + 4, "text-anchor": "end" }); tx.textContent = compact(v); s.append(tx);
@@ -1158,15 +1196,15 @@ function barChart(days, color, label) {
         : `M${x} ${yb}V${yb + h - r}Q${x} ${yb + h} ${x + r} ${yb + h}H${x + bw - r}Q${x + bw} ${yb + h} ${x + bw} ${yb + h - r}V${yb}Z`;
       const bar = sv("path", { d: path, fill: color });
       const hit = sv("rect", { x: PAD.l + i * slot, y: PAD.t, width: slot, height: ih, fill: "transparent" });
-      const on = () => { bar.setAttribute("opacity", ".75"); const b = s.getBoundingClientRect(); showTip(b.left + x + bw / 2, b.top + (up ? top : yb + h), fmtDate(d.t, { weekday: "short", month: "short", day: "numeric" }) + (dayKey(d.t) === dayKey(Date.now()) ? " (so far)" : ""), (d.v > 0 ? "+" : "") + exactFmt(d.v) + " " + label); };
+      const on = () => { bar.setAttribute("opacity", ".75"); const b = s.getBoundingClientRect(); showTip(b.left + x + bw / 2, b.top + (up ? top : yb + h), o.tip ? o.tip(d) : fmtDate(d.t, { weekday: "short", month: "short", day: "numeric" }) + (dayKey(d.t) === dayKey(Date.now()) ? " (so far)" : ""), (o.plain ? "" : d.v > 0 ? "+" : "") + exactFmt(d.v) + " " + label); };
       const off = () => { bar.removeAttribute("opacity"); hideTip(); };
       hit.addEventListener("pointerenter", on); hit.addEventListener("pointerdown", on); hit.addEventListener("pointerleave", off);
       s.append(bar, hit);
-      if (i % every === 0) { const tx = sv("text", { x: x + bw / 2, y: H - 4, "text-anchor": "middle" }); tx.textContent = shortDate(d.t); s.append(tx); }
+      if (i % every === 0) { const tx = sv("text", { x: x + bw / 2, y: H - 4, "text-anchor": "middle" }); tx.textContent = o.tick ? o.tick(d) : shortDate(d.t); s.append(tx); }
     });
     return s;
   };
-  return chartBox(draw, days.map(d => [shortDate(d.t), (d.v > 0 ? "+" : "") + exactFmt(d.v)]), ["Day", "New " + label]);
+  return chartBox(draw, days.map(d => [o.row ? o.row(d) : shortDate(d.t), (o.plain ? "" : d.v > 0 ? "+" : "") + exactFmt(d.v)]), [o.head || "Day", o.col || "New " + label]);
 }
 
 // ───────── Pieces ─────────
@@ -1278,11 +1316,11 @@ function drawVideos() {
   $("videos-sec").hidden = !rows.length;
   if (!rows.length) return;
   rows.sort((a, b) => ((a[VSORT.key] ?? -Infinity) - (b[VSORT.key] ?? -Infinity)) * VSORT.dir);
-  const cols = [["title", "Post"], ["published", "Published"], ["views", "Views"], ["last24", "Last 24 h"], ["likes", "Likes"], ["comments", "Comments"], ["ratio", "Vs. typical"], ["grade", "Alfred"]]; const tipRatio = "Compared with this channel's median post (views; likes on Instagram)";
+  const cols = [["title", "Post"], ["published", "Published"], ["views", "Views"], ["last24", "Last 24 h"], ["likes", "Likes"], ["comments", "Comments"], ["ratio", "Vs. typical"], ["stats", "Stats"], ["grade", "Alfred"]]; const tipRatio = "Compared with this channel's median post (views; likes on Instagram)";
   const t = el("table"), hr = el("tr");
   for (const [k, label] of cols) {
     const th = el("th");
-    if (k === "title" || k === "grade") th.textContent = label;
+    if (k === "title" || k === "grade" || k === "stats") th.textContent = label;
     else {
       const b = el("button", null, label + (VSORT.key === k ? (VSORT.dir < 0 ? " ↓" : " ↑") : ""));
       if (k === "ratio") b.title = tipRatio;
@@ -1307,6 +1345,7 @@ function drawVideos() {
     const r = el("td");
     if (v.ratio != null) r.append(el("span", "badge" + (v.ratio >= 1.5 ? "" : " low"), (v.ratio >= 1.5 ? "▲ " : "") + v.ratio.toFixed(1) + "×"));
     tr.append(r);
+    const st = el("td"), sb = el("button", "btn ibtn", "📊"); sb.type = "button"; sb.title = "Full stats for this post"; sb.setAttribute("aria-label", "Full stats for " + v.title); sb.addEventListener("click", () => openVideoStats(v)); st.append(sb); tr.append(st);
     const ga = el("td"); ga.append(gradeButton(v)); tr.append(ga);
     tb.append(tr);
   }
@@ -1670,7 +1709,7 @@ function videoCard(v) {
 }
 function drawVideos2() {
   const head = $("av-head"), who = el("div");
-  who.append(el("strong", null, `${aiNameText()}'s video studio`), el("div", "note", "Script first, then 👾 Pixel Pro (cloud, computer can be off) or 🧊 3D Pro (your Mac's GPU). Video + voice, video only or voice only."));
+  who.append(el("strong", null, `${aiNameText()}'s video studio`), el("div", "note", "Script first, then 👾 Pixel Pro or ✏️ 2D Pro (cloud, computer can be off) or 🧊 3D Pro (your Mac's GPU). Video + voice, video only or voice only."));
   head.replaceChildren(virusAvatar(44), who);
   const list = $("av-list"); list.replaceChildren(...(AV.list || []).map(videoCard));
 }
@@ -1726,7 +1765,7 @@ function avSummary() {
   const fv = typeof D !== "undefined" && D?.settings?.freeVoice;
   $("av-free-name").textContent = fv ? "Free voice · " + cap(fv) : "Free voice";
   $("av-capt").checked = AVD.captions; $("av-capt").disabled = m === "voice"; $("av-music").checked = AVD.music;
-  $("av-sum").textContent = `${AVD.look === "3d" ? "🧊 3D Pro" : "👾 Pixel Pro"} · ${AVD.scenes.length} scenes, about ${Math.round(w / 2.5)} s · ${m === "voice" ? "mp3" : "9:16 video"}${m === "video" ? "" : " · " + (AVD.voice === "mark" ? "Mark" : "free voice")}`;
+  $("av-sum").textContent = `${AVD.look === "3d" ? "🧊 3D Pro" : AVD.look === "2d" ? "✏️ 2D Pro" : "👾 Pixel Pro"} · ${AVD.scenes.length} scenes, about ${Math.round(w / 2.5)} s · ${m === "voice" ? "mp3" : "9:16 video"}${m === "video" ? "" : " · " + (AVD.voice === "mark" ? "Mark" : "free voice")}`;
   $("av-go").textContent = m === "voice" ? "🎙️ Make the voice" : "🎬 Make the video";
 }
 async function avWrite(btn) {
@@ -1988,8 +2027,379 @@ $("buddy-who").addEventListener("click", () => { location.hash = "#studio"; });
 $("buddy-say").addEventListener("click", () => { $("buddy-say").classList.remove("on"); });
 addEventListener("hashchange", () => { if (D) drawBuddy(); });
 setTimeout(() => { buddySay(); setInterval(buddySay, 22000); }, 2500);
+// ───────── Stats: views, likes, followers, peak hours and where followers came from ─────────
+// Every update saves a snapshot of each post's views/likes/comments and each channel's followers.
+// The gain between two snapshots is spread evenly over the hours between them, so per-hour numbers,
+// peak hours and the follower estimate all come from the same hourly buckets.
+const STATS = { ch: PREF.sch || "all", range: PREF.srange || "7", heat: "views" };
+const SRANGES = [["2", "48H"], ["7", "7D"], ["30", "30D"], ["90", "90D"]];
+const hourLabel = (h, short) => short ? (h % 12 || 12) + (h < 12 ? "a" : "p") : `${h % 12 || 12} ${h < 12 ? "AM" : "PM"}`;
+const HINFO = new Map();
+function hourInfo(h) {
+  let r = HINFO.get(h); if (r) return r;
+  hourInfo.f ||= new Intl.DateTimeFormat("en-US", { timeZone: TZ, weekday: "short", hour: "numeric", hourCycle: "h23" });
+  const parts = Object.fromEntries(hourInfo.f.formatToParts(h * HOUR).map(x => [x.type, x.value]));
+  r = { d: DAYN.indexOf(parts.weekday), hr: (+parts.hour) % 24, day: dayKey(h * HOUR) };
+  HINFO.set(h, r); return r;
+}
+// Hands `amt` out over the clock hours between t0 and t1, in proportion to the time spent in each
+function spread(t0, t1, amt, add) {
+  if (!amt || !(t1 > t0)) return;
+  const h0 = Math.floor(t0 / HOUR), h1 = Math.floor((t1 - 1) / HOUR);
+  if (h0 === h1) return add(h0, amt);
+  for (let h = h0; h <= h1; h++) add(h, amt * (Math.min(t1, (h + 1) * HOUR) - Math.max(t0, h * HOUR)) / (t1 - t0));
+}
+// One post's gains per hour. A post first seen soon after it went up starts from zero at its publish time,
+// so the views it got before the first snapshot still count.
+function postGains(v, add) {
+  let h = (v.hist || []).filter(x => x.t).sort((a, b) => a.t - b.t);
+  if (v.published && h.length && h[0].t > v.published && h[0].t - v.published < 2 * DAY) h = [{ t: v.published, views: 0, likes: 0, comments: 0 }, ...h];
+  for (let i = 1; i < h.length; i++) {
+    const a = h[i - 1], b = h[i];
+    if (b.t - a.t > 14 * DAY) continue;
+    for (const k of ["views", "likes", "comments"]) if (a[k] != null && b[k] != null) spread(a.t, b.t, Math.max(0, b[k] - a[k]), (hr, x) => add(hr, k, x));
+  }
+}
+const SCACHE = new Map();
+function statsData(chs, since) {
+  const key = chs.map(c => c.id).join() + "|" + since + "|" + D.generatedAt;
+  if (SCACHE.has(key)) return SCACHE.get(key);
+  const hours = new Map(), posts = [], other = { followers: 0 };
+  const bump = (h, k, x) => { let o = hours.get(h); if (!o) hours.set(h, o = { views: 0, likes: 0, comments: 0, followers: 0 }); o[k] += x; };
+  for (const c of chs) {
+    const fol = new Map(), weight = new Map(), mine = [], pts = series(c.id);
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1], b = pts[i];
+      if (b.t - a.t <= 14 * DAY) spread(a.t, b.t, b.followers - a.followers, (h, x) => { if (h * HOUR < since) return; fol.set(h, (fol.get(h) || 0) + x); bump(h, "followers", x); });
+    }
+    const vids = D.videos?.[c.id] || [], wk = vids.some(v => v.views != null) ? "views" : "likes";
+    for (const v of vids) {
+      const p = { v, channel: c, views: 0, likes: 0, comments: 0, followers: 0, w: new Map() };
+      postGains(v, (h, k, x) => { if (h * HOUR < since) return; p[k] += x; bump(h, k, x); if (k === wk) p.w.set(h, (p.w.get(h) || 0) + x); });
+      for (const [h, x] of p.w) weight.set(h, (weight.get(h) || 0) + x);
+      posts.push(p); mine.push(p);
+    }
+    // Followers gained in an hour go to the posts that were getting views that hour, in proportion.
+    // Hours with new followers but no tracked post moving = profile visits, search or older posts.
+    for (const [h, f] of fol) {
+      if (f <= 0) continue;
+      const W = weight.get(h) || 0;
+      if (!W) { other.followers += f; continue; }
+      for (const p of mine) { const x = p.w.get(h); if (x) p.followers += f * x / W; }
+    }
+  }
+  const out = { hours, posts, other, since };
+  SCACHE.set(key, out); if (SCACHE.size > 30) SCACHE.delete(SCACHE.keys().next().value);
+  return out;
+}
+const ya = () => D.ytAnalytics || null;
+const yaVideo = v => v.channel?.platform === "youtube" && ya()?.connected ? (ya().videos || []).find(x => x.video === v.id) || null : null;
+
+function kpi(label, value, sub, title) {
+  const k = el("div", "kpi"); k.append(el("small", null, label), el("b", "num", value));
+  if (sub) k.append(el("span", null, sub));
+  if (title) k.title = title;
+  return k;
+}
+// Ranked horizontal bars: magnitude only, one color, value always printed
+function hbars(items, color, fmt = compact, onClick) {
+  const wrap = el("div", "hbars"), max = Math.max(1e-9, ...items.map(i => i.v));
+  for (const it of items) {
+    const r = el(onClick ? "button" : "div", "hb" + (onClick ? " click" : "")), lb = el("span", "lb"), tr = el("span", "hb-tr"), bar = el("i");
+    if (onClick) { r.type = "button"; r.addEventListener("click", () => onClick(it)); }
+    if (it.sw) { const sw = el("span", "swatch"); sw.style.background = it.sw; lb.append(sw); }
+    lb.append(el("span", null, it.label)); lb.title = it.label;
+    bar.style.width = (Math.max(0, it.v) / max * 100).toFixed(1) + "%"; bar.style.setProperty("--c", it.color || color);
+    tr.append(bar);
+    const vl = el("span", "vl num", fmt(it.v) + (it.sub ? " " + it.sub : ""));
+    r.title = `${it.label}: ${exactFmt(it.v)}${it.sub ? " " + it.sub : ""}`;
+    r.append(lb, tr, vl); wrap.append(r);
+  }
+  return wrap;
+}
+function statCard(title, note, ...kids) {
+  const c = el("div", "card st-card"); c.append(el("h3", "st-h", title));
+  if (note) c.append(el("div", "note", note));
+  c.append(...kids.filter(Boolean)); return c;
+}
+// Gains per hour (48H) or per day (longer), with empty buckets filled in from the first tracked hour
+function buckets(hours, since, metric, hourly) {
+  const keys = [...hours.keys()]; if (!keys.length) return [];
+  const h0 = Math.max(Math.floor(since / HOUR), Math.min(...keys)), h1 = Math.floor(D.generatedAt / HOUR), out = [];
+  for (let h = h0; h <= h1; h++) {
+    const v = hours.get(h)?.[metric] || 0;
+    if (hourly) out.push({ t: h * HOUR, v: Math.round(v) });
+    else { const day = hourInfo(h).day, last = out[out.length - 1]; if (last && last.day === day) last.v += v; else out.push({ t: h * HOUR, v, day }); }
+  }
+  if (!hourly) for (const b of out) b.v = Math.round(b.v);
+  return out;
+}
+const HOURLY_O = { per: "per hour", head: "Hour", tip: d => fmtDate(d.t, { weekday: "short", month: "short", day: "numeric", hour: "numeric" }), tick: d => fmtDate(d.t, { hour: "numeric" }), row: d => fmtDate(d.t, { weekday: "short", hour: "numeric" }) };
+// Average gain for each weekday × hour, from the hours that were tracked
+function peakGrid(hours, metric, since) {
+  const sum = Array.from({ length: 7 }, () => Array(24).fill(0)), n = Array.from({ length: 7 }, () => Array(24).fill(0));
+  const keys = [...hours.keys()]; if (!keys.length) return null;
+  const h0 = Math.max(Math.floor(since / HOUR), Math.min(...keys)), h1 = Math.floor(D.generatedAt / HOUR) - 1;
+  for (let h = h0; h <= h1; h++) { const { d, hr } = hourInfo(h); n[d][hr]++; sum[d][hr] += Math.max(0, hours.get(h)?.[metric] || 0); }
+  const avg = sum.map((row, d) => row.map((x, hr) => n[d][hr] ? x / n[d][hr] : null));
+  const byHour = Array.from({ length: 24 }, (_, hr) => { let s = 0, c = 0; for (let d = 0; d < 7; d++) { s += sum[d][hr]; c += n[d][hr]; } return c ? s / c : 0; });
+  const byDay = sum.map((row, d) => { const c = n[d].reduce((a, b) => a + b, 0); return c ? row.reduce((a, b) => a + b, 0) / c * 24 : null; });
+  return { avg, byHour, byDay };
+}
+const METRIC = { views: ["Views", "views"], likes: ["Likes", "likes"], followers: ["New followers", "new followers"] };
+function heatmap(g, metric) {
+  const wrap = el("div"), grid = el("div", "pk"), unit = METRIC[metric][1];
+  const max = Math.max(1e-9, ...g.avg.flat().filter(x => x != null));
+  grid.append(el("span"));
+  for (let hr = 0; hr < 24; hr++) grid.append(el("span", "hl", hr % 3 ? "" : hourLabel(hr, true)));
+  for (let d = 0; d < 7; d++) {
+    grid.append(el("span", "hl", DAYN[d]));
+    for (let hr = 0; hr < 24; hr++) {
+      const v = g.avg[d][hr], c = el("span", "pc" + (v == null ? " na" : ""));
+      if (v != null) c.style.setProperty("--v", (v / max).toFixed(3));
+      const label = `${DAYN[d]} · ${hourLabel(hr)}–${hourLabel((hr + 1) % 24)}`, val = v == null ? "Not tracked yet" : `≈ ${exactFmt(v)} ${unit} on average`;
+      c.setAttribute("aria-label", label + ": " + val);
+      const on = () => { const r = c.getBoundingClientRect(); showTip(r.left + r.width / 2, r.top, label, val); };
+      c.addEventListener("pointerenter", on); c.addEventListener("pointerdown", on); c.addEventListener("pointerleave", hideTip);
+      grid.append(c);
+    }
+  }
+  const lg = el("div", "pk-legend"); lg.append(el("span", null, "0"), el("i"), el("span", "num", compact(max) + " " + unit + " / hour"), el("span", "pk-na", "▧ not tracked"));
+  const det = el("details", "table-view"), sc = el("div", "scroll"), tb = el("table"), hrow = el("tr");
+  det.append(el("summary", null, "Show as table"));
+  hrow.append(el("th", null, "Hour"), ...DAYN.map(d => el("th", null, d))); tb.append(hrow);
+  for (let hr = 0; hr < 24; hr++) { const tr = el("tr"); tr.append(el("td", null, hourLabel(hr))); for (let d = 0; d < 7; d++) tr.append(el("td", "num", g.avg[d][hr] == null ? "—" : exactFmt(g.avg[d][hr]))); tb.append(tr); }
+  sc.append(tb); det.append(sc);
+  wrap.append(grid, lg, det);
+  return wrap;
+}
+const pct = (a, b, d = 1) => b ? (100 * a / b).toFixed(d) + "%" : "—";
+function rangeSeg(cur, opts, set) {
+  const seg = el("div", "seg");
+  for (const [k, label] of opts) { const b = el("button", null, label); b.type = "button"; b.setAttribute("aria-pressed", String(cur === k)); b.addEventListener("click", () => set(k)); seg.append(b); }
+  return seg;
+}
+
+function drawStatsView() {
+  const box = $("stats-body"); if (!box || !D) return;
+  const chs = STATS.ch === "all" ? D.channels : D.channels.filter(c => c.id === STATS.ch);
+  if (!chs.length) { STATS.ch = "all"; return drawStatsView(); }
+  const since = D.generatedAt - +STATS.range * DAY, hourly = STATS.range === "2";
+  const S = statsData(chs, since), tot = { views: 0, likes: 0, comments: 0, followers: 0 };
+  for (const o of S.hours.values()) for (const k in tot) tot[k] += o[k];
+  const first = S.hours.size ? Math.min(...S.hours.keys()) * HOUR : null, partial = first != null && first > since + HOUR * 2;
+  const color = chs.length === 1 ? colorOf(chs[0].id) : "var(--cy)";
+
+  // Filters: channel + range, one row above everything
+  const filters = el("div", "filters st-filters"), sel = el("select");
+  sel.setAttribute("aria-label", "Channel");
+  sel.append(Object.assign(el("option", null, "All channels"), { value: "all" }));
+  for (const c of D.channels) sel.append(Object.assign(el("option", null, `${c.name} · ${plat(c.platform).label}`), { value: c.id }));
+  sel.value = STATS.ch;
+  sel.addEventListener("change", () => { STATS.ch = PREF.sch = sel.value; savePrefs(); drawStatsView(); });
+  filters.append(sel, rangeSeg(STATS.range, SRANGES, k => { STATS.range = PREF.srange = k; savePrefs(); drawStatsView(); }));
+  const scope = el("div", "note", (partial ? `Tracking started ${dateTime(first)}, so this range is shorter. ` : "") + "Views, likes and comments are counted on your posts the dashboard tracks; followers on the whole account.");
+
+  // Headline numbers
+  const g = peakGrid(S.hours, "views", since), peakHr = g ? g.byHour.indexOf(Math.max(...g.byHour)) : -1;
+  const dayVals = g ? g.byDay.map(x => x ?? -1) : [], peakDay = g ? dayVals.indexOf(Math.max(...dayVals)) : -1;
+  const kp = el("div", "kpis");
+  kp.append(
+    kpi("Views gained", compact(tot.views), `${compact(tot.views / Math.max(1, (D.generatedAt - Math.max(since, first ?? since)) / DAY))} a day`, exactFmt(tot.views)),
+    kpi("Likes gained", compact(tot.likes), `${pct(tot.likes, tot.views)} of views`, exactFmt(tot.likes)),
+    kpi("Comments", compact(tot.comments), `${pct(tot.comments, tot.views, 2)} of views`, exactFmt(tot.comments)),
+    kpi("New followers", signed(Math.round(tot.followers)), tot.views ? `${(tot.followers / tot.views * 1000).toFixed(1)} per 1K views` : "net gain", exactFmt(tot.followers)),
+    kpi("Engagement", pct(tot.likes + tot.comments, tot.views), "likes + comments ÷ views"),
+    kpi("Peak hour", g && tot.views ? hourLabel(peakHr) : "—", g && tot.views && peakDay >= 0 ? `best day: ${DAYN[peakDay]}` : "needs more data")
+  );
+
+  // Views and likes: separate charts (different scales, never one chart with two axes)
+  const vChart = barChart(buckets(S.hours, since, "views", hourly), color, "views", hourly ? { ...HOURLY_O, col: "Views gained", empty: "No view data in this range yet." } : { col: "Views gained", empty: "No view data in this range yet." });
+  const lChart = barChart(buckets(S.hours, since, "likes", hourly), color, "likes", hourly ? { ...HOURLY_O, col: "Likes gained", empty: "No like data yet: likes are tracked from this update on." } : { col: "Likes gained", empty: "No like data yet: likes are tracked from this update on." });
+  const fChart = barChart(buckets(S.hours, since, "followers", hourly), color, "followers", hourly ? { ...HOURLY_O, col: "New followers" } : { col: "New followers" });
+
+  // Followers line: the chosen channel, or all channels added up where every channel has a value
+  let fl = [];
+  if (chs.length === 1) fl = series(chs[0].id).filter(p => p.t >= since);
+  else {
+    const ss = chs.map(c => series(c.id)).filter(p => p.length), ts = [...new Set(ss.flatMap(p => p.map(x => x.t)))].filter(t => t >= since).sort((a, b) => a - b);
+    for (const t of ts) { const vals = ss.map(p => valueAt(p, t)?.followers); if (vals.every(v => v != null)) fl.push({ t, followers: vals.reduce((a, b) => a + b, 0) }); }
+    if (fl.length > 400) { const step = Math.ceil(fl.length / 400); fl = fl.filter((_, i) => i % step === 0 || i === fl.length - 1); }
+  }
+
+  // Peak hours
+  const hm = STATS.heat, hg = peakGrid(S.hours, hm, since);
+  const heatCard = statCard("Peak hours", `When your ${METRIC[hm][1]} come in, by weekday and hour (your time zone). Darker = more. Post 1–2 hours before your darkest cells.`,
+    rangeSeg(hm, Object.entries(METRIC).map(([k, v]) => [k, v[0]]), k => { STATS.heat = k; drawStatsView(); }),
+    hg && S.hours.size ? heatmap(hg, hm) : el("div", "empty", "Needs a few hours of snapshots."));
+  const profile = hg ? hg.byHour.map((v, hr) => ({ t: hr, v: Math.round(v), hr })) : [];
+  const profCard = statCard(`${METRIC[hm][0]} by hour of day`, "Average per hour across the whole range.",
+    profile.some(p => p.v) ? barChart(profile, color, METRIC[hm][1], { h: 170, plain: true, per: "by hour of day", head: "Hour", col: "Average " + METRIC[hm][1], tick: d => hourLabel(d.hr, true), tip: d => `${hourLabel(d.hr)}–${hourLabel((d.hr + 1) % 24)} · average`, row: d => hourLabel(d.hr) }) : el("div", "empty", "No data yet."));
+
+  // Where followers came from
+  const att = S.posts.filter(p => p.followers >= 0.5).sort((a, b) => b.followers - a.followers);
+  const srcItems = att.slice(0, 8).map(p => ({ label: p.v.title, v: p.followers, sw: colorOf(p.channel.id), p }));
+  if (S.other.followers >= 0.5) srcItems.push({ label: "Profile, search & older posts", v: S.other.followers, color: "var(--text-2)" });
+  const srcCard = statCard("Where your followers came from", "Estimated: new followers in each hour are credited to the posts getting views in that hour. Tap a post for its full stats.",
+    srcItems.length ? hbars(srcItems, color, x => "+" + compact(Math.round(x)), it => it.p && openVideoStats({ ...it.p.v, channel: it.p.channel })) : el("div", "empty", "No new followers tracked in this range yet."));
+  const yv = ya()?.connected && chs.some(c => c.platform === "youtube") ? (ya().videos || []).filter(v => v.subscribersGained > 0).sort((a, b) => b.subscribersGained - a.subscribersGained).slice(0, 8) : [];
+  if (yv.length) srcCard.append(el("h3", "st-h st-sub", "YouTube · exact subscribers per video (90 days)"), hbars(yv.map(v => ({ label: v.title, v: v.subscribersGained })), "var(--s1)", x => "+" + exactFmt(x)));
+
+  // Top posts in the range
+  const top = S.posts.filter(p => p.views + p.likes > 0).sort((a, b) => (b.views || b.likes * 10) - (a.views || a.likes * 10)).slice(0, 15);
+  const tw = el("div", "videos"), t = el("table"), hr = el("tr");
+  for (const h of ["Post", "Views gained", "Likes gained", "Comments", "Like rate", "Est. followers", ""]) hr.append(el("th", null, h));
+  const th = el("thead"); th.append(hr); t.append(th);
+  const tb = el("tbody");
+  for (const p of top) {
+    const tr = el("tr"), td = el("td"), vid = el("div", "vid"), img = el("img"), txt = el("div");
+    img.alt = ""; img.loading = "lazy"; img.referrerPolicy = "no-referrer"; img.src = p.v.thumb || "icon.svg"; img.addEventListener("error", () => { img.src = "icon.svg"; }, { once: true });
+    const sub = el("div", "sub"), sw = el("span", "swatch"); sw.style.background = colorOf(p.channel.id); sub.append(sw, `${p.channel.name} · ${ago(p.v.published)}`);
+    txt.append(el("b", "st-t", p.v.title), sub); vid.append(img, txt); td.append(vid); tr.append(td);
+    for (const [x, pre] of [[p.views, "+"], [p.likes, "+"], [p.comments, "+"]]) { const c = el("td", "num", x ? pre + compact(Math.round(x)) : "—"); c.title = exactFmt(x); tr.append(c); }
+    tr.append(el("td", "num", p.views ? pct(p.likes, p.views) : "—"), el("td", "num", p.followers >= 0.5 ? "+" + compact(Math.round(p.followers)) : "—"));
+    const go = el("td"), b = el("button", "btn ibtn", "📊"); b.type = "button"; b.title = "Full stats for this post"; b.setAttribute("aria-label", "Full stats for " + p.v.title);
+    b.addEventListener("click", () => openVideoStats({ ...p.v, channel: p.channel })); go.append(b); tr.append(go);
+    tr.classList.add("click"); tr.addEventListener("click", e => { if (!e.target.closest("button")) openVideoStats({ ...p.v, channel: p.channel }); });
+    tb.append(tr);
+  }
+  t.append(tb); tw.append(top.length ? t : el("div", "empty", "No post activity in this range yet."));
+
+  // Every platform side by side (all channels, same range)
+  const pt = el("table"), ph = el("tr");
+  for (const h of ["Channel", "Followers", "New", "Views", "Likes", "Comments", "Engagement"]) ph.append(el("th", null, h));
+  const pth = el("thead"); pth.append(ph); pt.append(pth);
+  const ptb = el("tbody");
+  for (const c of D.channels) {
+    const s1 = statsData([c], since), o = { views: 0, likes: 0, comments: 0, followers: 0 };
+    for (const x of s1.hours.values()) for (const k in o) o[k] += x[k];
+    const hasViews = (D.videos?.[c.id] || []).some(v => v.views != null), last = series(c.id).slice(-1)[0];
+    const tr = el("tr"), nm = el("td"), sw = el("span", "swatch"); sw.style.background = colorOf(c.id);
+    nm.append(sw, ` ${c.name} · ${plat(c.platform).label}`); tr.append(nm);
+    tr.append(el("td", "num", last ? compact(last.followers) : "—"), el("td", "num", signed(Math.round(o.followers))),
+      el("td", "num", hasViews ? "+" + compact(Math.round(o.views)) : "n/a"), el("td", "num", "+" + compact(Math.round(o.likes))), el("td", "num", "+" + compact(Math.round(o.comments))),
+      el("td", "num", hasViews ? pct(o.likes + o.comments, o.views) : "—"));
+    ptb.append(tr);
+  }
+  pt.append(ptb); const pw = el("div", "videos"); pw.append(pt);
+
+  const grid1 = el("div", "st-grid"); grid1.append(statCard("Views gained", hourly ? "Per hour" : "Per day", vChart), statCard("Likes gained", hourly ? "Per hour" : "Per day", lChart));
+  const grid2 = el("div", "st-grid"); grid2.append(statCard("New followers", hourly ? "Per hour (net: new minus unfollows)" : "Per day (net: new minus unfollows)", fChart), statCard("Followers", chs.length === 1 ? chs[0].name : "All channels added up", lineChart(fl, color, "followers")));
+  const grid3 = el("div", "st-grid"); grid3.append(heatCard, profCard);
+  box.replaceChildren(filters, scope, kp, grid1, grid2, grid3, srcCard,
+    statCard("Top posts in this range", "Gains inside the range, not all-time totals. Tap a post for its stats.", tw),
+    statCard("Every platform", "Same range for each account.", pw),
+    drawYA(chs));
+}
+
+// ───────── YouTube Analytics (exact numbers, after one sign-in) ─────────
+const TRAFFIC = { SHORTS: "Shorts feed", YT_SEARCH: "YouTube search", SUBSCRIBER: "Subscriptions & home", RELATED_VIDEO: "Suggested videos", BROWSE: "Browse / home", EXT_URL: "Other websites & apps", NO_LINK_OTHER: "Direct or unknown", YT_CHANNEL: "Your channel page", PLAYLIST: "Playlists", NOTIFICATION: "Notifications", YT_OTHER_PAGE: "Other YouTube pages", HASHTAGS: "Hashtag pages", END_SCREEN: "End screens", SOUND_PAGE: "Sound pages", ANNOTATION: "Cards", CAMPAIGN_CARD: "Campaign cards", SHORTS_CONTENT_LINKS: "Links in Shorts", REMIXED_VIDEO: "Remixes", PRODUCT_PAGE: "Product pages", LIVE_REDIRECT: "Live redirects", VIDEO_REMIXES: "Remixes", YT_PLAYLIST_PAGE: "Playlist pages" };
+const DEVICE = { MOBILE: "Phone", DESKTOP: "Computer", TABLET: "Tablet", TV: "TV", GAME_CONSOLE: "Game console", UNKNOWN_PLATFORM: "Other" };
+function drawYA(chs) {
+  if (!chs.some(c => c.platform === "youtube")) return null;
+  const A = ya(), card = el("div", "card st-card");
+  card.append(el("h3", "st-h", "YouTube deep stats"));
+  if (!A?.connected) {
+    const steps = A ? [
+      ["Last step", "Open the sign-in page below, pick the Rat Society channel and press Allow."],
+      ["Save it", "You land on a page with a long address: copy it and save it as the GitHub secret YOUTUBE_AUTH_CODE. The next update (≤ 20 min) fills this in."]
+    ] : [
+      ["1 · Google Cloud", "console.cloud.google.com → new project → APIs & Services → Library → enable “YouTube Analytics API” and “YouTube Data API v3”."],
+      ["2 · Consent screen", "OAuth consent screen → External → add your Google account as a test user, then press “Publish app” so the sign-in doesn't expire after 7 days."],
+      ["3 · OAuth client", `Credentials → Create credentials → OAuth client ID → Web application. Authorized redirect URI: ${new URL("yt-callback.html", location.href).href}`],
+      ["4 · Secrets", "Save the Client ID and Client secret in GitHub → Settings → Secrets → Actions as GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET."],
+      ["5 · Sign in", "After the next update, this card shows the sign-in link."]
+    ];
+    card.append(el("div", "note", "Exact subscribers per video, watch time, retention, traffic sources, countries, age and devices. Read-only: the dashboard can't change anything on your channel."));
+    const ol = el("div", "ya-steps");
+    for (const [h, d] of steps) { const r = el("div", "ya-step"); r.append(el("b", null, h), el("div", "note", d)); ol.append(r); }
+    card.append(ol);
+    if (A) card.append(Object.assign(el("a", "btn primary", "🔗 Connect YouTube Analytics"), { href: "connect-youtube.html", target: "_blank", rel: "noopener" }));
+    if (A?.error) card.append(el("div", "err", A.error));
+    return card;
+  }
+  const d = A.daily || [], sum = k => d.reduce((a, r) => a + (+r[k] || 0), 0);
+  const views = sum("views"), mins = sum("estimatedMinutesWatched"), vids = A.videos || [];
+  const wv = vids.reduce((a, v) => a + v.views, 0), avgPct = wv ? vids.reduce((a, v) => a + (v.averageViewPercentage || 0) * v.views, 0) / wv : null;
+  card.append(el("div", "note", `Exact numbers from YouTube for ${A.start} → ${A.end} (YouTube's data runs 1–2 days behind) · refreshed ${ago(A.fetchedAt)}`));
+  const kp = el("div", "kpis");
+  kp.append(kpi("Views", compact(views), "last 90 days", exactFmt(views)), kpi("Watch time", compact(mins / 60) + " h", `${compact(mins)} minutes`),
+    kpi("Avg. view", (views ? Math.round(mins * 60 / views) : 0) + " s", "watched per view"), kpi("Avg. % viewed", avgPct != null ? avgPct.toFixed(0) + "%" : "—", ">100% = people rewatch"),
+    kpi("Subscribers", signed(sum("subscribersGained") - sum("subscribersLost")), `+${exactFmt(sum("subscribersGained"))} / −${exactFmt(sum("subscribersLost"))}`), kpi("Shares", compact(sum("shares")), `${pct(sum("shares"), views, 2)} of views`));
+  card.append(kp);
+  const g = el("div", "st-grid");
+  const dv = d.map(r => ({ t: Date.parse(r.day + "T12:00:00Z"), v: +r.views || 0 })), ds = d.map(r => ({ t: Date.parse(r.day + "T12:00:00Z"), v: (+r.subscribersGained || 0) - (+r.subscribersLost || 0) }));
+  g.append(statCard("Views per day", "Exact, from YouTube", barChart(dv, "var(--s1)", "views", { col: "Views", plain: true, h: 170 })),
+    statCard("Subscribers per day", "Net: gained minus lost", barChart(ds, "var(--s1)", "subscribers", { col: "Net subscribers", h: 170 })));
+  card.append(g);
+  const g2 = el("div", "st-grid"), share = (rows, k) => { const t = rows.reduce((a, r) => a + (+r[k] || 0), 0) || 1; return r => `${(100 * (+r[k] || 0) / t).toFixed(0)}%`; };
+  if (A.traffic?.length) { const f = share(A.traffic, "views"); g2.append(statCard("How people find you", "Views by traffic source", hbars(A.traffic.slice(0, 8).map(r => ({ label: TRAFFIC[r.insightTrafficSourceType] || r.insightTrafficSourceType, v: r.views, sub: "· " + f(r) })), "var(--s1)"))); }
+  if (A.countries?.length) {
+    let names; try { names = new Intl.DisplayNames(["en"], { type: "region" }); } catch {}
+    g2.append(statCard("Top countries", "Views, with new subscribers", hbars(A.countries.slice(0, 8).map(r => ({ label: (names?.of(r.country) || r.country) + (r.subscribersGained ? ` · +${r.subscribersGained} subs` : ""), v: r.views })), "var(--s1)")));
+  }
+  if (A.audience?.length) {
+    const age = {}; for (const r of A.audience) age[r.ageGroup] = (age[r.ageGroup] || 0) + r.viewerPercentage;
+    const gen = {}; for (const r of A.audience) gen[r.gender] = (gen[r.gender] || 0) + r.viewerPercentage;
+    const ag = statCard("Who watches", "Share of signed-in viewers", hbars(Object.entries(age).sort().map(([k, v]) => ({ label: k.replace("age", "").replace("-", "–").replace(/^65–$/, "65+"), v })), "var(--s1)", x => x.toFixed(0) + "%"));
+    ag.append(el("div", "note", Object.entries(gen).map(([k, v]) => `${k === "female" ? "Women" : k === "male" ? "Men" : "Other"} ${v.toFixed(0)}%`).join(" · ")));
+    g2.append(ag);
+  }
+  if (A.devices?.length || A.subscribed?.length) {
+    const c = statCard("Devices & subscribers", null);
+    if (A.devices?.length) { const f = share(A.devices, "views"); c.append(hbars(A.devices.map(r => ({ label: DEVICE[r.deviceType] || r.deviceType, v: r.views, sub: "· " + f(r) })), "var(--s1)")); }
+    if (A.subscribed?.length) { const f = share(A.subscribed, "views"); c.append(el("h3", "st-h st-sub", "Views from subscribers vs. new people"), hbars(A.subscribed.map(r => ({ label: r.subscribedStatus === "SUBSCRIBED" ? "Subscribers" : "Not subscribed yet", v: r.views, sub: "· " + f(r) })), "var(--s1)")); }
+    g2.append(c);
+  }
+  card.append(g2);
+  if (vids.length) {
+    const ret = vids.filter(v => v.views >= 50).sort((a, b) => b.averageViewPercentage - a.averageViewPercentage).slice(0, 8);
+    if (ret.length) card.append(statCard("Best retention", "Average % of the video watched (over 100% means people rewatch: the Shorts algorithm loves that)", hbars(ret.map(v => ({ label: v.title, v: v.averageViewPercentage })), "var(--s1)", x => x.toFixed(0) + "%")));
+  }
+  return card;
+}
+
+// ───────── One post's full stats ─────────
+function openVideoStats(v) {
+  const dlg = $("vs-dlg"), body = $("vs-body"), c = v.channel, color = colorOf(c.id);
+  const head = el("div", "an-head"), img = el("img"); img.alt = ""; img.referrerPolicy = "no-referrer"; img.src = v.thumb || "icon.svg";
+  const ht = el("div", "grow"), link = Object.assign(el("a", null, v.title), { href: v.url, target: "_blank", rel: "noopener noreferrer" });
+  ht.append(link, el("div", "note", `${c.name} · ${plat(c.platform).label} · posted ${v.published ? dateTime(v.published) + " (" + ago(v.published) + ")" : "?"}${v.duration ? ` · ${v.duration} s` : ""}`));
+  const x = el("button", "btn ibtn", "✕"); x.type = "button"; x.setAttribute("aria-label", "Close"); x.addEventListener("click", () => dlg.close());
+  head.append(img, ht, x);
+  const all = statsData([c], 0), me = all.posts.find(p => p.v.id === v.id), yv = yaVideo(v);
+  const row = videoRows().find(r => r.channel.id === c.id && r.id === v.id) || v;
+  const kp = el("div", "kpis");
+  kp.append(kpi("Views", v.views != null ? compact(v.views) : "—", row.last24 != null ? `+${compact(row.last24)} in 24 h` : null, v.views != null ? exactFmt(v.views) : null),
+    kpi("Likes", v.likes != null ? compact(v.likes) : "—", v.views ? pct(v.likes || 0, v.views) + " like rate" : null),
+    kpi("Comments", v.comments != null ? compact(v.comments) : "—", v.views ? pct(v.comments || 0, v.views, 2) + " of views" : null),
+    kpi("Vs. typical", row.ratio != null ? row.ratio.toFixed(1) + "×" : "—", "vs. your median post"),
+    kpi("New followers", yv ? "+" + exactFmt(yv.subscribersGained) : me && me.followers >= 0.5 ? "≈ +" + compact(Math.round(me.followers)) : "—", yv ? "exact, YouTube (90 days)" : "estimated"));
+  if (yv) kp.append(kpi("Avg. % viewed", yv.averageViewPercentage.toFixed(0) + "%", `${Math.round(yv.averageViewDuration)} s per view`), kpi("Shares", compact(yv.shares || 0), "YouTube, 90 days"));
+  const h = (v.hist || []).filter(p => p.t).sort((a, b) => a.t - b.t);
+  const vPts = h.filter(p => p.views != null), lPts = h.filter(p => p.likes != null);
+  // Gains per hour while it's young, per day after that
+  const gains = new Map(); postGains(v, (hr, k, x2) => { let o = gains.get(hr); if (!o) gains.set(hr, o = { views: 0, likes: 0, comments: 0 }); o[k] += x2; });
+  const young = v.published && Date.now() - v.published < 4 * DAY, metric = vPts.length ? "views" : "likes";
+  const bk = buckets(gains, v.published || 0, metric, young);
+  const peak = peakGrid(gains, metric, v.published || 0), prof = peak ? peak.byHour.map((val, hr) => ({ t: hr, v: Math.round(val), hr })) : [];
+  const g1 = el("div", "st-grid");
+  g1.append(statCard("Views over time", null, vPts.length ? lineChart(vPts, color, "views", "views") : el("div", "empty", "This platform doesn't share views for this post.")),
+    statCard("Likes over time", null, lineChart(lPts, color, "likes", "likes")));
+  const g2 = el("div", "st-grid");
+  g2.append(statCard(`New ${metric} ${young ? "per hour" : "per day"}`, "How fast it's picking up", barChart(bk, color, metric, young ? { ...HOURLY_O, col: "New " + metric } : { col: "New " + metric, empty: "Needs more snapshots." })),
+    statCard("When it gets watched", "Average new " + metric + " by hour of day (your time zone)", prof.some(p => p.v) ? barChart(prof, color, metric, { h: 170, plain: true, per: "by hour of day", head: "Hour", col: "Average new " + metric, tick: d => hourLabel(d.hr, true), tip: d => `${hourLabel(d.hr)}–${hourLabel((d.hr + 1) % 24)} · average`, row: d => hourLabel(d.hr) }) : el("div", "empty", "Needs more snapshots.")));
+  const acts = el("div", "row");
+  if (D.studio?.url) { const an = el("button", "btn primary", `🔍 ${aiNameText()}'s analysis`); an.type = "button"; an.addEventListener("click", () => { dlg.close(); openAnalysis(row); }); acts.append(an); }
+  acts.append(Object.assign(el("a", "btn", "Open the post ↗"), { href: v.url, target: "_blank", rel: "noopener noreferrer" }));
+  body.replaceChildren(head, kp, g1, g2, el("div", "note", "Followers are estimated from which posts were getting views when they arrived" + (yv ? "; the YouTube number is exact." : ". Connect YouTube Analytics (Stats page) for exact numbers.")), acts);
+  if (!dlg.open) dlg.showModal();
+}
+$("vs-dlg").addEventListener("click", e => { if (e.target === $("vs-dlg")) $("vs-dlg").close(); });
+$("vs-dlg").addEventListener("close", hideTip);
+
 // ───────── Navigation ─────────
-const VIEWS = ["home", "hub", "trending", "studio", "settings"];
+const VIEWS = ["home", "analytics", "hub", "trending", "studio", "settings"];
 function route() {
   const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : location.hash === "#stats" ? "home" : "home";
   $("view-stats").hidden = v !== "home";
@@ -1999,6 +2409,7 @@ function route() {
   for (const e of document.querySelectorAll(".needs-studio")) { e.hidden = on; if (!on) e.replaceChildren(el("strong", null, "Connect Studio first."), el("p", "note", "This part runs on your free Cloudflare account: save the CLOUDFLARE_API_TOKEN secret in GitHub and it sets itself up.")); }
   for (const e of document.querySelectorAll(".has-studio")) e.hidden = !on;
   if (v === "studio") drawStudio();
+  if (v === "analytics") drawStatsView();
   if (v === "trending") drawTrending();
   if (v === "settings" && on) drawSettings();
   if (v === "hub" && on && !HUB.projects) loadHub();
@@ -2122,7 +2533,8 @@ function anPayload(v) {
       age: v.published ? ago(v.published).replace(" ago", "") : "?", duration: v.duration || null, views: v.views ?? null, likes: v.likes ?? null, comments: v.comments ?? null,
       likeRate: v.views ? (100 * (v.likes || 0) / v.views).toFixed(1) + "%" : "n/a", commentRate: v.views ? (100 * (v.comments || 0) / v.views).toFixed(2) + "%" : "n/a",
       last24: v.last24, ratio: v.ratio != null ? +v.ratio.toFixed(2) : null, median: known.length ? Math.round(median(known)) : null,
-      description: v.description || "", tags: v.tags || [], slots: SLOTS[pk]?.why || "" },
+      description: v.description || "", tags: v.tags || [], slots: SLOTS[pk]?.why || "",
+      ...(yaVideo(v) ? { avgPercentViewed: Math.round(yaVideo(v).averageViewPercentage), avgSecondsWatched: Math.round(yaVideo(v).averageViewDuration), subscribersGained: yaVideo(v).subscribersGained, shares: yaVideo(v).shares } : {}) },
     peers: same.filter(r => r.id !== v.id).slice(0, 12).map(r => ({ title: r.title, views: r.views, ratio: r.ratio != null ? +r.ratio.toFixed(2) : null, age: ago(r.published) })),
     virals: viralList(10)
   };
@@ -2130,7 +2542,7 @@ function anPayload(v) {
 function makeFromBet(b) {
   location.hash = "#hub";
   setTimeout(() => {
-    AVD.look = b.look === "3d" ? "3d" : "pixel"; AVD.topic = b.title || b.idea;
+    AVD.look = ["3d", "2d"].includes(b.look) ? b.look : "pixel"; AVD.topic = b.title || b.idea;
     avSec(Math.max(15, Math.min(90, Math.round((+b.seconds || 45) / 5) * 5)));
     $("av-topic").value = b.title ? `${b.title}: ${b.idea || ""}` : b.idea || "";
     $("av-notes").value = [b.hook && `Hook (first line): ${b.hook}`, b.why && `Why it can go viral: ${b.why}`].filter(Boolean).join("\n");
@@ -2141,7 +2553,7 @@ function betCards(bets) {
   const wrap = el("div", "bets");
   for (const b of (bets || []).slice(0, 6)) {
     const c = el("div", "bet"), top = el("div", "bet-top");
-    top.append(el("span", "odds " + (String(b.odds).toLowerCase() === "high" ? "hi" : "md"), (b.odds || "Medium") + " odds"), el("span", "note", `${b.look === "3d" ? "🧊 3D" : "👾 Pixel"} · ${b.seconds || 45} s`));
+    top.append(el("span", "odds " + (String(b.odds).toLowerCase() === "high" ? "hi" : "md"), (b.odds || "Medium") + " odds"), el("span", "note", `${b.look === "3d" ? "🧊 3D" : b.look === "2d" ? "✏️ 2D" : "👾 Pixel"} · ${b.seconds || 45} s`));
     const go = el("button", "btn primary", "🎬 Make this"); go.type = "button"; go.addEventListener("click", () => { $("an-dlg").open && $("an-dlg").close(); makeFromBet(b); });
     c.append(top, el("b", null, b.title || ""));
     if (b.hook) c.append(el("div", "bet-hook", `“${b.hook}”`));
@@ -2259,7 +2671,7 @@ function chanStats() {
     topLikeRate: Math.max(0, ...rows.filter(r => (r.views || 0) >= 1000).map(r => 100 * (r.likes || 0) / r.views)),
     prime: rows.filter(r => r.published && slotScore(PK(r.channel), new Date(r.published).getDay(), new Date(r.published).getHours()) >= 0.8).length,
     platforms: new Set(recent.map(r => PK(r.channel))).size,
-    made: made.length, made3d: made.filter(v => v.look === "3d").length, madePixel: made.filter(v => v.look === "pixel").length,
+    made: made.length, made3d: made.filter(v => v.look === "3d").length, made2d: made.filter(v => v.look === "2d").length, madePixel: made.filter(v => v.look === "pixel").length,
     analyzed: Object.keys(ANALYSES).filter(k => k !== "channel").length
   };
 }
@@ -2286,6 +2698,7 @@ const TROPHIES = [
   ["love", "❤️", "Loved", "8% like rate on a post with 1K+ views", "silver", "topLikeRate", 8],
   ["all4", "🌐", "Everywhere", "Post on all 4 platforms in 30 days", "silver", "platforms", 4],
   ["pix", "👾", "Pixel Pioneer", "Make your first Pixel Pro video", "bronze", "madePixel", 1],
+  ["flat", "✏️", "Flat Out", "Make your first 2D Pro video", "bronze", "made2d", 1],
   ["cube", "🧊", "Third Dimension", "Make your first 3D Pro video", "silver", "made3d", 1],
   ["boss", "🎛️", "Studio Boss", "Make 10 videos in the studio", "gold", "made", 10],
   ["eye", "🔍", "Analyst", "Analyze 5 of your videos", "bronze", "analyzed", 5]
@@ -2484,6 +2897,7 @@ function drawCoach() {
 function drawAll() {
   $("exact").setAttribute("aria-pressed", String(PREF.exact));
   drawRange(); drawUpdated(); drawCore(); drawHud(); drawHero(); drawAlerts(); drawCoach(); drawAutopsy(); drawWhen(); drawChannels(); drawDaily(); drawGoals(); drawVideos();
+  if (location.hash === "#analytics") drawStatsView();
 }
 $("exact").addEventListener("click", () => { PREF.exact = !PREF.exact; savePrefs(); drawAll(); });
 

@@ -1,5 +1,6 @@
 // Makes the videos you order from the dashboard (Video Hub → "Make me a video").
 //   👾 Pixel Pro: GitHub Actions, every few minutes (.github/workflows/render.yml): your computer can be off
+//   ✏️ 2D Pro:    GitHub Actions too: flat colors + outlines, front camera
 //   🧊 3D Pro:    your Mac's GPU, with the helper running:  node scripts/render.mjs --gpu   (see scripts/mac/)
 // Steps: 1. takes the next order from the Studio backend
 //   2. uses the script you approved (or Claude writes one); ElevenLabs "Mark" (or the free voice) reads each scene
@@ -216,11 +217,13 @@ function blenderCmd() {
   return [bin, ["-b", "--factory-startup", "-P", SCENE3D, "--"]];
 }
 async function visuals(job, script, dir, step) {
-  const pixel = job.look !== "3d";
+  const look = ["3d", "2d"].includes(job.look) ? job.look : "pixel", pixel = look === "pixel", flat = look === "2d";
   await step("Planning the shots", 62);
   const { plan } = await api("/ai/scene3d", { method: "POST", body: { title: script.title, scenes: script.scenes.map(s => ({ say: s.say, image: s.image })) } });
   Object.assign(plan, { durations: script.scenes.map(s => s.dur) },
-    pixel ? { width: 180, height: 320, fps: 12, samples: 10, cpu: true } : { width: 1080, height: 1920, fps: 30 });
+    pixel ? { width: 180, height: 320, fps: 12, samples: 10, cpu: true }
+      : flat ? { width: 540, height: 960, fps: 24, samples: 6, cpu: true, style: "flat" }   // 2D: flat colors render fast and clean
+      : { width: 1080, height: 1920, fps: 30 });
   const planFile = path.join(dir, "plan.json"), frames = path.join(dir, "frames");
   writeFileSync(planFile, JSON.stringify(plan));
   const total = plan.durations.reduce((a, d) => a + Math.max(2, Math.round(Math.max(0.8, d) * plan.fps)), 0);
@@ -233,7 +236,7 @@ async function visuals(job, script, dir, step) {
     p.stdout.on("data", keep); p.stderr.on("data", keep);
     const tick = setInterval(() => {
       const n = existsSync(frames) ? readdirSync(frames).length : 0;
-      step(`${pixel ? "Drawing" : "Rendering"} frame ${n} of ${total}`, 66 + Math.round(16 * n / total));
+      step(`${pixel || flat ? "Drawing" : "Rendering"} frame ${n} of ${total}`, 66 + Math.round(16 * n / total));
     }, 15000);
     p.on("error", e => { clearInterval(tick); reject(new Error(`Blender didn't start (${e.message})`)); });
     p.on("close", code => { clearInterval(tick); code === 0 ? resolve() : reject(new Error(`Blender stopped (${code}): ${tail.split("\n").filter(l => /error|Error|Traceback/.test(l)).slice(-2).join(" ").slice(0, 300)}`)); });
@@ -246,7 +249,8 @@ async function visuals(job, script, dir, step) {
     run("ffmpeg", ["-y", ...input, "-vf", "palettegen=max_colors=24:stats_mode=full", pal]);
     run("ffmpeg", ["-y", ...input, "-i", pal, "-filter_complex", `[0][1]paletteuse=dither=none,scale=${W}:${H}:flags=neighbor,fps=${FPS},format=yuv420p`,
       "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", video]);
-  } else run("ffmpeg", ["-y", ...input, "-vf", `fps=${FPS},format=yuv420p`, "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", video]);
+  } else if (flat) run("ffmpeg", ["-y", ...input, "-vf", `scale=${W}:${H}:flags=lanczos,fps=${FPS},format=yuv420p`, "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", video]);
+  else run("ffmpeg", ["-y", ...input, "-vf", `fps=${FPS},format=yuv420p`, "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", video]);
   return { video };
 }
 
