@@ -708,6 +708,65 @@
   .hb.click { cursor: pointer; } .hb.click:hover { background: rgba(255,255,255,.05); }
   .ya-steps { display: grid; gap: 8px; } .ya-step { padding: 10px 12px; border-radius: 14px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); overflow-wrap: anywhere; }
   @media (max-width: 520px) { .hb { grid-template-columns: minmax(0, 1fr) auto; row-gap: 4px; } .hb .hb-tr { grid-column: 1 / -1; grid-row: 2; } .pk { gap: 1px; grid-template-columns: 26px repeat(24, minmax(0, 1fr)); } .pk .pc { height: 16px; border-radius: 2px; } .pk .hl { font-size: 9px; } .kpi b { font-size: 20px; } }
+  /* ───── Home: channel mixer (tap one to solo), one growth chart, taking off now, folded extras ───── */
+  .mx { display: grid; gap: 16px; }
+  #mixer-sec { margin-top: 14px; }
+  .mx-top { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 10px 18px; }
+  .mx-top .label { color: var(--text-2); font-size: 13px; }
+  .mx-top .big { font-size: 46px; font-weight: 800; line-height: 1; letter-spacing: -.02em; background: linear-gradient(135deg, #fff, #d9bfff 55%, var(--cy)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .mx-chs { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+  .mx-ch { position: relative; display: grid; gap: 4px; text-align: left; padding: 12px 12px 10px; border-radius: 18px; cursor: pointer;
+    background: linear-gradient(160deg, color-mix(in srgb, var(--c) 18%, transparent), rgba(255,255,255,.03)); border: 1px solid color-mix(in srgb, var(--c) 40%, transparent);
+    box-shadow: 0 0 0 0 transparent; transition: opacity .25s, filter .25s, transform .2s, box-shadow .25s; }
+  .mx-ch:hover { transform: translateY(-1px); }
+  .mx-ch .nm { display: flex; gap: 7px; align-items: center; font-size: 13px; font-weight: 650; min-width: 0; } .mx-ch .nm span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mx-ch .v { font-size: 24px; font-weight: 800; line-height: 1.1; }
+  .mx-ch .d { font-size: 12px; display: flex; gap: 6px; align-items: baseline; color: var(--text-2); }
+  .mx-meter { display: grid; grid-template-columns: repeat(12, 1fr); gap: 3px; align-items: end; height: 26px; margin-top: 4px; }
+  .mx-meter i { display: block; border-radius: 3px; background: rgba(255,255,255,.08); height: calc(30% + var(--k) * 6%); }
+  .mx-meter i.on { background: var(--c); box-shadow: 0 0 8px color-mix(in srgb, var(--c) 70%, transparent); }
+  .mx-meter i.on.hot { background: var(--cy); box-shadow: 0 0 10px rgba(94,231,255,.8); }
+  .mx-ch .lv { font: 600 10.5px/1.2 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--text-2); }
+  .mx-ch .lv b { color: var(--text); }
+  .mx.solo .mx-ch[aria-pressed=false] { opacity: .32; filter: grayscale(.8); }
+  .mx.solo .mx-ch[aria-pressed=true] { box-shadow: 0 0 0 1px var(--c), 0 0 24px color-mix(in srgb, var(--c) 45%, transparent); }
+  .mx-solo { display: grid; gap: 10px; padding: 14px; border-radius: 18px; border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); background: color-mix(in srgb, var(--c) 9%, rgba(0,0,0,.25)); }
+  .mx-solo-h { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  a.mx-k { text-decoration: none; } a.mx-k:hover { text-decoration: underline; }
+  .mx-k { font: 700 11px/1.2 var(--mono); letter-spacing: .22em; text-transform: uppercase; color: var(--cy); }
+  .mx-res { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .mx-res div { display: grid; gap: 2px; padding: 8px 10px; border-radius: 12px; background: rgba(255,255,255,.04); }
+  .mx-res span { font-size: 11px; color: var(--text-2); } .mx-res b { font-size: 17px; }
+  .mx-row { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 7px 4px; border-top: 1px solid rgba(255,255,255,.06); font-size: 13px; color: inherit; text-decoration: none; }
+  .mx-row .n { font: 700 12px var(--mono); color: var(--text-2); } .mx-row .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+  .mx-row small { color: var(--up); font-weight: 650; }
+  .mx-chart-h { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 4px; }
+  .mx-chart-h .seg button { padding: 5px 11px; font-size: 13px; }
+  .mx-take { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(190px, 62%); gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 6px; scrollbar-width: none; }
+  .mx-tk { scroll-snap-align: start; display: grid; gap: 6px; padding: 10px; border-radius: 16px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.09); color: inherit; text-decoration: none; }
+  .mx-tk .th { aspect-ratio: 16/9; border-radius: 10px; background: linear-gradient(135deg, color-mix(in srgb, var(--c) 45%, #120a22), #0b0614); display: grid; place-items: center; font-size: 22px; color: rgba(255,255,255,.55); position: relative; }
+  .mx-tk .th .badge { position: absolute; top: 6px; right: 6px; }
+  .mx-tk b { font-size: 13px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .mx-tk .s { display: flex; justify-content: space-between; gap: 6px; font-size: 12px; color: var(--text-2); }
+  .mx-tk .s .up { color: var(--up); font-weight: 650; }
+  .mx-fold { display: grid; gap: 10px; margin-top: 28px; }
+  .mx-fold details { border-radius: 18px; background: rgba(255,255,255,.045); border: 1px solid rgba(255,255,255,.09); }
+  .mx-fold summary { list-style: none; display: flex; align-items: center; gap: 12px; padding: 14px 16px; cursor: pointer; }
+  .mx-fold summary::-webkit-details-marker { display: none; }
+  .mx-fold summary .ic { width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; background: rgba(155,107,255,.18); font-size: 17px; flex: none; }
+  .mx-fold summary .tx { display: grid; gap: 1px; flex: 1; min-width: 0; }
+  .mx-fold summary .tx b { font: 700 12px/1.3 var(--mono); letter-spacing: .16em; text-transform: uppercase; color: #e7dcff; }
+  .mx-fold summary .tx small { color: var(--text-2); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mx-fold summary .ch { color: var(--cy); font-size: 18px; transition: transform .2s; }
+  .mx-fold details[open] summary .ch { transform: rotate(90deg); }
+  .mx-take:empty { display: none; }
+  .mx-fold section { margin: 0; padding: 0 12px 12px; } .mx-fold section > h2 { display: none; }
+  .mx-fold #hud { padding: 0 12px 12px; }
+  .mx-row { cursor: pointer; background: none; border-left: 0; border-right: 0; border-bottom: 0; width: 100%; text-align: left; font: inherit; }
+  .mx-row:hover, .mx-tk:hover { background: rgba(255,255,255,.06); }
+  .mx-tk { cursor: pointer; font: inherit; text-align: left; }
+  .mx-tk .th img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+  @media (prefers-reduced-motion: reduce) { .mx-ch, .mx-fold summary .ch { transition: none; } }
 </style>
 </head>
 <body>
@@ -949,33 +1008,21 @@
 
   <div id="view-stats">
   <div id="core"></div>
-  <div id="hud"></div>
   <div id="next-up"></div>
-  <div class="filters" role="group" aria-label="Time range">
-    <span class="muted">Range</span>
-    <div class="seg" id="range"></div>
-  </div>
-
-  <div class="card hero" id="hero"></div>
   <div id="alerts"></div>
 
-  <section id="coach-sec"><h2>Coach · what to do next</h2><div class="card" id="coach"></div></section>
-  <section id="autopsy-sec"><h2>Alfred's analysis · what goes viral</h2><div class="card" id="autopsy"></div></section>
-  <section id="when-sec"><h2>When to post</h2><div class="card" id="when"></div></section>
-
-  <section><h2>Channels</h2><div class="grid" id="channels"></div></section>
-
-  <section>
-    <h2>New followers per day</h2>
-    <div class="card">
-      <div class="filters"><label class="muted" for="daily-ch">Channel</label><select id="daily-ch"></select></div>
-      <div id="daily"></div>
-    </div>
-  </section>
-
+  <section id="mixer-sec"><h2>Channels · tap one to solo</h2><div class="card mx" id="mixer"></div></section>
+  <section id="growth-sec"><h2 id="growth-h">Growth</h2><div class="card" id="growth"></div></section>
+  <section id="takeoff-sec"><h2>Taking off now · last 24 h</h2><div class="mx-take" id="takeoff"></div></section>
   <section id="goals-sec"><h2>Goals</h2><div class="card" id="goals"></div></section>
 
-  <section id="videos-sec"><h2>Latest posts</h2><div class="card videos" id="videos"></div></section>
+  <div class="mx-fold" id="fold">
+    <details data-fold="trophies"><summary><span class="ic" aria-hidden="true">🏆</span><span class="tx"><b id="fold-trophies">Trophy case</b><small id="fold-trophies-sub"></small></span><span class="ch" aria-hidden="true">›</span></summary><div id="hud"></div></details>
+    <details data-fold="coach"><summary><span class="ic" aria-hidden="true">🧭</span><span class="tx"><b>Coach · what to do next</b><small>Next steps from your numbers</small></span><span class="ch" aria-hidden="true">›</span></summary><section id="coach-sec"><h2>Coach · what to do next</h2><div class="card" id="coach"></div></section></details>
+    <details data-fold="autopsy"><summary><span class="ic" aria-hidden="true">🧪</span><span class="tx"><b>Alfred's analysis</b><small>Why posts go viral, and what could go viral next</small></span><span class="ch" aria-hidden="true">›</span></summary><section id="autopsy-sec"><h2>Alfred's analysis · what goes viral</h2><div class="card" id="autopsy"></div></section></details>
+    <details data-fold="when"><summary><span class="ic" aria-hidden="true">🕓</span><span class="tx"><b>When to post</b><small>The best slots, from research and your own results</small></span><span class="ch" aria-hidden="true">›</span></summary><section id="when-sec"><h2>When to post</h2><div class="card" id="when"></div></section></details>
+    <details data-fold="posts"><summary><span class="ic" aria-hidden="true">📼</span><span class="tx"><b>Latest posts</b><small id="fold-posts-sub"></small></span><span class="ch" aria-hidden="true">›</span></summary><section id="videos-sec"><h2>Latest posts</h2><div class="card videos" id="videos"></div></section></details>
+  </div>
   </div>
 
   <footer>Data is encrypted in this page and only opens with your password.</footer>
@@ -1218,15 +1265,6 @@ function deltaEl(n, tag = "span") {
 }
 function chip(k, n) { const c = el("span", "chip"); c.append(el("span", "k", k), deltaEl(n)); return c; }
 
-function drawHero() {
-  const hero = $("hero"), lasts = D.channels.map(c => series(c.id)).filter(p => p.length);
-  const total = lasts.reduce((a, p) => a + p[p.length - 1].followers, 0);
-  const sum = ms => { const v = lasts.map(p => change(p, ms)); return v.some(x => x == null) ? null : v.reduce((a, b) => a + b, 0); };
-  const left = el("div"); left.append(el("div", "label", "Total followers · all channels"));
-  const big = el("div", "big num", compact(total)); big.title = exactFmt(total); left.append(big);
-  const chips = el("div", "chips"); chips.append(chip("24 h", sum(DAY)), chip("7 days", sum(7 * DAY)), chip("30 days", sum(30 * DAY)));
-  hero.replaceChildren(left, chips);
-}
 
 function drawAlerts() {
   const box = $("alerts"); box.replaceChildren();
@@ -1238,38 +1276,124 @@ function drawAlerts() {
   }
 }
 
-function drawChannels() {
-  const grid = $("channels"); grid.replaceChildren();
-  for (const c of D.channels) {
-    const pts = series(c.id), last = pts[pts.length - 1], card = el("div", "card"), head = el("div", "ch-head"), name = el("div", "ch-name");
-    const sw = el("span", "swatch"); sw.style.background = colorOf(c.id);
-    const nm = c.url ? Object.assign(el("a", null, c.name), { href: c.url, target: "_blank", rel: "noopener noreferrer" }) : el("span", null, c.name);
-    name.append(sw, nm); head.append(name, el("span", "ch-plat", plat(c.platform).label)); card.append(head);
-    const val = el("div", "ch-val num", last ? compact(last.followers) : "—"); if (last) val.title = exactFmt(last.followers);
-    card.append(val, el("div", "ch-unit", plat(c.platform).unit + (last ? " · " + ago(last.t) : "")));
-    const st = el("div", "ch-stats");
-    for (const [k, ms] of [["24 h", DAY], ["7 d", 7 * DAY], ["30 d", 30 * DAY]]) { const s = el("span"); s.append(el("span", "muted", k + " "), deltaEl(change(pts, ms))); st.append(s); }
-    if (last?.views != null) { const s = el("span"); s.append(el("span", "muted", "Total views "), el("span", "num", compact(last.views))); st.append(s); }
-    card.append(st, lineChart(inRange(pts), colorOf(c.id), plat(c.platform).unit));
-    grid.append(card);
-  }
-}
 
-function drawDaily() {
-  const sel = $("daily-ch");
-  if (!sel.options.length) {
-    for (const c of D.channels) sel.append(Object.assign(el("option", null, c.name), { value: c.id }));
-    sel.value = PREF.daily && D.channels.some(c => c.id === PREF.daily) ? PREF.daily : D.channels[0]?.id;
-    sel.addEventListener("change", () => { PREF.daily = sel.value; savePrefs(); drawDaily(); });
-  }
-  const c = D.channels.find(x => x.id === sel.value);
-  if (!c) return $("daily").replaceChildren();
-  const days = dailyGains(series(c.id)), end = days.length ? days[days.length - 1].t : 0;
-  $("daily").replaceChildren(barChart(days.filter(d => end - d.t <= rangeMs()), colorOf(c.id), plat(c.platform).unit));
+
+// ───────── Home: the channel mixer. Tap a channel to solo it: the chart, posts and goals follow ─────────
+let SOLO = null;   // the soloed channel id (not kept between visits)
+const homeChannels = () => SOLO ? D.channels.filter(c => c.id === SOLO) : D.channels;
+function setSolo(id) { SOLO = SOLO === id ? null : id; drawHome(); }
+// 12 lights: the last 24 h against the channel's average day over 30 days (6 lit = normal, +3 per doubling)
+function meterLevel(pts) {
+  const g24 = change(pts, DAY), g30 = change(pts, 30 * DAY);
+  if (g24 == null || g30 == null || g30 <= 0) return { lv: 0, x: null };
+  const x = g24 / (g30 / 30);
+  return { lv: x <= 0 ? 0 : Math.max(1, Math.min(12, Math.round(6 + 3 * Math.log2(x)))), x };
 }
+function totalSeries() {
+  const all = D.channels.map(c => series(c.id)).filter(p => p.length);
+  const base = all.reduce((a, b) => b.length > a.length ? b : a, []);
+  return base.map(p => { const v = all.map(s => valueAt(s, p.t)); return v.some(x => !x) ? null : { t: p.t, followers: v.reduce((a, x) => a + x.followers, 0) }; }).filter(Boolean);
+}
+function totalDaily() {
+  const m = new Map();
+  for (const c of D.channels) for (const d of dailyGains(series(c.id))) { const k = dayKey(d.t), o = m.get(k) || { t: d.t, v: 0 }; o.v += d.v; m.set(k, o); }
+  return [...m.values()].sort((a, b) => a.t - b.t);
+}
+function postRow(v, i) {
+  const r = el("button", "mx-row"); r.type = "button"; r.title = "Full stats for this post";
+  r.append(el("span", "n", String(i + 1)), el("span", "t", v.title), el("b", "num", compact(v.views)), el("small", "num", v.last24 != null ? "+" + compact(v.last24) : ""));
+  r.addEventListener("click", () => openVideoStats(v));
+  return r;
+}
+function drawMixer() {
+  const box = $("mixer"); box.classList.toggle("solo", !!SOLO);
+  const lasts = D.channels.map(c => series(c.id)).filter(p => p.length);
+  const total = lasts.reduce((a, p) => a + p[p.length - 1].followers, 0);
+  const sum = ms => { const v = lasts.map(p => change(p, ms)); return v.some(x => x == null) ? null : v.reduce((a, b) => a + b, 0); };
+  const top = el("div", "mx-top"), left = el("div"), big = el("div", "big num", compact(total)); big.title = exactFmt(total);
+  left.append(el("div", "label", "Total followers · all channels"), big);
+  const chips = el("div", "chips"); chips.append(chip("24 h", sum(DAY)), chip("7 days", sum(7 * DAY)), chip("30 days", sum(30 * DAY)));
+  top.append(left, chips);
+  const grid = el("div", "mx-chs");
+  for (const c of D.channels) {
+    const pts = series(c.id), last = pts[pts.length - 1], m = meterLevel(pts);
+    const b = el("button", "mx-ch"); b.type = "button"; b.style.setProperty("--c", colorOf(c.id));
+    b.setAttribute("aria-pressed", String(SOLO === c.id));
+    b.title = SOLO === c.id ? "Show all channels" : "Show only " + c.name;
+    const nm = el("div", "nm"), sw = el("span", "swatch"); sw.style.background = colorOf(c.id); nm.append(sw, el("span", null, plat(c.platform).label));
+    const val = el("div", "v num", last ? compact(last.followers) : "—"); if (last) val.title = exactFmt(last.followers);
+    const d = el("div", "d"); d.append(deltaEl(change(pts, DAY)), el("span", null, "24 h"));
+    const mt = el("div", "mx-meter"); mt.setAttribute("aria-hidden", "true");
+    for (let i = 0; i < 12; i++) { const k = el("i", i < m.lv ? "on" + (i >= 9 ? " hot" : "") : ""); k.style.setProperty("--k", i); mt.append(k); }
+    const lv = el("div", "lv"); lv.append(m.x == null ? "—" : Object.assign(el("b"), { textContent: m.x.toFixed(1) + "×" }), " normal");
+    lv.title = "Followers in the last 24 h compared with an average day over the last 30 days";
+    b.append(nm, val, d, mt, lv);
+    b.addEventListener("click", () => setSolo(c.id));
+    grid.append(b);
+  }
+  box.replaceChildren(top, grid);
+  const c = SOLO && D.channels.find(x => x.id === SOLO); if (!c) return;
+  const pts = series(c.id), last = pts[pts.length - 1];
+  const p = el("div", "mx-solo"); p.style.setProperty("--c", colorOf(c.id));
+  const h = el("div", "mx-solo-h"), all = el("button", "btn", "Show all"); all.type = "button"; all.addEventListener("click", () => setSolo(null));
+  const who = c.url ? Object.assign(el("a", "mx-k", "Solo · " + c.name + " ↗"), { href: c.url, target: "_blank", rel: "noopener noreferrer", title: "Open the channel" }) : el("span", "mx-k", "Solo · " + c.name);
+  h.append(who, all);
+  const res = el("div", "mx-res"), dat = (k, node) => { const s = el("div"); s.append(el("span", null, k), node); res.append(s); };
+  dat(cap(plat(c.platform).unit), el("b", "num", last ? compact(last.followers) : "—"));
+  dat("Last 24 h", deltaEl(change(pts, DAY), "b"));
+  dat("Total views", el("b", "num", last?.views != null ? compact(last.views) : "—"));
+  p.append(h, res);
+  const rows = videoRows().filter(v => v.channel.id === c.id && v.views != null).sort((a, b) => b.views - a.views).slice(0, 5);
+  if (rows.length) { p.append(el("div", "mx-k", "Top posts")); rows.forEach((v, i) => p.append(postRow(v, i))); }
+  box.append(p);
+}
+function drawGrowth() {
+  const c = SOLO && D.channels.find(x => x.id === SOLO), color = c ? colorOf(c.id) : "var(--vi)";
+  $("growth-h").textContent = "Growth · " + (c ? c.name : "all channels");
+  const h = el("div", "mx-chart-h"), mseg = el("div", "seg"), rseg = el("div", "seg");
+  mseg.setAttribute("role", "group"); mseg.setAttribute("aria-label", "Chart"); rseg.setAttribute("role", "group"); rseg.setAttribute("aria-label", "Time range");
+  for (const [k, l] of [["followers", "Followers"], ["daily", "New per day"]]) { const b = el("button", null, l); b.setAttribute("aria-pressed", String((PREF.metric || "followers") === k)); b.addEventListener("click", () => { PREF.metric = k; savePrefs(); drawGrowth(); }); mseg.append(b); }
+  for (const [k, l] of [["7", "7D"], ["30", "30D"], ["90", "90D"], ["365", "1Y"], ["all", "All"]]) { const b = el("button", null, l); b.setAttribute("aria-pressed", String(PREF.range === k)); b.addEventListener("click", () => { PREF.range = k; savePrefs(); drawGrowth(); }); rseg.append(b); }
+  h.append(mseg, rseg);
+  let chart;
+  if (PREF.metric === "daily") { const days = c ? dailyGains(series(c.id)) : totalDaily(), end = days.length ? days[days.length - 1].t : 0; chart = barChart(days.filter(d => end - d.t <= rangeMs()), color, "new " + (c ? plat(c.platform).unit : "followers")); }
+  else chart = lineChart(inRange(c ? series(c.id) : totalSeries()), color, c ? plat(c.platform).unit : "followers");
+  $("growth").replaceChildren(h, chart);
+}
+function drawTakeoff() {
+  const ids = homeChannels().map(c => c.id);
+  const rows = videoRows().filter(v => ids.includes(v.channel.id) && v.last24 > 0).sort((a, b) => b.last24 - a.last24).slice(0, 6);
+  $("takeoff-sec").hidden = !rows.length;
+  const box = $("takeoff"); box.replaceChildren();
+  for (const v of rows) {
+    const a = el("button", "mx-tk"); a.type = "button"; a.title = "Full stats for this post"; a.style.setProperty("--c", colorOf(v.channel.id));
+    const th = el("div", "th", "▶");
+    if (v.thumb) { const img = el("img"); img.alt = ""; img.loading = "lazy"; img.referrerPolicy = "no-referrer"; img.src = v.thumb; img.addEventListener("error", () => img.remove(), { once: true }); th.append(img); }
+    if (v.ratio != null) th.append(el("span", "badge" + (v.ratio >= 1.5 ? "" : " low"), (v.ratio >= 1.5 ? "▲ " : "") + v.ratio.toFixed(1) + "×"));
+    const s = el("div", "s"); s.append(el("span", null, plat(v.channel.platform).label + (v.views != null ? " · " + compact(v.views) : "")), el("span", "up num", "+" + compact(v.last24)));
+    a.append(th, el("b", null, v.title), s);
+    a.addEventListener("click", () => openVideoStats(v));
+    box.append(a);
+  }
+}
+// The extras fold away; each device remembers which ones it left open
+function drawFold() {
+  const g = trophyState(), next = g.list.filter(t => !t.done).sort((a, b) => b.pct - a.pct)[0];
+  $("fold-trophies").textContent = `Trophy case · ${g.won}/${g.total}`;
+  $("fold-trophies-sub").textContent = next ? `Closest: ${next.name} ${Math.round(next.pct * 100)}%` : "All unlocked";
+  const ids = homeChannels().map(c => c.id), n = videoRows().filter(v => ids.includes(v.channel.id)).length;
+  $("fold-posts-sub").textContent = `${n} post${n === 1 ? "" : "s"}${SOLO ? " on " + plat(D.channels.find(c => c.id === SOLO).platform).label : ""} · sort by views, 24 h, vs. typical`;
+  for (const d of $("fold").querySelectorAll("details")) {
+    const body = d.querySelector("section");
+    d.hidden = !!body?.hidden;
+    d.open = !!(PREF.fold || {})[d.dataset.fold];
+    if (!d.dataset.wired) { d.dataset.wired = "1"; d.addEventListener("toggle", () => { PREF.fold = { ...(PREF.fold || {}), [d.dataset.fold]: d.open }; savePrefs(); }); }
+  }
+}
+function drawHome() { drawMixer(); drawGrowth(); drawTakeoff(); drawGoals(); drawVideos(); drawFold(); }
 
 function drawGoals() {
-  const goals = (D.goals || []).filter(g => D.channels.some(c => c.id === g.channel));
+  const goals = (D.goals || []).filter(g => homeChannels().some(c => c.id === g.channel));
   $("goals-sec").hidden = !goals.length;
   const box = $("goals"); box.replaceChildren();
   for (const g of goals) {
@@ -1314,7 +1438,7 @@ function videoRows() {
   return rows;
 }
 function drawVideos() {
-  const rows = videoRows();
+  const ids = homeChannels().map(c => c.id), rows = videoRows().filter(v => ids.includes(v.channel.id));
   $("videos-sec").hidden = !rows.length;
   if (!rows.length) return;
   rows.sort((a, b) => ((a[VSORT.key] ?? -Infinity) - (b[VSORT.key] ?? -Infinity)) * VSORT.dir);
@@ -2449,14 +2573,6 @@ function route() {
 addEventListener("hashchange", () => { if (D) route(); });
 
 // ───────── Page ─────────
-function drawRange() {
-  const seg = $("range"); seg.replaceChildren();
-  for (const [k, label] of [["7", "7D"], ["30", "30D"], ["90", "90D"], ["365", "1Y"], ["all", "All"]]) {
-    const b = el("button", null, label); b.setAttribute("aria-pressed", String(PREF.range === k));
-    b.addEventListener("click", () => { PREF.range = k; savePrefs(); drawAll(); });
-    seg.append(b);
-  }
-}
 function drawUpdated() {
   const next = D.generatedAt + (D.updateEveryMinutes || 60) * 6e4, mins = Math.round((next - Date.now()) / 6e4);
   $("updated").textContent = `Live · updated ${ago(D.generatedAt)} · ${mins > 0 ? "next in ~" + mins + " min" : "next any minute"}`;
@@ -2928,7 +3044,7 @@ function drawCoach() {
 
 function drawAll() {
   $("exact").setAttribute("aria-pressed", String(PREF.exact));
-  drawRange(); drawUpdated(); drawCore(); drawHud(); drawHero(); drawAlerts(); drawCoach(); drawAutopsy(); drawWhen(); drawChannels(); drawDaily(); drawGoals(); drawVideos();
+  drawUpdated(); drawCore(); drawHud(); drawAlerts(); drawCoach(); drawAutopsy(); drawWhen(); drawHome();
   if (location.hash === "#analytics") drawStatsView();
 }
 $("exact").addEventListener("click", () => { PREF.exact = !PREF.exact; savePrefs(); drawAll(); });
@@ -2939,7 +3055,7 @@ function start(data) {
   $("emblem").replaceChildren(virusAvatar(40));
   $("booting").hidden = true; $("lock").hidden = true; $("app").hidden = false;
   drawAll(); aiName(); route();
-  if (data.studio?.url) { loadHub(); loadVideos().then(() => { drawCore(); drawHud(); drawCoach(); }); loadAnalyses(); loadChannelAnalysis(); }
+  if (data.studio?.url) { loadHub(); loadVideos().then(() => { drawCore(); drawHud(); drawCoach(); drawFold(); }); loadAnalyses(); loadChannelAnalysis(); }
   setInterval(drawUpdated, 60000);
 }
 </script>
