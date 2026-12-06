@@ -10,6 +10,7 @@
 //   anything   MANUAL_STATS  JSON like {"tiktok":{"followers":12345,"views":678900}}  (overrides the API for that run)
 import { writeFileSync } from "node:fs";
 import { collectTrending } from "./trending.mjs";
+import { collectComments, collectIgRivals, computeAlerts, sendAlerts } from "./extras.mjs";
 import { loadConfig, requirePassword, readPublishedState, compactHistory, compactPostHistory, readVault, writeVault, studioToken, readStudio, STATE_FILE } from "./lib.mjs";
 
 const GRAPH = `https://graph.facebook.com/${process.env.GRAPH_API_VERSION || "v24.0"}`;
@@ -284,7 +285,19 @@ if (process.env.YOUTUBE_API_KEY) {
     for (const w of warnings) { console.warn((process.env.GITHUB_ACTIONS ? "::warning::" : "") + "Trending: " + w); state.errors.push({ channel: "trending", message: w, t: now }); }
   } catch (e) { console.warn("Trending failed: " + e.message); state.trending = prev?.trending || null; }
 } else state.trending = null;
-state.settings = { region: settings.region || "US", keywords: settings.keywords || [], competitors: settings.competitors || [], spanishKeywords: settings.spanishKeywords || [], youtubeHandle: settings.youtubeHandle || "", assistantName: settings.assistantName || "" };
+state.settings = { region: settings.region || "US", keywords: settings.keywords || [], competitors: settings.competitors || [], igCompetitors: settings.igCompetitors || [], spanishKeywords: settings.spanishKeywords || [], youtubeHandle: settings.youtubeHandle || "", assistantName: settings.assistantName || "" };
+
+// Comments inbox, Instagram rivals and phone alerts (scripts/extras.mjs); none of them can stop the update
+const warnX = (what, e) => console.warn((process.env.GITHUB_ACTIONS ? "::warning::" : "") + what + ": " + e.message);
+const igToken = () => VAULT.meta?.igId && metaToken() ? { base: GRAPH, token: metaToken() } : VAULT.ig?.token ? { base: "https://graph.instagram.com", token: VAULT.ig.token } : null;
+try { state.comments = await collectComments({ config, state, prev, ytKey: process.env.YOUTUBE_API_KEY, graph: GRAPH, metaToken, igToken, fbPageId: VAULT.meta?.pageId, now }); }
+catch (e) { warnX("Comments", e); state.comments = prev?.comments || null; }
+try { state.igRivals = await collectIgRivals({ names: settings.igCompetitors || [], prev: prev?.igRivals, graph: GRAPH, metaToken, igId: VAULT.meta?.igId, now }); }
+catch (e) { warnX("Instagram rivals", e); state.igRivals = prev?.igRivals || null; }
+if (studio?.url) {
+  try { const r = await sendAlerts({ studioUrl: studio.url, token: studioToken(password), events: computeAlerts({ prev, state, config, now }) }); if (r?.sent) console.log(`Phone alerts sent: ${r.sent}`); }
+  catch (e) { warnX("Phone alerts", e); }
+}
 
 // Channels removed from config.json drop out of the dashboard
 for (const k of Object.keys(state.history)) if (!config.channels.some(c => c.id === k)) { delete state.history[k]; delete state.videos[k]; }

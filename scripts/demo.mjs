@@ -61,6 +61,25 @@ const state = { trending, settings: { region: "US", keywords: ["desk setup"], co
       subscribed: [{ subscribedStatus: "UNSUBSCRIBED", views: 89000, estimatedMinutesWatched: 40000 }, { subscribedStatus: "SUBSCRIBED", views: 6200, estimatedMinutesWatched: 3100 }] };
   })() };
 
+// Comments inbox and Instagram rivals (made up)
+const cm = (id, platform, channel, post, author, text, hours, likes = 0) => ({ id, platform, channel, post: { id: post.id, title: post.title, url: post.url }, author, text, t: now - hours * HOUR, likes, url: post.url });
+const yt0 = videos["yt-main"][0], yt2 = videos["yt-main"][2], ig0 = videos["insta"][0];
+state.comments = { updated: now - 17 * 6e4, items: [
+  cm("yt:c1", "youtube", "yt-main", yt0, "Maya R.", "How did you get the desk top so flat? Mine always wobbles 😅", 1.2, 14),
+  cm("fb:c2", "facebook", "facebook", { id: "fbp1", title: "New desk build is live!", url: "https://www.facebook.com" }, "Carlos Méndez", "¿Dónde compraste las patas de metal?", 3.5, 2),
+  cm("yt:c3", "youtube", "yt-main", yt2, "techwithtom", "You should do a video on cable trays next", 7, 31),
+  cm("yt:c4", "youtube", "yt-main", yt0, "Jess", "This is the content I subscribed for. Love it!", 20, 5),
+  cm("yt:c5", "youtube", "yt-main", yt2, "DIYdad", "Tried this, the glue never dried. What did I do wrong?", 30, 3)
+].sort((a, b) => b.t - a.t), status: { "yt-main": "ok", facebook: "ok", insta: "needs the instagram_manage_comments permission", tiktok: "TikTok doesn't share comments with outside apps" } };
+state.settings.igCompetitors = ["buildbros", "setupdaily"];
+const igm = (id, title, days, likes, comments) => ({ id, title, likes, comments, t: now - days * DAY, url: "https://www.instagram.com", type: "VIDEO" });
+state.igRivals = { updated: now - 17 * 6e4, error: null, list: [
+  { username: "buildbros", name: "Build Bros", followers: 182000, posts: 640, hist: [{ t: now - 8 * DAY, followers: 176500 }, { t: now, followers: 182000 }],
+    media: [igm("b1", "I turned a $20 door into a desk", 1, 48200, 610), igm("b2", "Floating shelf trick", 3, 9100, 120), igm("b3", "Workshop tour", 6, 8700, 95), igm("b4", "Glue test: which one wins?", 9, 11800, 230), igm("b5", "Sanding hack", 12, 7400, 60)] },
+  { username: "setupdaily", name: "Setup Daily", followers: 64000, posts: 410, hist: [{ t: now, followers: 64000 }],
+    media: [igm("s1", "Cable management in 60 seconds", 2, 5200, 88), igm("s2", "Desk lamp under $30", 5, 2100, 30), igm("s3", "Monitor arm install", 8, 1900, 25)] }
+] };
+
 // Thumbnails: a plain placeholder (data: URL) so the demo works offline
 const ph = encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 9"><rect width="16" height="9" fill="#2a2a2a"/><path d="M6.5 3v3l2.6-1.5z" fill="#666"/></svg>');
 for (const v of [...Object.values(state.videos).flat(), ...trending.niche, ...trending.popular]) v.thumb = "data:image/svg+xml," + ph;

@@ -303,6 +303,30 @@ Add at the end 3 title options and a thumbnail idea.` }
     return l.length ? "\n\nWhat the creator has taught you (follow it, newest first):\n" + l.map(x => "- " + x.text).join("\n") : "";
   }
 
+  // The Studio's own push keys (VAPID), made once and kept here
+  async vapid() {
+    let v = await this.get("push:vapid", null);
+    if (!v) {
+      const k = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+      v = { pub: b64u(await crypto.subtle.exportKey("raw", k.publicKey)), priv: await crypto.subtle.exportKey("jwk", k.privateKey) };
+      await this.put("push:vapid", v);
+    }
+    return v;
+  }
+  // Sends one alert to every device that turned alerts on; forgets devices the push service says are gone
+  async pushAll(msg) {
+    const subs = await this.get("push:subs", []), v = await this.vapid(), gone = [];
+    let sent = 0;
+    for (const s of subs) {
+      try {
+        const r = await webPush(s, JSON.stringify(msg), v, (this.env.ALLOWED_ORIGIN || "").split(",")[0].trim() || "https://github.com");
+        if (r.status === 404 || r.status === 410) gone.push(s.endpoint); else if (r.ok) sent++;
+      } catch {}
+    }
+    if (gone.length) await this.put("push:subs", subs.filter(s => !gone.includes(s.endpoint)));
+    return sent;
+  }
+
   async fetch(req) {
     const url = new URL(req.url), p = url.pathname.replace(/\/+$/, ""), m = req.method;
     const binary = /^\/jobs\/[\w-]+\/(file|thumb)\/\d+$/.test(p);
@@ -679,6 +703,7 @@ ${SCENE3D_GUIDE}`;
         for (const k of ["youtubeHandle", "region", "timezone", "assistantName", "language", "freeVoice"]) if (body[k] !== undefined) next[k] = String(body[k]).trim().slice(0, 100);
         if (body.keywords !== undefined) next.keywords = list(body.keywords).slice(0, 3);
         if (body.competitors !== undefined) next.competitors = list(body.competitors);
+        if (body.igCompetitors !== undefined) next.igCompetitors = list(body.igCompetitors).map(x => x.replace(/^@/, "").replace(/[^\w.]/g, "")).filter(Boolean).slice(0, 10);
         if (body.spanishKeywords !== undefined) next.spanishKeywords = list(body.spanishKeywords).slice(0, 3);
         next.updated = Date.now();
         await this.put("settings", next);
@@ -840,6 +865,60 @@ Answer ONLY with JSON: {"headline":"one sentence: how things are going today","g
         return json({ lessons: await this.get("lessons", []) });
       }
 
+      // ───────── Comments inbox: a reply Alfred suggests (you copy it and reply on the platform) ─────────
+      if (p === "/tools/reply" && m === "POST") {
+        const text = clip(body.comment, 1500).trim();
+        if (!text) return json({ error: "which comment?" }, 400);
+        await this.cap("reply", 80);
+        const a = await ask(this.env, [
+          { role: "system", content: SYSTEM + await this.lessonsText() },
+          { role: "user", content: `A viewer commented on my ${clip(body.platform, 20) || "video"} "${clip(body.post, 200)}".
+${clip(body.author, 80) || "Someone"} wrote: "${text}"
+Write my reply: short (1-2 sentences), warm, in the language of the comment, in the channel's voice. Answer questions honestly; if it's hate or spam, say so in one line instead of a reply. Never invent facts.
+Answer ONLY with JSON: {"reply":"...","kind":"question|praise|idea|criticism|spam|other"}` }
+        ], { temperature: 0.7, maxTokens: 400 });
+        const r = parseJSON(a.text);
+        return json({ reply: clip(r?.reply || a.text, 600), kind: clip(r?.kind || "other", 20), model: a.model });
+      }
+
+      // ───────── Alerts on your phone (Web Push): GitHub tells the Studio what happened, the Studio pushes it ─────────
+      if (p === "/push/key" && m === "GET") return json({ key: (await this.vapid()).pub });
+      if (p === "/push/subscribe" && m === "POST") {
+        const sub = body.sub || {};
+        if (!/^https:\/\//.test(sub.endpoint || "") || !sub.keys?.p256dh || !sub.keys?.auth) return json({ error: "this browser didn't give a push address" }, 400);
+        const subs = (await this.get("push:subs", [])).filter(x => x.endpoint !== sub.endpoint);
+        subs.unshift({ endpoint: clip(sub.endpoint, 800), p256dh: clip(sub.keys.p256dh, 200), auth: clip(sub.keys.auth, 100), device: clip(body.device, 80), t: Date.now() });
+        await this.put("push:subs", subs.slice(0, 10));
+        return json({ ok: true, devices: subs.length });
+      }
+      if (p === "/push/unsubscribe" && m === "POST") {
+        await this.put("push:subs", (await this.get("push:subs", [])).filter(x => x.endpoint !== body.endpoint));
+        return json({ ok: true });
+      }
+      if (p === "/push/prefs" && m === "GET") return json({ prefs: { ...PUSH_KINDS, ...(await this.get("push:prefs", {})) }, devices: (await this.get("push:subs", [])).length });
+      if (p === "/push/prefs" && m === "PUT") {
+        const was = await this.get("push:prefs", {}), prefs = Object.fromEntries(Object.keys(PUSH_KINDS).map(k => [k, body[k] === undefined ? (was[k] ?? PUSH_KINDS[k]) : !!body[k]]));
+        await this.put("push:prefs", prefs); return json({ prefs });
+      }
+      if (p === "/push/test" && m === "POST") {
+        await this.cap("pushtest", 20);
+        const sent = await this.pushAll({ title: "Alerts are on ✓", body: "This is how " + ((await this.get("settings", {})).assistantName || "Alfred") + " will tell you when a post takes off.", url: "./" });
+        return json({ sent });
+      }
+      if (p === "/push/notify" && m === "POST") {
+        // Each event has a key; a key is pushed once. The very first call only remembers what already happened.
+        const events = (Array.isArray(body.events) ? body.events : []).slice(0, 50).filter(e => e?.key && e.title && PUSH_KINDS[e.kind] !== undefined);
+        const seen = await this.get("push:seen", null), prefs = { ...PUSH_KINDS, ...(await this.get("push:prefs", {})) };
+        const fresh = seen ? events.filter(e => !seen.includes(clip(e.key, 120))) : [];
+        await this.put("push:seen", [...(seen || []), ...events.map(e => clip(e.key, 120)).filter(k => !(seen || []).includes(k))].slice(-800));
+        let sent = 0;
+        for (const e of fresh.filter(e => prefs[e.kind]).slice(0, 4)) {
+          try { await this.cap("push", 40); } catch { break; }
+          sent += await this.pushAll({ title: clip(e.title, 80), body: clip(e.body, 200), url: clip(e.url || "./", 300), tag: clip(e.key, 64) });
+        }
+        return json({ ok: true, fresh: fresh.length, sent, baseline: !seen });
+      }
+
       // Title check
       if (p === "/titles/check" && m === "POST") {
         const title = String(body.title || "").trim().slice(0, 200);
@@ -908,6 +987,7 @@ const DOCS = {
     network: clip(e.network, 20), label: clip(e.label, 80), amount: Math.round(+e.amount * 100) / 100, monthly: !!e.monthly, until: ym(e.until) || null } : null), currency: clip(d.currency || "USD", 3) }),
   plan: d => ({ items: rows(d.items, 600, x => ymd(x?.date) && String(x.title || "").trim() ? { id: clip(x.id, 12) || uid(), date: x.date, title: clip(x.title, 140).trim(),
     network: clip(x.network, 20), status: ["idea", "script", "making", "ready", "posted"].includes(x.status) ? x.status : "idea", notes: clip(x.notes, 400) } : null) }),
+  inbox: d => ({ done: (Array.isArray(d.done) ? d.done : []).map(x => clip(x, 120)).filter(Boolean).slice(-3000) }),
   changes: d => ({ items: rows(d.items, 600, x => x?.key && String(x.tag || "").trim() ? { id: clip(x.id, 12) || uid(), key: clip(x.key, 80), title: clip(x.title, 140), network: clip(x.network, 20),
     tag: clip(x.tag, 60).trim(), note: clip(x.note, 300), t: +x.t || Date.now() } : null) })
 };
@@ -958,4 +1038,32 @@ async function vision(env, dataUrl, b64, prompt) {
     }
   }
   throw Object.assign(new Error("The free AI couldn't look at the picture right now. Try again later. (" + clip(last?.message || last, 120) + ")"), { status: 502 });
+}
+
+// ───────── Web Push (RFC 8291 encryption + RFC 8292 VAPID), with the Workers' WebCrypto only ─────────
+const PUSH_KINDS = { takeoff: true, milestone: true, goal: true, comments: true, brief: false };
+const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const unb64u = s => Uint8Array.from(atob(String(s).replace(/-/g, "+").replace(/_/g, "/") + "===".slice((String(s).length + 3) % 4)), c => c.charCodeAt(0));
+const cat = (...a) => { const out = new Uint8Array(a.reduce((n, x) => n + x.length, 0)); let i = 0; for (const x of a) { out.set(x, i); i += x.length; } return out; };
+const txt = s => new TextEncoder().encode(s);
+async function hmac(key, data) { const k = await crypto.subtle.importKey("raw", key, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]); return new Uint8Array(await crypto.subtle.sign("HMAC", k, data)); }
+async function webPush(sub, payload, vapid, contact) {
+  const uaPub = unb64u(sub.p256dh), auth = unb64u(sub.auth);
+  const eph = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]);
+  const asPub = new Uint8Array(await crypto.subtle.exportKey("raw", eph.publicKey));
+  const uaKey = await crypto.subtle.importKey("raw", uaPub, { name: "ECDH", namedCurve: "P-256" }, false, []);
+  const ecdh = new Uint8Array(await crypto.subtle.deriveBits({ name: "ECDH", public: uaKey }, eph.privateKey, 256));
+  const ikm = await hmac(await hmac(auth, ecdh), cat(txt("WebPush: info\0"), uaPub, asPub, new Uint8Array([1])));
+  const salt = crypto.getRandomValues(new Uint8Array(16)), prk = await hmac(salt, ikm);
+  const cek = (await hmac(prk, cat(txt("Content-Encoding: aes128gcm\0"), new Uint8Array([1])))).slice(0, 16);
+  const nonce = (await hmac(prk, cat(txt("Content-Encoding: nonce\0"), new Uint8Array([1])))).slice(0, 12);
+  const key = await crypto.subtle.importKey("raw", cek, "AES-GCM", false, ["encrypt"]);
+  const enc = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv: nonce }, key, cat(txt(payload), new Uint8Array([2]))));
+  const body = cat(salt, new Uint8Array([0, 0, 16, 0]), new Uint8Array([65]), asPub, enc);
+  // VAPID: a short signed note that says these alerts come from this Studio
+  const aud = new URL(sub.endpoint).origin, head = b64u(txt(JSON.stringify({ typ: "JWT", alg: "ES256" })));
+  const claims = b64u(txt(JSON.stringify({ aud, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: /^https?:/.test(contact) ? contact : "mailto:" + contact })));
+  const sk = await crypto.subtle.importKey("jwk", vapid.priv, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
+  const sig = b64u(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, sk, txt(head + "." + claims)));
+  return fetch(sub.endpoint, { method: "POST", body, headers: { authorization: `vapid t=${head}.${claims}.${sig}, k=${vapid.pub}`, "content-encoding": "aes128gcm", "content-type": "application/octet-stream", ttl: "86400", urgency: "normal" } });
 }

@@ -1,0 +1,129 @@
+// Extras for each update (all read-only, with the permissions the dashboard already has):
+//   comments    the newest comments on your posts (YouTube with the API key, Facebook with the page token;
+//               Instagram once the token has instagram_manage_comments). They live only in the encrypted page.
+//   igRivals    Instagram creators you follow (Settings → Instagram rivals), through Instagram's business discovery
+//   alerts      what is worth a phone alert (a post taking off, a round number, a goal, new comments); the Studio
+//               pushes each one once, to the devices where alerts were turned on
+const YT = "https://www.googleapis.com/youtube/v3";
+
+async function getJSON(url, init) {
+  const r = await fetch(url, init);
+  const body = await r.json().catch(() => ({}));
+  const err = body?.error && (body.error.message || body.error.code);
+  if (!r.ok || err) throw Object.assign(new Error(`${r.status} ${err || r.statusText}`), { code: body?.error?.code });
+  return body;
+}
+const clip = (s, n) => { const t = String(s ?? "").replace(/\s+/g, " ").trim(); return t.length > n ? t.slice(0, n - 1) + "…" : t; };
+
+// ───────── Comments ─────────
+export async function collectComments({ config, state, prev, ytKey, graph, metaToken, igToken, fbPageId, now }) {
+  const old = prev?.comments?.items || [], status = {}, items = [];
+  const keep = (ch, postIds) => old.filter(c => c.channel === ch && postIds.has(c.post.id));
+  for (const ch of config.channels) {
+    const posts = (state.videos[ch.id] || []).slice().sort((a, b) => b.published - a.published).slice(0, 8);
+    const before = new Map((prev?.videos?.[ch.id] || []).map(v => [v.id, v.comments]));
+    // Only ask again for posts whose comment count moved (or that are new): saves quota
+    const changed = posts.filter(v => v.comments > 0 && (before.get(v.id) !== v.comments || !old.some(c => c.post.id === v.id)));
+    const ids = new Set(posts.map(v => v.id)), refreshed = new Set();
+    try {
+      if (ch.platform === "youtube") {
+        if (!ytKey) throw new Error("needs YOUTUBE_API_KEY");
+        for (const v of changed.slice(0, 6)) {
+          const r = await getJSON(`${YT}/commentThreads?part=snippet&videoId=${v.id}&maxResults=20&order=time&textFormat=plainText&key=${ytKey}`);
+          refreshed.add(v.id);
+          for (const th of r.items || []) {
+            const c = th.snippet.topLevelComment.snippet;
+            items.push({ id: "yt:" + th.id, platform: "youtube", channel: ch.id, post: { id: v.id, title: v.title, url: v.url }, author: clip(c.authorDisplayName, 60),
+              text: clip(c.textDisplay, 600), t: Date.parse(c.publishedAt), likes: c.likeCount || 0, replies: th.snippet.totalReplyCount || 0,
+              url: `https://www.youtube.com/watch?v=${v.id}&lc=${th.id}`, mine: c.authorChannelId?.value && c.authorChannelId.value === c.channelId });
+          }
+        }
+        status[ch.id] = "ok";
+      } else if (ch.platform === "facebook") {
+        const token = metaToken();
+        if (!token) throw new Error("Facebook isn't connected yet");
+        const pageId = ch.facebookPageId || fbPageId;
+        const r = await getJSON(`${graph}/${pageId || "me"}/posts?fields=id,message,permalink_url,created_time,comments.limit(15).order(reverse_chronological){id,message,from,created_time,like_count,permalink_url}&limit=8&access_token=${token}`);
+        for (const p of r.data || []) {
+          ids.add(p.id); refreshed.add(p.id);
+          for (const c of p.comments?.data || []) items.push({ id: "fb:" + c.id, platform: "facebook", channel: ch.id, post: { id: p.id, title: clip(p.message, 90) || "Facebook post", url: p.permalink_url },
+            author: clip(c.from?.name || "Someone", 60), text: clip(c.message, 600), t: Date.parse(c.created_time), likes: c.like_count || 0, url: c.permalink_url || p.permalink_url, mine: c.from?.id && c.from.id === pageId });
+        }
+        status[ch.id] = "ok";
+      } else if (ch.platform === "instagram") {
+        const tk = igToken();
+        if (!tk) throw new Error("Instagram isn't connected yet");
+        for (const v of changed.slice(0, 6)) {
+          const r = await getJSON(`${tk.base}/${v.id}/comments?fields=id,text,username,timestamp,like_count&limit=20&access_token=${tk.token}`);
+          refreshed.add(v.id);
+          for (const c of r.data || []) items.push({ id: "ig:" + c.id, platform: "instagram", channel: ch.id, post: { id: v.id, title: v.title, url: v.url }, author: clip(c.username || "someone", 60),
+            text: clip(c.text, 600), t: Date.parse(c.timestamp), likes: c.like_count || 0, url: v.url });
+        }
+        status[ch.id] = "ok";
+      } else if (ch.platform === "tiktok") status[ch.id] = "TikTok doesn't share comments with outside apps";
+    } catch (e) {
+      const perm = e.code === 10 || e.code === 200 || /permission|scope|not authorized/i.test(e.message);
+      status[ch.id] = perm ? (ch.platform === "instagram" ? "needs the instagram_manage_comments permission" : "needs the pages_read_user_content permission") : e.message.slice(0, 160);
+    }
+    // Posts not asked again keep the comments from the last update
+    items.push(...keep(ch.id, ids).filter(c => !refreshed.has(c.post.id)));
+  }
+  const seen = new Set(), list = items.filter(c => c.text && !seen.has(c.id) && seen.add(c.id)).sort((a, b) => b.t - a.t).slice(0, 200);
+  return { updated: now, items: list, status };
+}
+
+// ───────── Instagram rivals (business discovery: public numbers of other creator/business accounts) ─────────
+export async function collectIgRivals({ names, prev, graph, metaToken, igId, now }) {
+  if (!names?.length) return null;
+  const token = metaToken();
+  if (!token || !igId) return { updated: now, list: prev?.list || [], error: "Instagram rivals need Instagram connected through your Facebook page" };
+  const list = [], olds = new Map((prev?.list || []).map(r => [r.username, r]));
+  let error = null;
+  for (const u of names.slice(0, 10)) {
+    try {
+      const r = (await getJSON(`${graph}/${igId}?fields=business_discovery.username(${encodeURIComponent(u)}){username,name,followers_count,media_count,media.limit(12){id,caption,like_count,comments_count,timestamp,permalink,media_type}}&access_token=${token}`)).business_discovery;
+      const old = olds.get(r.username), hist = [...(old?.hist || [])];
+      if (!hist.length || now - hist[hist.length - 1].t > 6 * 36e5) hist.push({ t: now, followers: r.followers_count });
+      const media = (r.media?.data || []).map(m => ({ id: m.id, title: clip((m.caption || "").split("\n")[0], 90) || "Post", likes: m.like_count ?? null, comments: m.comments_count ?? null, t: Date.parse(m.timestamp), url: m.permalink, type: m.media_type }));
+      list.push({ username: r.username, name: r.name || r.username, followers: r.followers_count, posts: r.media_count, media, hist: hist.slice(-120) });
+    } catch (e) { error = `@${u}: ${/not.*found|cannot be found|Invalid user/i.test(e.message) ? "not found (it must be a creator or business account)" : e.message.slice(0, 120)}`; if (olds.has(u)) list.push(olds.get(u)); }
+  }
+  return { updated: now, list, error };
+}
+
+// ───────── Alerts ─────────
+const ROUND = [100, 250, 500, 1e3, 2.5e3, 5e3, 7.5e3, 1e4, 2.5e4, 5e4, 7.5e4, 1e5, 2.5e5, 5e5, 1e6, 2.5e6, 5e6, 1e7];
+const fmt = n => n >= 1e6 ? +(n / 1e6).toFixed(1) + "M" : n >= 1e3 ? +(n / 1e3).toFixed(1) + "K" : String(n);
+const LABEL = { youtube: "YouTube", tiktok: "TikTok", instagram: "Instagram", facebook: "Facebook" };
+export function computeAlerts({ prev, state, config, now }) {
+  const out = [];
+  for (const ch of state.channels) {
+    const pts = (state.history[ch.id] || []).filter(p => p.followers != null).sort((a, b) => a.t - b.t), last = pts[pts.length - 1];
+    const net = LABEL[ch.platform] || ch.platform, unit = ch.platform === "youtube" ? "subscribers" : "followers";
+    if (last) {
+      // A round number crossed (the key never changes, so it is pushed once)
+      const top = ROUND.filter(n => last.followers >= n).pop();
+      if (top) out.push({ key: `milestone:${ch.id}:${top}`, kind: "milestone", title: `🎉 ${fmt(top)} ${unit} on ${net}`, body: `You're at ${last.followers.toLocaleString("en-US")} ${unit} on ${net}.`, url: "./#home" });
+      for (const g of (config.goals || []).filter(g => g.channel === ch.id && last.followers >= g.target))
+        out.push({ key: `goal:${ch.id}:${g.target}`, kind: "goal", title: `🏆 Goal reached on ${net}`, body: `${g.target.toLocaleString("en-US")} ${unit}. Time to set the next one.`, url: "./#home" });
+    }
+    // A post doing 2× (or more) its channel's typical post, in its first week
+    const vids = state.videos[ch.id] || [], metric = v => v.views ?? v.likes ?? null;
+    const base = median(vids.filter(v => now - v.published > 3 * 864e5).map(metric).filter(x => x != null));
+    if (base) for (const v of vids.filter(v => now - v.published < 7 * 864e5 && metric(v) != null)) {
+      const ratio = metric(v) / base;
+      if (ratio >= 2 && metric(v) >= 200) out.push({ key: `takeoff:${ch.id}:${v.id}`, kind: "takeoff", title: `🚀 Taking off on ${net}`, body: `"${clip(v.title, 70)}" has ${fmt(metric(v))} ${v.views != null ? "views" : "likes"}, ${ratio.toFixed(1)}× your typical post.`, url: v.url || "./#home" });
+    }
+  }
+  // New comments since the last update (one alert for the batch)
+  const before = new Set((prev?.comments?.items || []).map(c => c.id)), fresh = (state.comments?.items || []).filter(c => !before.has(c.id) && !c.mine && now - c.t < 2 * 864e5);
+  if (fresh.length && prev?.comments) out.push({ key: `comments:${fresh[0].id}`, kind: "comments", title: `💬 ${fresh.length} new comment${fresh.length > 1 ? "s" : ""}`, body: `${fresh[0].author}: "${clip(fresh[0].text, 90)}"`, url: "./#studio" });
+  return out;
+}
+function median(a) { const s = [...a].sort((x, y) => x - y); return s.length ? (s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2) : null; }
+
+export async function sendAlerts({ studioUrl, token, events }) {
+  if (!studioUrl || !events.length) return null;
+  const r = await fetch(studioUrl.replace(/\/$/, "") + "/push/notify", { method: "POST", headers: { authorization: "Bearer " + token, "content-type": "application/json" }, body: JSON.stringify({ events }) });
+  return r.ok ? r.json() : { error: r.status };
+}
