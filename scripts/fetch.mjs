@@ -191,7 +191,7 @@ async function instagramDirect(seed) {
 async function instagram(ch) {
   if (process.env.IG_ACCESS_TOKEN && !VAULT.meta?.igId) {
     const { u, media } = await instagramDirect(process.env.IG_ACCESS_TOKEN.trim());
-    return igResult(u, media);
+    return igResult(u, media, await igViews("https://graph.instagram.com", VAULT.ig.token, media));
   }
   const token = metaToken();
   if (!token) { if (!process.env.IG_ACCESS_TOKEN) throw new Error("not connected yet: add the IG_ACCESS_TOKEN secret"); needMeta(); }
@@ -199,16 +199,30 @@ async function instagram(ch) {
   if (!igId) throw new Error("no Instagram Business/Creator account is linked to your Facebook page");
   const u = await getJSON(`${GRAPH}/${igId}?fields=username,followers_count,media_count&access_token=${token}`);
   const media = await getJSON(`${GRAPH}/${igId}/media?fields=id,caption,media_type,media_url,thumbnail_url,permalink,timestamp,like_count,comments_count&limit=20&access_token=${token}`);
-  return igResult(u, media);
+  return igResult(u, media, await igViews(GRAPH, token, media));
 }
-function igResult(u, media) {
+// Views per post need the instagram_business_manage_insights permission; without it they stay empty
+async function igViews(base, token, media) {
+  const views = {}; let denied = null;
+  await Promise.all((media.data || []).map(async m => {
+    try {
+      const r = await getJSON(`${base}/${m.id}/insights?metric=views&access_token=${encodeURIComponent(token)}`);
+      const v = r.data?.find(x => x.name === "views");
+      const n = v?.values?.[0]?.value ?? v?.total_value?.value;
+      if (typeof n === "number") views[m.id] = n;
+    } catch (e) { denied ??= e.message; }
+  }));
+  if (denied && !Object.keys(views).length) console.warn("Instagram views: " + (/permission|scope|OAuth|#10|#200/i.test(denied) ? "turn on instagram_business_manage_insights and make a new token" : denied));
+  return views;
+}
+function igResult(u, media, views = {}) {
   return {
     url: `https://www.instagram.com/${u.username}`,
     snapshot: { t: now, followers: u.followers_count, posts: u.media_count },
     posts: (media.data || []).map(m => ({
       id: m.id, title: firstLine(m.caption) || { VIDEO: "Reel", CAROUSEL_ALBUM: "Carousel", IMAGE: "Photo" }[m.media_type] || "Post",
       published: Date.parse(m.timestamp), thumb: m.thumbnail_url || (m.media_type === "VIDEO" ? "" : m.media_url), url: m.permalink,
-      views: null, likes: m.like_count ?? null, comments: m.comments_count ?? null
+      views: views[m.id] ?? null, likes: m.like_count ?? null, comments: m.comments_count ?? null
     }))
   };
 }

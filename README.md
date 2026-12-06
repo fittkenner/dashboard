@@ -64,7 +64,7 @@ What each platform gives:
 |---|---|---|---|
 | YouTube | subscribers | channel views | last 25 videos: views, likes, comments |
 | TikTok | followers | total likes | last 20 videos: views, likes, comments |
-| Instagram | followers | — | last 20 posts: likes, comments (views need extra insights permissions) |
+| Instagram | followers | — | last 20 posts: likes, comments, and views once the token has `instagram_business_manage_insights` (Instagram Login) or `instagram_manage_insights` (Facebook Page) |
 | Facebook | page followers | — | — |
 
 TikTok's access token only lasts a day, so every run trades the refresh token for a new one; TikTok may hand

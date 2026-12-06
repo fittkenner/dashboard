@@ -16,7 +16,8 @@ if (!appId || !appSecret) fail("Both are needed.");
 step(2, `Get a short-lived token:
    • Open https://developers.facebook.com/tools/explorer/
    • "Meta App": pick your app. "User or Page": User Token.
-   • Add these permissions: pages_show_list, pages_read_engagement, instagram_basic, business_management
+   • Add these permissions: pages_show_list, pages_read_engagement, pages_read_user_content, pages_manage_engagement,
+     instagram_basic, instagram_manage_comments, instagram_manage_insights, business_management
    • Click "Generate Access Token", log in, choose your page and Instagram account, then copy the token.`);
 const shortToken = await ask("\nPaste the token:", { hidden: true });
 if (!shortToken) fail("No token.");
