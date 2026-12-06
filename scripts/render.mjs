@@ -1,17 +1,18 @@
 // Makes the videos you order from the dashboard (Video Hub → "Make me a video").
 //   👾 Pixel Pro: GitHub Actions, every few minutes (.github/workflows/render.yml): your computer can be off
-//   ✏️ 2D Pro:    GitHub Actions too: flat colors + outlines, front camera
 //   🧊 3D Pro:    your Mac's GPU, with the helper running:  node scripts/render.mjs --gpu   (see scripts/mac/)
 // Steps: 1. takes the next order from the Studio backend
-//   2. uses the script you approved (or Claude writes one); ElevenLabs "Mark" (or the free voice) reads each scene
-//   3. Claude plans the shots, Blender builds the object part by part and renders it (scripts/blender/scene3d.py)
+//   2. uses the script you approved; ElevenLabs "Mark" (or the free voice) reads each scene
+//   3. Blender builds the object part by part from Claude's shot plan and renders it (scripts/blender/scene3d.py)
+// The Mac helper is also Alfred's video brain: it runs Claude Code (your Claude subscription, no API key) for the
+// scripts, shot plans and publishing kits the app asks for, and sends the answers back to Studio.
 //      Modes: video + voice, video only (captions, optional music), voice only (mp3)
 //   4. ffmpeg adds the voice and big word-by-word subtitles, 1080×1920
 //   5. uploads the mp4 + thumbnail back to Studio, where the dashboard plays it
 // The logs are public (public repo): they only ever show order IDs and steps, never the topic or the script.
 import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, writeFileSync, readFileSync, rmSync, statSync, readdirSync, existsSync } from "node:fs";
-import { tmpdir, hostname } from "node:os";
+import { tmpdir, hostname, homedir } from "node:os";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { studioToken, readStudio } from "./lib.mjs";
@@ -217,12 +218,13 @@ function blenderCmd() {
   return [bin, ["-b", "--factory-startup", "-P", SCENE3D, "--"]];
 }
 async function visuals(job, script, dir, step) {
-  const look = ["3d", "2d"].includes(job.look) ? job.look : "pixel", pixel = look === "pixel", flat = look === "2d";
+  const pixel = job.look !== "3d";
   await step("Planning the shots", 62);
-  const { plan } = await api("/ai/scene3d", { method: "POST", body: { title: script.title, scenes: script.scenes.map(s => ({ say: s.say, image: s.image })) } });
+  // Claude already planned the shots on the Mac (job.plan); older orders fall back to the studio's planner
+  const plan = job.plan && (job.plan.shots || []).length === script.scenes.length ? JSON.parse(JSON.stringify(job.plan))
+    : (await api("/ai/scene3d", { method: "POST", body: { title: script.title, scenes: script.scenes.map(s => ({ say: s.say, image: s.image })) } })).plan;
   Object.assign(plan, { durations: script.scenes.map(s => s.dur) },
     pixel ? { width: 180, height: 320, fps: 12, samples: 10, cpu: true }
-      : flat ? { width: 540, height: 960, fps: 24, samples: 6, cpu: true, style: "flat" }   // 2D: flat colors render fast and clean
       : { width: 1080, height: 1920, fps: 30 });
   const planFile = path.join(dir, "plan.json"), frames = path.join(dir, "frames");
   writeFileSync(planFile, JSON.stringify(plan));
@@ -236,7 +238,7 @@ async function visuals(job, script, dir, step) {
     p.stdout.on("data", keep); p.stderr.on("data", keep);
     const tick = setInterval(() => {
       const n = existsSync(frames) ? readdirSync(frames).length : 0;
-      step(`${pixel || flat ? "Drawing" : "Rendering"} frame ${n} of ${total}`, 66 + Math.round(16 * n / total));
+      step(`${pixel ? "Drawing" : "Rendering"} frame ${n} of ${total}`, 66 + Math.round(16 * n / total));
     }, 15000);
     p.on("error", e => { clearInterval(tick); reject(new Error(`Blender didn't start (${e.message})`)); });
     p.on("close", code => { clearInterval(tick); code === 0 ? resolve() : reject(new Error(`Blender stopped (${code}): ${tail.split("\n").filter(l => /error|Error|Traceback/.test(l)).slice(-2).join(" ").slice(0, 300)}`)); });
@@ -249,8 +251,7 @@ async function visuals(job, script, dir, step) {
     run("ffmpeg", ["-y", ...input, "-vf", "palettegen=max_colors=24:stats_mode=full", pal]);
     run("ffmpeg", ["-y", ...input, "-i", pal, "-filter_complex", `[0][1]paletteuse=dither=none,scale=${W}:${H}:flags=neighbor,fps=${FPS},format=yuv420p`,
       "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", video]);
-  } else if (flat) run("ffmpeg", ["-y", ...input, "-vf", `scale=${W}:${H}:flags=lanczos,fps=${FPS},format=yuv420p`, "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", video]);
-  else run("ffmpeg", ["-y", ...input, "-vf", `fps=${FPS},format=yuv420p`, "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", video]);
+  } else run("ffmpeg", ["-y", ...input, "-vf", `fps=${FPS},format=yuv420p`, "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", video]);
   return { video };
 }
 
@@ -269,11 +270,51 @@ if (process.argv.includes("--check")) {
   process.exit(0);
 }
 
-// --gpu: keep running on your computer and make every 3D order (checks every 20 s; the app shows it as online)
-if (GPU) console.log(`3D helper on (${hostname()}). Waiting for 3D orders… keep this Mac awake and plugged in.`);
+// ───────── Claude Code on the Mac: Alfred's video brain ─────────
+// Runs with the Claude subscription you signed in with (`claude` in Terminal), never an API key. It starts in your
+// alfreds-brain folder when it's there, so CLAUDE.md and the channel skills are loaded.
+const BRAIN_DIR = process.env.BRAIN_DIR || [path.join(homedir(), "alfreds-brain")].find(d => existsSync(d)) || process.cwd();
+function claudeCode(prompt) {
+  return new Promise((resolve, reject) => {
+    const env = { ...process.env }; delete env.ANTHROPIC_API_KEY;
+    const args = ["-p", "--output-format", "json", "--model", process.env.CLAUDE_CODE_MODEL || "opus", "--allowedTools", "Skill,Read,Glob,Grep"];
+    const p = spawn(process.env.CLAUDE_BIN || "claude", args, { cwd: BRAIN_DIR, env, stdio: ["pipe", "pipe", "pipe"] });
+    let out = "", err = "";
+    const timer = setTimeout(() => { p.kill("SIGTERM"); reject(new Error("Claude took more than 12 minutes")); }, 12 * 60e3);
+    p.stdout.on("data", d => { out += d; }); p.stderr.on("data", d => { err = (err + d).slice(-4000); });
+    p.on("error", e => { clearTimeout(timer); reject(new Error(e.code === "ENOENT" ? "Claude Code isn't installed on this Mac: run scripts/mac/install.sh again" : e.message)); });
+    p.on("close", code => {
+      clearTimeout(timer);
+      let j = null; try { j = JSON.parse(out); } catch {}
+      if (j && !j.is_error && j.result) return resolve(String(j.result));
+      const msg = String(j?.result || err || out || `exit ${code}`).trim().split("\n").slice(-2).join(" ");
+      reject(new Error(/log ?in|api key|auth|credential/i.test(msg) ? "Claude Code isn't signed in on this Mac: open Terminal, type claude and sign in with your Claude account" : "Claude Code: " + msg.slice(0, 300)));
+    });
+    p.stdin.end(prompt);
+  });
+}
+async function brainTurn() {
+  let task = null;
+  try { ({ task } = await api("/brain/next", { method: "POST", body: { device: hostname() } })); } catch { return false; }
+  if (!task) return false;
+  console.log(`Claude task ${task.id} (${task.kind})`);
+  try {
+    const text = await claudeCode(task.prompt);
+    const r = await api(`/brain/${task.id}/done`, { method: "POST", body: { text } });
+    console.log(r.ok ? `Claude task ${task.id} done` : `Claude task ${task.id}: ${r.error} (trying again)`);
+  } catch (e) {
+    console.log(`Claude task ${task.id} failed: ${e.message}`);
+    await api(`/brain/${task.id}/fail`, { method: "POST", body: { error: String(e.message).slice(0, 400) } }).catch(() => {});
+  }
+  return true;
+}
+
+// --gpu: keep running on your computer: Claude tasks first, then 3D orders (checks every 20 s; the app shows it as online)
+if (GPU) console.log(`Helper on (${hostname()}): Claude Code for scripts and shot plans (in ${BRAIN_DIR}), Blender for 3D. Keep this Mac awake and plugged in.`);
 let made = 0;
 for (let i = 0; GPU || i < MAX_JOBS; i++) {
   let job;
+  if (GPU && await brainTurn()) { i--; continue; }
   try { ({ job } = await api("/jobs/next", { method: "POST", body: GPU ? { look: "3d", device: hostname() } : {} })); }
   catch (e) { if (!GPU) throw e; console.log(`Studio unreachable (${String(e.message).slice(0, 80)}), retrying…`); }
   if (!job) { if (GPU) { await new Promise(r => setTimeout(r, 20000)); continue; } break; }
