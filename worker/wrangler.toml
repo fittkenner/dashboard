@@ -21,5 +21,4 @@ new_sqlite_classes = ["Store"]
 ALLOWED_ORIGIN = "https://fittkenner.github.io"
 # Tried in order; the first one that answers wins (some large models need the paid plan)
 # Voice and pictures for AI videos (made by the cloud runner, .github/workflows/render.yml)
-TTS_MODELS = "@cf/deepgram/aura-2-en,@cf/deepgram/aura-1"
 IMAGE_MODELS = "@cf/black-forest-labs/flux-1-schnell,@cf/leonardo/lucid-origin,@cf/bytedance/stable-diffusion-xl-lightning,@cf/lykon/dreamshaper-8-lcm"

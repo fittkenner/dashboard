@@ -117,7 +117,7 @@ const CLAUDE_INTRO = `You are Alfred's video brain for the Rat Society channel (
 ${ANIMATED}
 `;
 function scriptPrompt(b) {
-  const seconds = clampSec(b.seconds), words = Math.round(seconds * 2.5), scenes = Math.max(3, Math.min(14, Math.round(seconds / 6)));
+  const seconds = clampSec(b.seconds), words = Math.round(seconds * 2.5), scenes = Math.max(3, Math.min(60, Math.round(seconds / (seconds > 180 ? 10 : 6))));
   return `Write a vertical short-video script about: ${String(b.topic).slice(0, 500)}
 Length: about ${seconds} seconds of narration, so about ${words} words in total (count them).
 Split it into ${scenes} scenes (give or take 1). Each scene has one or two spoken sentences and one shot of an animated explainer in ${LOOK_NOTE[lookOf(b.look)]}: the object is built in front of the viewer, part by part.
@@ -141,13 +141,13 @@ Reply with ONE JSON object only, no text around it:
 Give 6 kit titles, sorted best first. Never invent facts that aren't in the script.`;
 }
 function kitPrompt(v) {
-  const script = String(v.script || (v.scenes || []).map(x => x.say).join("\n\n")).slice(0, 6000);
+  const script = String(v.script || (v.scenes || []).map(x => x.say).join("\n\n")).slice(0, 16000);
   return CLAUDE_INTRO + `Video: ${v.title || v.topic}\nScript:\n${script}\n\n${TITLE_GUIDE}
 Make the publishing kit for this vertical short (English only). Reply with ONE JSON object only:
 {${KIT_SPEC}}
 Give 6 titles, sorted best first. Never invent facts that aren't in the script.`;
 }
-const clampSec = x => Math.max(10, Math.min(180, Math.round(+x || 40)));
+const clampSec = x => Math.max(10, Math.min(600, Math.round(+x || 40)));   // up to 10 min (Pixel Pro); the app keeps 3D Pro to 3 min
 const cleanScene = x => ({ say: String(x?.say || "").trim().slice(0, 600), image: String(x?.image || "").trim().slice(0, 600) });
 
 // The first JSON object/array in a model's answer
@@ -437,12 +437,12 @@ ${TITLE_GUIDE}`, { seconds: b.seconds });
         return json({ task: this.taskView(task), mac: await this.macOnline() });
       }
       if (p === "/videos" && m === "POST") {
-        const scenes = Array.isArray(body.scenes) ? body.scenes.slice(0, 30).map(cleanScene).filter(x => x.say || x.image) : [];
+        const scenes = Array.isArray(body.scenes) ? body.scenes.slice(0, 80).map(cleanScene).filter(x => x.say || x.image) : [];
         const topic = String(body.topic || body.title || scenes[0]?.say || "").trim().slice(0, 500);
         if (!topic) return json({ error: "tell it what the video is about" }, 400);
         const mode = ["video+voice", "video", "voice"].includes(body.mode) ? body.mode : "video+voice";
         const v = { id: uid(), topic, language: body.language || "English", length: body.length || "", seconds: clampSec(body.seconds), style: String(body.style || "").slice(0, 300),
-          tone: String(body.tone || "").slice(0, 200), context: String(body.context || "").slice(0, 4000), mode, voice: body.voice === "free" ? "free" : "mark",
+          tone: String(body.tone || "").slice(0, 200), context: String(body.context || "").slice(0, 4000), mode, voice: "mark",
           captions: body.captions !== false, music: !!body.music, look: lookOf(body.look), title: body.title ? String(body.title).slice(0, 200) : undefined, caption: body.caption ? String(body.caption).slice(0, 2200) : undefined,
           scenes: scenes.length ? scenes : undefined, status: "queued", step: "In line", pct: 0, t: Date.now(), updated: Date.now() };
         if (mode !== "voice" || !scenes.length) await this.planVideo(v);
@@ -531,7 +531,7 @@ ${TITLE_GUIDE}`, { seconds: b.seconds });
         if (mm[2] === "progress") Object.assign(v, pick(body, ["step"]), { pct: Math.max(0, Math.min(99, +body.pct || 0)), claimedAt: Date.now() });
         if (mm[2] === "fail") Object.assign(v, { status: "failed", error: String(body.error || "failed").slice(0, 500), step: "Failed" });
         if (mm[2] === "done") Object.assign(v, { status: "done", step: "Ready", pct: 100, title: String(body.title || v.topic).slice(0, 200), caption: String(body.caption || "").slice(0, 2200),
-          script: String(body.script || "").slice(0, 8000), duration: +body.duration || 0, size: +body.size || 0, parts: +body.parts || 0, thumbParts: +body.thumbParts || 0,
+          script: String(body.script || "").slice(0, 24000), duration: +body.duration || 0, size: +body.size || 0, parts: +body.parts || 0, thumbParts: +body.thumbParts || 0,
           fileType: body.fileType === "mp3" ? "mp3" : "mp4", voiceUsed: String(body.voiceUsed || "").slice(0, 80), done: Date.now() });
         v.updated = Date.now(); await this.put(key, v);
         return json({ video: v });
@@ -650,7 +650,7 @@ Give 6 viralBets, best odds first: original videos built on the viral formula, e
       }
       if (p === "/ai/scene3d" && m === "POST") {
         // Claude turns the approved script into a 3D plan that scripts/blender/scene3d.py builds (data only, never code)
-        const scenes = (Array.isArray(body.scenes) ? body.scenes : []).slice(0, 30).map(cleanScene);
+        const scenes = (Array.isArray(body.scenes) ? body.scenes : []).slice(0, 80).map(cleanScene);
         if (!scenes.length) return json({ error: "no scenes" }, 400);
         const prompt = `Video: ${String(body.title || "").slice(0, 200)}
 Scenes (one shot each, in order):
@@ -664,23 +664,6 @@ ${SCENE3D_GUIDE}`;
           plan.shots = scenes.map((_, i) => plan.shots[i] || {});
           return json({ plan, model: a.model });
         } catch (e) { return json({ error: String(e.message || e) }, 502); }
-      }
-      if (p === "/ai/tts" && m === "POST") {
-        // The free voice: Deepgram Aura-2 on Workers AI, with the speaker chosen in Settings → Voice lab
-        const speaker = body.speaker || (await this.get("settings", {})).freeVoice || "";
-        const r = await freeTTS(this.env, String(body.text || "").slice(0, 1900), body.lang === "es" ? "es" : "en", speaker);
-        return r.bytes ? new Response(r.bytes, { headers: { "content-type": "audio/mpeg", "x-model": r.model } }) : json({ error: "voice failed: " + r.error }, 502);
-      }
-      if (p === "/voice/preview" && m === "POST") {
-        // Voice lab: hear Mark (ElevenLabs) and the free voices say the same line
-        const text = String(body.text || "").trim().slice(0, 300) || "Close an empty bottle up here, and the ride down crushes it.";
-        if (body.voice === "mark") {
-          if (!this.env.ELEVENLABS_API_KEY) return json({ error: "Add the ELEVENLABS_API_KEY secret in GitHub to hear Mark." }, 400);
-          try { return new Response(await elevenTTS(this.env, text), { headers: { "content-type": "audio/mpeg" } }); }
-          catch (e) { return json({ error: String(e.message || e) }, 502); }
-        }
-        const r = await freeTTS(this.env, text, "en", String(body.voice || "").replace(/^aura:/, ""));
-        return r.bytes ? new Response(r.bytes, { headers: { "content-type": "audio/mpeg" } }) : json({ error: "voice failed: " + r.error }, 502);
       }
       if (p === "/ai/image" && m === "POST") {
         const models = (this.env.IMAGE_MODELS || "@cf/black-forest-labs/flux-1-schnell").split(",").map(s => s.trim());
@@ -700,7 +683,7 @@ ${SCENE3D_GUIDE}`;
       if (p === "/settings" && m === "PUT") {
         const cur = await this.get("settings", {}), list = v => (Array.isArray(v) ? v : String(v || "").split(/[\n,]+/)).map(x => String(x).trim()).filter(Boolean).slice(0, 60);
         const next = { ...cur };
-        for (const k of ["youtubeHandle", "region", "timezone", "assistantName", "language", "freeVoice"]) if (body[k] !== undefined) next[k] = String(body[k]).trim().slice(0, 100);
+        for (const k of ["youtubeHandle", "region", "timezone", "assistantName", "language"]) if (body[k] !== undefined) next[k] = String(body[k]).trim().slice(0, 100);
         if (body.keywords !== undefined) next.keywords = list(body.keywords).slice(0, 3);
         if (body.competitors !== undefined) next.competitors = list(body.competitors);
         if (body.igCompetitors !== undefined) next.igCompetitors = list(body.igCompetitors).map(x => x.replace(/^@/, "").replace(/[^\w.]/g, "")).filter(Boolean).slice(0, 10);
@@ -977,20 +960,6 @@ Answer ONLY with JSON: {"score": 7, "why": "one or two sentences", "better": ["3
       return json({ error: e.message || String(e) }, e.status || 500);
     }
   }
-}
-// Workers AI returns base64 strings, byte arrays or streams depending on the model
-async function freeTTS(env, text, lang, speaker) {
-  const models = (env.TTS_MODELS || "@cf/deepgram/aura-2-en,@cf/deepgram/aura-1").split(",").map(x => x.trim().replace("aura-2-en", "aura-2-" + lang));
-  let last;
-  for (const model of models) {
-    try {
-      const input = { text, encoding: "mp3", ...(speaker && model.includes("aura-2") ? { speaker } : {}) };
-      const bytes = await toBytes((r => r?.audio ?? r)(await env.AI.run(model, input)));
-      if (bytes?.length > 500) return { bytes, model };
-      last = new Error("empty audio");
-    } catch (e) { last = e; }
-  }
-  return { error: last?.message || "no audio" };
 }
 // Mark on ElevenLabs (the same voice the videos use)
 async function elevenTTS(env, text) {

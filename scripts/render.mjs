@@ -2,7 +2,7 @@
 //   👾 Pixel Pro: GitHub Actions, every few minutes (.github/workflows/render.yml): your computer can be off
 //   🧊 3D Pro:    your Mac's GPU, with the helper running:  node scripts/render.mjs --gpu   (see scripts/mac/)
 // Steps: 1. takes the next order from the Studio backend
-//   2. uses the script you approved; ElevenLabs "Mark" (or the free voice) reads each scene
+//   2. uses the script you approved; ElevenLabs "Mark" reads each scene
 //   3. Blender builds the object part by part from Claude's shot plan and renders it (scripts/blender/scene3d.py)
 // The Mac helper is also Alfred's video brain: it runs Claude Code (your Claude subscription, no API key) for the
 // scripts, shot plans and publishing kits the app asks for, and sends the answers back to Studio.
@@ -52,7 +52,7 @@ function parseJSON(text) {
 
 const wordsFor = job => job.seconds ? Math.round(job.seconds * 2.5) : ({ "15-25 seconds": 60, "30-45 seconds": 110, "50-60 seconds": 150 }[job.length] || 110);
 async function writeScript(job) {
-  const words = wordsFor(job), scenes = Math.max(3, Math.min(14, Math.round(words / 18)));
+  const words = wordsFor(job), scenes = Math.max(3, Math.min(60, Math.round(words / (words > 450 ? 25 : 18))));
   const prompt = `Write a faceless short-form video (YouTube Shorts / TikTok / Reels) about: ${job.topic}
 Language of the narration: ${job.language}. Target: about ${words} words of narration in total (hit that word count).${job.style ? `\nStyle: ${job.style}` : ""}${job.tone ? `\nTone: ${job.tone}` : ""}${job.context ? `\nNotes: ${job.context}` : ""}
 
@@ -66,13 +66,13 @@ Reply ONLY with JSON:
       const { text } = await api("/ai/chat", { method: "POST", body: { messages: [{ role: "user", content: prompt }], maxTokens: 3000, temperature: 0.85 } });
       const out = parseJSON(text);
       const list = (out.scenes || []).map(s => ({ say: String(s.say || s.text || s.narration || "").replace(/\s+/g, " ").trim(), image: String(s.image || s.image_prompt || s.visual || job.topic).trim() })).filter(s => s.say);
-      if (list.length >= 2) return { title: String(out.title || job.topic).slice(0, 100), caption: String(out.caption || ""), scenes: list.slice(0, 16) };
+      if (list.length >= 2) return { title: String(out.title || job.topic).slice(0, 100), caption: String(out.caption || ""), scenes: list.slice(0, 80) };
     } catch (e) { if (attempt === 3) throw e; }
   }
   throw new Error("the AI script had no scenes");
 }
 
-// Voice: ElevenLabs (the channel's "Mark" voice) when the key is set, otherwise the free Workers AI voice
+// Voice: ElevenLabs, the channel's "Mark" voice (the only voice)
 const XI_KEY = process.env.ELEVENLABS_API_KEY, XI_VOICE = process.env.ELEVENLABS_VOICE_ID || "WTUK291rZZ9CLPCiFTfh";
 // eleven_v4 is what the channel's videos use; eleven_multilingual_v2 is tried if that model isn't available on the plan
 const XI_MODELS = [...new Set([process.env.ELEVENLABS_MODEL || "eleven_v4", "eleven_multilingual_v2"])];
@@ -90,20 +90,17 @@ async function elevenlabsWith(text, XI_MODEL) {
   return Buffer.from(await r.arrayBuffer());
 }
 function voiceMaker(job, lang) {
-  let useXi = job.voice !== "free" && !!XI_KEY, useStudio = job.voice !== "free" && !XI_KEY, warned = false;
+  // Only Mark (ElevenLabs): made here with ELEVENLABS_API_KEY, or by the Studio with its own key
+  let useStudio = !XI_KEY;
   const used = new Set();
   return {
     used, async say(text) {
-      if (useStudio) {   // Mark made by the Studio with its own key (so this computer needs no ElevenLabs key)
+      if (useStudio) {
         try { const b = await api("/ai/voice", { method: "POST", body: { text } }); used.add("ElevenLabs Mark"); return b; }
-        catch (e) { useStudio = false; console.log(`::notice::Mark isn't available (${String(e.message).slice(0, 120)}): using the free voice.`); }
+        catch (e) { throw new Error(`Mark (ElevenLabs) isn't available: ${String(e.message).slice(0, 160)}. Check the ELEVENLABS_API_KEY secret and your credits`); }
       }
-      if (useXi) {
-        try { const b = await elevenlabs(text); used.add("ElevenLabs Mark"); return b; }
-        catch (e) { useXi = false; if (!warned) console.log(`::warning::${String(e.message).slice(0, 200)}: using the free voice instead.`); warned = true; }
-      }
-      used.add("Free voice");
-      return api("/ai/tts", { method: "POST", body: { text, lang } });
+      try { const b = await elevenlabs(text); used.add("ElevenLabs Mark"); return b; }
+      catch (e) { throw new Error(`Mark (ElevenLabs) failed: ${String(e.message).slice(0, 160)}. Check your ElevenLabs credits`); }
     }
   };
 }

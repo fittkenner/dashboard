@@ -164,9 +164,6 @@
   .avopt:disabled { opacity: .35; cursor: default; }
   .toggles label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
   .vl { display: grid; gap: 6px; }
-  .vl-row { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 14px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); }
-  .vl-row .grow { flex: 1; font-weight: 600; }
-  .vl-row.on { border-color: rgba(216,180,254,.6); background: rgba(168,85,247,.16); }
   .aivid audio { width: 100%; grid-column: 1 / -1; }
   .aivid { display: grid; grid-template-columns: 96px 1fr; gap: 12px; align-items: start; }
   .aivid .thumb { width: 96px; height: auto; aspect-ratio: 9/16; border-radius: 10px; background: var(--surface-2); object-fit: cover; display: grid; place-items: center; overflow: hidden; }
@@ -1274,8 +1271,9 @@
           <ol class="wiz-steps" id="av-steps"><li data-s="1">Idea</li><li data-s="2">Script</li><li data-s="3">Make it</li></ol>
           <div class="wiz" id="av-s1">
             <input type="text" id="av-topic" placeholder="What's the video about? e.g. What if a building was 2 km tall?" aria-label="Video topic">
-            <div class="slider-row"><label for="av-sec">Length</label><input type="range" id="av-sec" min="10" max="180" step="5" value="45"><output id="av-sec-out">45 s</output></div>
-            <div class="chips" id="av-sec-presets"><button class="chip" data-v="15">15 s</button><button class="chip" data-v="30">30 s</button><button class="chip" data-v="45">45 s</button><button class="chip" data-v="60">60 s</button><button class="chip" data-v="90">90 s</button><button class="chip" data-v="150">2:30</button></div>
+            <div class="slider-row"><label for="av-sec">Length</label><input type="range" id="av-sec" min="10" max="600" step="5" value="45"><output id="av-sec-out">45 s</output></div>
+            <div class="chips" id="av-sec-presets"><button class="chip" data-v="15">15 s</button><button class="chip" data-v="30">30 s</button><button class="chip" data-v="45">45 s</button><button class="chip" data-v="60">60 s</button><button class="chip" data-v="90">90 s</button><button class="chip" data-v="180">3 min</button><button class="chip" data-v="300">5 min</button><button class="chip" data-v="420">7 min</button><button class="chip" data-v="600">10 min</button></div>
+            <div class="note av-max" id="av-max"></div>
             <div class="row">
               <select id="av-tone" aria-label="Tone"><option>Curious and surprising</option><option>Funny</option><option>Dark mystery</option><option>Calm and clear</option><option>Hype, fast</option><option>Scary story</option></select>
             </div>
@@ -1303,10 +1301,7 @@
               <button class="avopt" data-v="video" role="radio"><b>🎞️ Video only</b><span>No voice: subtitles you read</span></button>
               <button class="avopt" data-v="voice" role="radio"><b>🎙️ Voice only</b><span>The narration as an mp3</span></button>
             </div>
-            <div class="avseg" id="av-voice" role="radiogroup" aria-label="Voice">
-              <button class="avopt on" data-v="mark" role="radio"><b>Mark · ElevenLabs</b><span>Channel voice (free voice if it fails)</span></button>
-              <button class="avopt" data-v="free" role="radio"><b id="av-free-name">Free voice</b><span>Doesn't use ElevenLabs credits</span></button>
-            </div>
+            <div class="note av-voice-note" id="av-voice-note">🎙️ Voice: <b>Mark · ElevenLabs</b>, your channel voice</div>
             <div class="row toggles"><label><input type="checkbox" id="av-capt" checked> Subtitles</label><label><input type="checkbox" id="av-music"> Soft background music</label></div>
             <div class="row"><button class="btn grow-0" id="av-back2">← Back</button><div class="note" id="av-sum"></div><button class="btn primary" id="av-go">Make it</button></div>
           </div>
@@ -1374,11 +1369,6 @@
       <div class="field"><span>Your AI's picture</span>
         <div class="row"><input type="file" id="se-pic" accept="image/png,image/jpeg,image/webp" aria-label="Upload a picture for your AI"><button class="btn grow-0" id="se-pic-reset" type="button">Use the default</button></div>
         <span class="note">Your own drawing, ideally with a transparent background. It stays only on this device: it is never uploaded.</span></div>
-      <div class="field"><span>Voice lab</span>
-        <span class="note">Hear Mark and the free voices say the same line, then pick the free voice closest to Mark. The free voice is used when you choose “Free voice” or when ElevenLabs fails.</span>
-        <textarea id="vl-text" rows="2" aria-label="Line to test">Close an empty bottle up here, and the ride down crushes it. But why?</textarea>
-        <div class="vl" id="vl"></div>
-        <div class="err" id="vl-err" role="alert"></div></div>
       <div class="row"><div class="note">Changes reach the numbers at the next hourly update.</div><button class="btn primary" id="se-save">Save</button></div>
       <div class="err" id="se-err" role="alert"></div>
     </div>
@@ -2941,7 +2931,16 @@ function avStep(n) {
   if (n === 2) drawScenes();
   if (n === 3) avSummary();
 }
+// Longest video each look can make: Pixel Pro renders small frames in the cloud (90 min per run), 3D Pro renders
+// full-HD frames on your Mac, which takes hours past 3 minutes
+const AV_MAX = { pixel: 600, "3d": 180 };
 function avSec(v) {
+  const max = AV_MAX[AVD.look] || 600; v = Math.max(10, Math.min(max, +v || 45));
+  $("av-sec").max = max;
+  for (const c of $("av-sec-presets").children) c.disabled = +c.dataset.v > max;
+  $("av-max").textContent = AVD.look === "3d"
+    ? "Longest: 3 min with 🧊 3D Pro (your Mac renders it in full HD; longer takes hours). Up to 10 min with 👾 Pixel Pro."
+    : "Longest: 10 min with 👾 Pixel Pro · 3 min with 🧊 3D Pro. Each minute of Mark uses about 900 ElevenLabs characters.";
   AVD.seconds = +v; $("av-sec").value = v; $("av-sec-out").textContent = v >= 60 ? `${Math.floor(v / 60)}:${String(v % 60).padStart(2, "0")}` : v + " s";
   for (const c of $("av-sec-presets").children) c.classList.toggle("on", +c.dataset.v === +v);
   avSave();
@@ -2977,11 +2976,9 @@ function avSummary() {
   $("av-gpu").replaceChildren(el("span", "gpu-pill " + (on ? "on" : "off"), on ? (gpu.busy ? "● MAC BUSY" : "● MAC ONLINE") : "○ MAC OFFLINE"),
     document.createTextNode(on ? ` ${gpu.device || "Your Mac"} is ready: Claude writes and plans right away` : " Claude runs on your Mac: turn it on (helper running) and it starts. Rendering then happens in the cloud (3D on the Mac)."));
   for (const b of $("av-mode").children) b.classList.toggle("on", b.dataset.v === m);
-  for (const b of $("av-voice").children) { b.classList.toggle("on", b.dataset.v === AVD.voice); b.disabled = m === "video"; }
-  const fv = typeof D !== "undefined" && D?.settings?.freeVoice;
-  $("av-free-name").textContent = fv ? "Free voice · " + cap(fv) : "Free voice";
+  $("av-voice-note").hidden = m === "video";
   $("av-capt").checked = AVD.captions; $("av-capt").disabled = m === "voice"; $("av-music").checked = AVD.music;
-  $("av-sum").textContent = `${AVD.look === "3d" ? "🧊 3D Pro" : "👾 Pixel Pro"} · ${AVD.scenes.length} scenes, about ${Math.round(w / 2.5)} s · ${m === "voice" ? "mp3" : "9:16 video"}${m === "video" ? "" : " · " + (AVD.voice === "mark" ? "Mark" : "free voice")}`;
+  $("av-sum").textContent = `${AVD.look === "3d" ? "🧊 3D Pro" : "👾 Pixel Pro"} · ${AVD.scenes.length} scenes, about ${Math.round(w / 2.5)} s · ${m === "voice" ? "mp3" : "9:16 video"}${m === "video" ? "" : " · Mark"}`;
   $("av-go").textContent = m === "voice" ? "🎙️ Make the voice" : "🎬 Make the video";
 }
 // Claude runs on the creator's Mac: the app queues a task and checks back until the Mac answers
@@ -3033,14 +3030,13 @@ $("av-next").addEventListener("click", () => {
   if (!AVD.scenes.length) { $("av-err").textContent = "Add at least one scene."; return; }
   $("av-err").textContent = ""; avStep(3);
 });
-$("av-look").addEventListener("click", e => { const b = e.target.closest(".avopt"); if (b) { AVD.look = b.dataset.v; avSave(); avSummary(); } });
+$("av-look").addEventListener("click", e => { const b = e.target.closest(".avopt"); if (b) { AVD.look = b.dataset.v; avSec(AVD.seconds); avSave(); avSummary(); } });
 setTimeout(() => loadGpu().then(() => { try { avSummary(); } catch {} }), 1500);
 $("av-mode").addEventListener("click", e => { const b = e.target.closest(".avopt"); if (b) { AVD.mode = b.dataset.v; avSave(); avSummary(); } });
-$("av-voice").addEventListener("click", e => { const b = e.target.closest(".avopt"); if (b && !b.disabled) { AVD.voice = b.dataset.v; avSave(); avSummary(); } });
 $("av-capt").addEventListener("change", e => { AVD.captions = e.target.checked; avSave(); });
 $("av-music").addEventListener("change", e => { AVD.music = e.target.checked; avSave(); });
 $("av-go").addEventListener("click", () => busy($("av-go"), $("av-err"), async () => {
-  await api("/videos", "POST", { topic: AVD.topic || AVD.title, title: AVD.title, caption: AVD.caption, scenes: AVD.scenes, seconds: AVD.seconds, mode: AVD.mode, voice: AVD.voice,
+  await api("/videos", "POST", { topic: AVD.topic || AVD.title, title: AVD.title, caption: AVD.caption, scenes: AVD.scenes, seconds: AVD.seconds, mode: AVD.mode, voice: "mark",
     captions: AVD.captions, music: AVD.music, look: AVD.look, tone: AVD.tone || "", language: "English" });
   Object.assign(AVD, { title: "", caption: "", scenes: [], topic: "" }); $("av-topic").value = ""; $("av-notes").value = "";
   avStep(1); await loadVideos();
@@ -3879,7 +3875,7 @@ async function drawSettings() {
   $("se-handle").value = s.youtubeHandle || ""; $("se-region").value = s.region || "US";
   $("se-keywords").value = (s.keywords || []).join(", "); $("se-es").value = (s.spanishKeywords || []).join(", "); $("se-competitors").value = (s.competitors || []).join("\n"); $("se-ig").value = (s.igCompetitors || []).map(u => "@" + u).join("\n");
   tz.value = s.timezone || D.timezone || "America/Los_Angeles"; $("se-name").value = s.assistantName || "";
-  D.settings = { ...D.settings, freeVoice: s.freeVoice || "" }; drawVoiceLab(); drawAlerts();
+  drawAlerts();
 }
 $("se-save").addEventListener("click", () => busy($("se-save"), $("se-err"), async () => {
   const r = await api("/settings", "PUT", { youtubeHandle: $("se-handle").value, region: $("se-region").value || "US", keywords: $("se-keywords").value, spanishKeywords: $("se-es").value, competitors: $("se-competitors").value, igCompetitors: $("se-ig").value, timezone: $("se-tz").value, assistantName: $("se-name").value });
@@ -3903,29 +3899,7 @@ $("se-pic").addEventListener("change", async e => {
   e.target.value = "";
 });
 $("se-pic-reset").addEventListener("click", () => { localStorage.removeItem("ai-pic"); aiName(); });
-// Voice lab: Mark (ElevenLabs) next to the free Aura-2 male voices
-const FREE_VOICES = ["apollo", "arcas", "aries", "atlas", "hermes", "jupiter", "mars", "odysseus", "orion", "orpheus", "zeus"];
 function cap(w) { return w ? w[0].toUpperCase() + w.slice(1) : ""; }
-function drawVoiceLab() {
-  const box = $("vl"); box.replaceChildren();
-  const chosen = D.settings?.freeVoice || "";
-  for (const v of ["mark", ...FREE_VOICES]) {
-    const row = el("div", "vl-row" + (v === chosen ? " on" : "")), play = el("button", "btn grow-0", "▶");
-    play.setAttribute("aria-label", "Play " + v);
-    play.addEventListener("click", () => busy(play, $("vl-err"), async () => {
-      const r = await fetch(D.studio.url.replace(/\/$/, "") + "/voice/preview", { method: "POST", headers: { authorization: "Bearer " + D.studio.token, "content-type": "application/json" }, body: JSON.stringify({ voice: v === "mark" ? "mark" : "aura:" + v, text: $("vl-text").value }) });
-      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || "Couldn't play it (" + r.status + ")");
-      const a = new Audio(URL.createObjectURL(await r.blob())); await a.play();
-    }));
-    row.append(play, el("strong", "grow", v === "mark" ? "Mark · ElevenLabs (your channel voice)" : cap(v) + " · free"));
-    if (v !== "mark") {
-      const use = el("button", "btn grow-0" + (v === chosen ? " primary" : ""), v === chosen ? "✓ Free voice" : "Use as free voice");
-      use.addEventListener("click", () => busy(use, $("vl-err"), async () => { const r = await api("/settings", "PUT", { freeVoice: v }); D.settings = { ...D.settings, ...r.settings }; drawVoiceLab(); avSummary(); }));
-      row.append(use);
-    }
-    box.append(row);
-  }
-}
 // ───────── Life: sparks, light that follows the pointer, Alfred in the corner ─────────
 (function sparks() {
   const fx = document.getElementById("fx"); if (!fx || matchMedia("(prefers-reduced-motion: reduce), (hover: none) and (pointer: coarse)").matches) return;
