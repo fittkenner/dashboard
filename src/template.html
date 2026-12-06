@@ -1538,6 +1538,70 @@
   .vh-tile b { font: 700 14px var(--ui); } .vh-tile small { font: 600 12px var(--read); }
   .vh-ic { width: 40px; height: 40px; border-radius: 12px; color: var(--acc); }
 
+  /* ═════════ The Atomic Studio look, parts 4 and 5: Rivals and the pages under More ═════════
+     Rivals is one glass list with the "times their normal" number big on the left, like Atomic's. Every page under More
+     has a "‹ More" link back, segmented controls like Atomic's (the chosen one filled in the accent color), solid accent
+     buttons, card titles in the UI letters, quiet inputs and the same diamond headings. */
+  .back-more { display: inline-flex; align-items: center; gap: 6px; margin: 4px 0 -2px; padding: 6px 10px 6px 2px; border-radius: 999px; color: var(--text-2); text-decoration: none; font: 700 14px var(--ui); }
+  .back-more:hover { color: var(--text); }
+  #view-analytics section > h2, #view-trending section > h2, #view-settings section > h2, #view-studio section > h2 {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font: 700 15px/1.3 var(--ui); letter-spacing: .08em; text-transform: uppercase; color: var(--warm); }
+  #view-analytics section > h2::before, #view-trending section > h2::before, #view-settings section > h2::before, #view-studio section > h2::before {
+    content: ""; display: block; width: 8px; height: 8px; border-radius: 2px; transform: rotate(45deg); flex: none; background: var(--acc); box-shadow: 0 0 10px var(--acc); }
+
+  /* Segmented controls (ranges, sources, networks, the Alfred tabs) */
+  .seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 12px; background: rgba(4, 3, 10, .55); border: 1px solid var(--edge-a); box-shadow: inset 0 2px 5px rgba(0,0,0,.45); }
+  .seg button { padding: 6px 12px; border-radius: 8px; color: var(--text-2); font: 700 13px/1.2 var(--ui); background: none; box-shadow: none; }
+  .seg button:hover { color: var(--text); }
+  .seg button[aria-pressed=true] { background: var(--acc); color: #1a0716; box-shadow: none; text-shadow: none; }
+  .subtabs.seg { display: flex; flex-wrap: nowrap; width: fit-content; max-width: 100%; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; margin-bottom: 14px; }
+  .subtabs.seg::-webkit-scrollbar { display: none; }
+  .subtabs.seg button { flex: none; white-space: nowrap; }
+  .filters { gap: 8px; }
+  .filters .seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; flex-wrap: nowrap; }
+  .filters .seg::-webkit-scrollbar { display: none; }
+  .filters .seg button { flex: none; white-space: nowrap; }
+
+  /* Buttons: the main one is solid accent with dark letters, the rest quiet glass */
+  .btn { font-family: var(--ui); font-weight: 700; }
+  .btn.primary { background: var(--acc); color: #1a0716; border: 0; box-shadow: 0 6px 18px -6px color-mix(in srgb, var(--acc) 70%, transparent); text-shadow: none; }
+  .btn.primary:hover { box-shadow: 0 8px 24px -6px color-mix(in srgb, var(--acc) 85%, transparent); filter: brightness(1.06); }
+  .btn.primary::after { display: none; }
+  .btn:not(.primary):not(.danger) { background: rgba(255,255,255,.06); border: 1px solid var(--edge-a); color: var(--text); box-shadow: inset 0 1px 0 rgba(255,255,255,.08); }
+  .btn:not(.primary):not(.danger):hover { border-color: var(--edge-hi-a); }
+
+  /* Card titles and quiet inputs */
+  .card > strong:first-child, .card > .p3-cmh > strong:first-child { font: 700 16px/1.3 var(--ui); color: var(--text); }
+  .card .tag { font: 700 12px/1.4 var(--ui); padding: 1px 7px; border-radius: 999px; background: rgba(255,255,255,.08); color: var(--text); border: 0; }
+  main .card input[type=text], main .card input[type=search], main .card input[type=number], main .card input:not([type]), main .card textarea, main .card select {
+    background: rgba(4, 3, 10, .5); border: 1px solid var(--edge-a); border-radius: 10px; color: var(--text); font-family: var(--read); box-shadow: inset 0 1px 3px rgba(0,0,0,.4); }
+  main .card input:focus, main .card textarea:focus, main .card select:focus { outline: none; border-color: var(--acc); box-shadow: 0 0 0 3px color-mix(in srgb, var(--acc) 22%, transparent); }
+
+  /* Rivals: one list; the number on the left, the cover next to it, then title, channel and buttons */
+  #tr-list { display: grid; gap: 0; padding: 4px 0; border-radius: 22px; border: 1px solid var(--edge-a); box-shadow: var(--shine-a);
+    background: linear-gradient(155deg, rgba(255,255,255,.09), rgba(255,255,255,.02) 40%, rgba(255,255,255,.04)), var(--glass-a); }
+  #tr-list:empty { display: none; }
+  #tr-list > .note { padding: 16px; }
+  #tr-list .tr { grid-template-columns: 5.6em 132px minmax(0, 1fr); align-items: start; gap: 3px 14px; padding: 14px 16px; margin: 0; border: 0; border-radius: 0; background: none; box-shadow: none; border-bottom: 1px solid rgba(255,255,255,.07); }
+  #tr-list .tr:last-child { border-bottom: 0; }
+  #tr-list .tr > img, #tr-list .tr > img.short { grid-column: 2; grid-row: 1; width: 132px; height: 74px; object-fit: cover; border-radius: 10px; justify-self: start; background: rgba(255,255,255,.04); }
+  #tr-list .tr > div:not(.x) { grid-column: 3; grid-row: 1; min-width: 0; }
+  #tr-list .tr > .x { display: block; grid-column: 1; grid-row: 1; min-width: 0; text-align: left; align-self: start; }
+  #tr-list .tr .x .mult { font: 700 26px/1 var(--ui); color: var(--warm); text-shadow: 0 1px 0 rgba(0,0,0,.45); }
+  #tr-list .tr .x .mult.hot { color: var(--acc); text-shadow: 0 0 14px color-mix(in srgb, var(--acc) 45%, transparent); }
+  #tr-list .tr .x .note { margin-top: 3px; font: 700 11px/1.3 var(--ui); color: var(--text-2); }
+  #tr-list .tr a { font: 700 15px/1.3 var(--ui); }
+  #tr-list .tr .note { font-family: var(--read); }
+  #tr-list .tr .row { margin-top: 8px; }
+  @media (max-width: 760px) {
+    #tr-list .tr { grid-template-columns: 4.1em 84px minmax(0, 1fr); column-gap: 10px; padding: 12px; }
+    #tr-list .tr > img, #tr-list .tr > img.short { width: 84px; height: 48px; }
+    #tr-list .tr .x .mult { font-size: 21px; }
+    #tr-list .tr .x .note { font-size: 10px; }
+    #tr-list .tr .row { gap: 6px; }
+    #tr-list .tr .row .btn { padding: 7px 11px; font-size: 12.5px; min-height: 0; }
+  }
+
 </style>
 </head>
 <body>
@@ -1597,8 +1661,9 @@
   <div id="view-more" hidden></div>
 
   <div id="view-studio" hidden>
+    <a class="back-more" href="#more">‹ More</a>
     <h2 class="view-title" id="studio-title">Alfred</h2>
-    <p class="view-sub">Your AI for ideas, scripts, comments and advice.</p>
+    <p class="view-sub" id="studio-sub">Your AI for ideas, scripts, comments and advice.</p>
     <div class="card studio-off" id="studio-off" hidden></div>
     <div id="studio-on" hidden>
       <div class="ai-head" id="ai-head"></div>
@@ -1679,6 +1744,7 @@
   </div>
 
   <div id="view-analytics" hidden>
+    <a class="back-more" href="#more">‹ More</a>
     <h2 class="view-title">Stats</h2>
     <p class="view-sub">Every number from your channels: growth, posts, trophies and when to post.</p>
     <div id="stats-body"></div>
@@ -1794,6 +1860,7 @@
   </div>
 
   <div id="view-settings" hidden>
+    <a class="back-more" href="#more">‹ More</a>
     <h2 class="view-title">Settings</h2>
     <p class="view-sub">Your channels, your niche, the rivals you watch and your AI.</p>
     <div class="card studio-off needs-studio" hidden></div>
@@ -2730,6 +2797,12 @@ async function busy(btn, errEl, fn) {
 }
 
 const ST = { tab: "chat", ideas: null, scripts: null, script: null, loaded: false };
+// Each tab under More is its own page in Atomic Studio: its own title and line under it
+const STUDIO_PAGES = { chat: [null, "Your AI for ideas, scripts, comments and advice."], inbox: ["Comments", "Every new comment from your networks, with answers ready for you to send."],
+  ideas: ["Ideas", "Ideas you saved from Rivals, comments and your AI."], scripts: ["Scripts", "The scripts you wrote with your AI."],
+  tools: ["Tools", "Check a video before you make it: name it, the 4 questions, how much it's searched and thumbnails."],
+  plan: ["Plan", "Your posting calendar."], money: ["Money", "What the channel earns and spends, month by month."] };
+function studioTitle() { const [t, s] = STUDIO_PAGES[ST.tab] || STUDIO_PAGES.chat; $("studio-title").textContent = t || aiNameText(); $("studio-sub").textContent = s; }
 const TABS = [["chat", "Ask AI"], ["inbox", "Inbox"], ["ideas", "Ideas"], ["scripts", "Scripts"], ["tools", "Tools"], ["plan", "Plan"], ["money", "Money"]];
 function drawStudio() {
   const on = !!D.studio?.url;
@@ -2740,7 +2813,8 @@ function drawStudio() {
   }
   const head = $("ai-head"), who = el("div");
   who.append(el("strong", null, aiNameText()), el("span", "note", "Your evil genius for ideas, scripts and advice"));
-  head.replaceChildren(virusAvatar(56), who);
+  head.replaceChildren(virusAvatar(56), who); head.hidden = ST.tab !== "chat";
+  studioTitle();
   const tabs = $("studio-tabs"); tabs.replaceChildren();
   for (const [k, label] of TABS) {
     const b = el("button", null, label); b.setAttribute("aria-pressed", String(ST.tab === k));
@@ -2748,6 +2822,7 @@ function drawStudio() {
     tabs.append(b);
     $("st-" + k).hidden = ST.tab !== k;
   }
+  const onTab = tabs.querySelector("[aria-pressed=true]"); if (onTab) tabs.scrollLeft = Math.max(0, onTab.offsetLeft - 24);
   if (!ST.loaded) { ST.loaded = true; loadChat(); loadIdeas(); loadScripts(); loadLessons(); }
   if (ST.tab === "tools") drawTools();
   if (ST.tab === "plan") drawPlan();
@@ -4571,7 +4646,7 @@ $("se-save").addEventListener("click", () => busy($("se-save"), $("se-err"), asy
   $("se-save").textContent = "Saved ✓"; setTimeout(() => { $("se-save").textContent = "Save"; }, 1800);
 }));
 function aiNameText() { return (typeof D !== "undefined" && D?.settings?.assistantName) || "Alfred"; }
-const aiName = () => { $("studio-title").textContent = aiNameText(); if (!$("view-more").hidden) drawMore(); drawBuddy(); };
+const aiName = () => { studioTitle(); if (!$("view-more").hidden) drawMore(); drawBuddy(); };
 
 // Your own picture for the AI: shrunk to 320 px and kept in this browser only
 $("se-pic").addEventListener("change", async e => {
