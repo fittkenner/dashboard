@@ -11,3 +11,20 @@ self.addEventListener("fetch", e => {
     return resp;
   }).catch(async () => (await caches.match(key)) || Response.error()));
 });
+
+// Phone alerts (Settings → Alerts on this device): the Studio sends them encrypted; only this device can read them
+self.addEventListener("push", e => {
+  let m = {};
+  try { m = e.data ? e.data.json() : {}; } catch { m = { body: e.data && e.data.text() }; }
+  const icon = new URL("icon.svg", self.registration.scope).href;
+  e.waitUntil(self.registration.showNotification(m.title || "Dashboard", { body: m.body || "", icon, badge: icon, tag: m.tag || m.key || undefined, data: { url: m.url || "./" } }));
+});
+self.addEventListener("notificationclick", e => {
+  e.notification.close();
+  const url = new URL(e.notification.data?.url || "./", self.registration.scope).href, scope = self.registration.scope;
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(list => {
+    const open = list.find(c => c.url.startsWith(scope));
+    if (open) { open.focus(); if (url.startsWith(scope)) open.navigate?.(url).catch(() => {}); return; }
+    return self.clients.openWindow(url);
+  }));
+});
