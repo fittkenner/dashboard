@@ -940,7 +940,6 @@
   .hud .cap-top { fill: #fff; } .hud .hud-val { fill: var(--text-2); font: 600 10.5px var(--mono); } .hud .hud-val.pk { fill: #fff; }
   .hud .aim-l { stroke: rgba(255,255,255,.35); stroke-width: 1; stroke-dasharray: 3 3; } .hud .aim-p { fill: #fff; stroke: var(--c); stroke-width: 2; filter: drop-shadow(0 0 6px var(--c)); }
   html.hide-nums .dial-num, html.hide-nums .hud text, html.hide-nums .hud-stat b, html.hide-nums .readout em { filter: blur(6px); }
-  .more-posts { margin: 12px auto 2px; display: block; }
   /* Official app colors per network */
   :root {
     --b-yt: #ff0000; --b2-yt: #ff0000; --g-yt: #ff0000;
@@ -952,6 +951,64 @@
   [data-brand=tt] .tab { background: #000; color: #fff; text-shadow: -1px -1px 0 #25f4ee, 1px 1px 0 #fe2c55; box-shadow: -2px 0 0 #25f4ee, 2px 0 0 #fe2c55; }
   [data-brand=tt] .hud .curve-echo { opacity: .7; stroke-width: 1.5; }
   [data-brand=tt].hudc, [data-brand=tt].mx-dial[aria-pressed=true] { box-shadow: -1px 0 0 rgba(37, 244, 238, .45), 1px 0 0 rgba(254, 44, 85, .45); }
+  /* Latest posts: same layout and proportions as Atomic Studio's «Últimas publicaciones» */
+  .ult-h { display: flex; align-items: center; gap: 0 6px; } .ult-h .see-all { margin-left: auto; }
+  .see-all { font: 600 12.5px/1.2 inherit; font-family: inherit; letter-spacing: .04em; text-transform: none; color: var(--cy, #5ee7ff); padding: 5px 12px; border-radius: 999px; border: 1px solid var(--edge); background: rgba(255, 255, 255, .05); cursor: pointer; text-shadow: none; }
+  .see-all:hover { border-color: var(--edge-hi); }
+  .card.ultimos { padding: 6px 18px; border-radius: 22px; }
+  .ult-cab, .ult-fila { display: grid; grid-template-columns: minmax(0, 1fr) 96px 84px 92px 74px 96px 92px; gap: 12px; align-items: center; }
+  .ult-cab { padding: 16px 6px 12px; border-bottom: 1px solid rgba(255, 255, 255, .08); color: var(--text-2); font-size: 13px; font-weight: 700; }
+  .ult-cab > * { text-align: right; } .ult-cab > :first-child { text-align: left; }
+  .ult-cab button { background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; }
+  .ult-cab button:hover, .ult-cab .activa { color: var(--text); }
+  .ult-fila { content-visibility: auto; contain-intrinsic-size: auto 104px; padding: 14px 6px; border-bottom: 1px solid rgba(255, 255, 255, .07); cursor: pointer; border-radius: 14px; transition: background .2s; }
+  .ult-fila:last-child { border-bottom: 0; }
+  .ult-fila:hover { background: rgba(255, 255, 255, .045); }
+  .ult-fila:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+  .ult-video { display: flex; gap: 16px; align-items: center; min-width: 0; }
+  .ult-th { position: relative; flex: none; width: 150px; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; border: 1px solid rgba(255, 255, 255, .1);
+    background: linear-gradient(135deg, color-mix(in srgb, var(--c) 40%, #120a22), #0b0614); }
+  .ult-th::after { content: ""; position: absolute; left: 50%; top: 50%; height: 34%; aspect-ratio: 1; transform: translate(-40%, -50%); background: color-mix(in srgb, var(--c) 70%, transparent); clip-path: polygon(0 0, 100% 50%, 0 100%); }
+  .ult-th img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; }
+  .ult-txt { min-width: 0; display: grid; gap: 6px; }
+  .ult-title { font-weight: 700; font-size: 16px; line-height: 1.3; color: var(--text); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .ult-sub { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12.5px; font-weight: 700; color: var(--text-2); }
+  .ult-sub > span { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }
+  .ult-sub .punto { width: 9px; height: 9px; border-radius: 3px; background: var(--cg, var(--c)); flex: none; }
+  [data-brand=tt] .ult-sub .punto { background: #000; box-shadow: -1.5px -1.5px 0 #25f4ee, 1.5px 1.5px 0 #fe2c55; }
+  .ult-sub b { color: var(--text); font-weight: 800; }
+  .ult-n { text-align: right; font-size: 17px; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .ult-n small { display: none; }
+  .ult-n.pub { font-size: 15px; white-space: normal; color: var(--text-2); }
+  .ult-n.sube .num { color: var(--up); }
+  .ult-n .vacio { color: var(--text-2); opacity: .7; }
+  .ult-vs { display: inline-block; padding: 4px 9px; border-radius: 8px; font-size: 14px; font-weight: 700; color: var(--text-2); background: rgba(255, 255, 255, .07); border: 1px solid rgba(255, 255, 255, .08); }
+  .ult-vs.alto { color: var(--up); background: rgba(94, 242, 176, .12); border-color: rgba(94, 242, 176, .25); }
+  .ult-vs.bajo { color: var(--down); background: rgba(255, 122, 156, .1); border-color: rgba(255, 122, 156, .22); }
+  .an-head .grade-btn { flex: none; }
+  @media (max-width: 860px) {
+    .card.ultimos { padding: 4px 12px; }
+    .ult-cab { display: none; }
+    .ult-fila { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 8px; padding: 14px 4px; }
+    .ult-video { grid-column: 1 / -1; gap: 12px; }
+    .ult-th { width: 124px; }
+    .ult-title { font-size: 15px; }
+    .ult-n { text-align: left; font-size: 15.5px; display: grid; gap: 1px; }
+    .ult-n small { display: block; font-size: 11px; font-weight: 700; color: var(--text-2); }
+    .ult-n.pub { font-size: 15.5px; }
+    .ult-vs { justify-self: start; }
+  }
+  @media (max-width: 380px) { .ult-th { width: 104px; } }
+  /* "Your week" folds into one row, like Atomic Studio's «Tu semana» */
+  .wk-fold { padding: 0; margin: 14px 0 26px; border-radius: 16px; }
+  .wk-fold > summary { list-style: none; display: flex; align-items: center; gap: 10px; padding: 15px 22px; cursor: pointer; }
+  .wk-fold > summary::-webkit-details-marker { display: none; }
+  .wk-fold > summary b { font-size: 15px; font-weight: 700; }
+  .wk-fold > summary small { color: var(--text-2); font-size: 12.5px; }
+  .wk-fold > summary .ch { margin-left: auto; color: var(--text-2); transition: transform .2s; transform: rotate(90deg); font-size: 18px; }
+  .wk-fold[open] > summary .ch { transform: rotate(-90deg); }
+  .wk-fold #week { padding: 0 14px 14px; }
+  .stats-more { margin-top: 22px; display: grid; gap: 14px; }
 </style>
 </head>
 <body>
@@ -1073,6 +1130,16 @@
   <div id="view-analytics" hidden>
     <h2>Stats</h2>
     <div id="stats-body"></div>
+    <div class="stats-more">
+  <section id="goals-sec"><h2>Goals</h2><div class="card" id="goals"></div></section>
+  <div class="mx-fold" id="fold">
+    <details data-fold="trophies"><summary><span class="ic" aria-hidden="true">🏆</span><span class="tx"><b id="fold-trophies">Trophy case</b><small id="fold-trophies-sub"></small></span><span class="ch" aria-hidden="true">›</span></summary><div id="hud"></div></details>
+    <details data-fold="growth"><summary><span class="ic" aria-hidden="true">📈</span><span class="tx"><b>Followers growth</b><small>All your followers over time, or new per day</small></span><span class="ch" aria-hidden="true">›</span></summary><section id="growth-sec"><h2 id="growth-h">Growth</h2><div class="card" id="growth"></div></section></details>
+    <details data-fold="coach"><summary><span class="ic" aria-hidden="true">🧭</span><span class="tx"><b>Coach · what to do next</b><small>Next steps from your numbers</small></span><span class="ch" aria-hidden="true">›</span></summary><section id="coach-sec"><h2>Coach · what to do next</h2><div class="card" id="coach"></div></section></details>
+    <details data-fold="autopsy"><summary><span class="ic" aria-hidden="true">🧪</span><span class="tx"><b>Alfred's analysis</b><small>Why posts go viral, and what could go viral next</small></span><span class="ch" aria-hidden="true">›</span></summary><section id="autopsy-sec"><h2>Alfred's analysis · what goes viral</h2><div class="card" id="autopsy"></div></section></details>
+    <details data-fold="when"><summary><span class="ic" aria-hidden="true">🕓</span><span class="tx"><b>When to post</b><small>The best slots, from research and your own results</small></span><span class="ch" aria-hidden="true">›</span></summary><section id="when-sec"><h2>When to post</h2><div class="card" id="when"></div></section></details>
+  </div>
+    </div>
   </div>
 
   <div id="view-hub" hidden>
@@ -1199,18 +1266,10 @@
   <div id="alerts"></div>
 
   <section id="mixer-sec"><h2>Channels · tap one to solo</h2><div class="card mx" id="mixer"></div></section>
-  <section id="week-sec"><h2>This week · vs. the week before</h2><div class="card" id="week"></div></section>
+  <details class="card wk-fold" id="week-sec"><summary><b>Your week</b><small id="week-range"></small><span class="ch" aria-hidden="true">›</span></summary><div id="week"></div></details>
   <section id="hud-sec"><h2 id="hud-h">Followers per hour</h2><div class="mx-chart-h hud-ctl" id="hud-ctl"></div><p class="muted hud-note" id="hud-note"></p><div class="hudg" id="hudg"></div></section>
-  <section id="videos-sec"><h2>Latest posts</h2><div class="card videos" id="videos"></div></section>
-  <section id="goals-sec"><h2>Goals</h2><div class="card" id="goals"></div></section>
+  <section id="videos-sec"><h2 class="ult-h"><span>Latest posts</span><button type="button" class="see-all" id="see-all">See all</button></h2><div class="card ultimos" id="videos"></div></section>
 
-  <div class="mx-fold" id="fold">
-    <details data-fold="trophies"><summary><span class="ic" aria-hidden="true">🏆</span><span class="tx"><b id="fold-trophies">Trophy case</b><small id="fold-trophies-sub"></small></span><span class="ch" aria-hidden="true">›</span></summary><div id="hud"></div></details>
-    <details data-fold="growth"><summary><span class="ic" aria-hidden="true">📈</span><span class="tx"><b>Followers growth</b><small>All your followers over time, or new per day</small></span><span class="ch" aria-hidden="true">›</span></summary><section id="growth-sec"><h2 id="growth-h">Growth</h2><div class="card" id="growth"></div></section></details>
-    <details data-fold="coach"><summary><span class="ic" aria-hidden="true">🧭</span><span class="tx"><b>Coach · what to do next</b><small>Next steps from your numbers</small></span><span class="ch" aria-hidden="true">›</span></summary><section id="coach-sec"><h2>Coach · what to do next</h2><div class="card" id="coach"></div></section></details>
-    <details data-fold="autopsy"><summary><span class="ic" aria-hidden="true">🧪</span><span class="tx"><b>Alfred's analysis</b><small>Why posts go viral, and what could go viral next</small></span><span class="ch" aria-hidden="true">›</span></summary><section id="autopsy-sec"><h2>Alfred's analysis · what goes viral</h2><div class="card" id="autopsy"></div></section></details>
-    <details data-fold="when"><summary><span class="ic" aria-hidden="true">🕓</span><span class="tx"><b>When to post</b><small>The best slots, from research and your own results</small></span><span class="ch" aria-hidden="true">›</span></summary><section id="when-sec"><h2>When to post</h2><div class="card" id="when"></div></section></details>
-  </div>
   </div>
 
   <footer>Data is encrypted in this page and only opens with your password.</footer>
@@ -1626,6 +1685,8 @@ function drawWeek() {
     tile("Views on your posts", "+" + compact(Math.round(vCur)), vs(vCur, vPrev, vPrev > 0)),
     tile("Posts", String(nCur), vs(nCur, nPrev, true)));
   const box = $("week"); box.replaceChildren(kp);
+  $("week-range").textContent = shortDate(gen - 6 * DAY) + " – " + shortDate(gen);
+  const ws = $("week-sec"); if (!ws.dataset.wired) { ws.dataset.wired = "1"; ws.open = !!PREF.weekOpen; ws.addEventListener("toggle", () => { PREF.weekOpen = ws.open; savePrefs(); }); }
   const best = rows.filter(v => inW(v, w, 0) && v.ratio != null).sort((a, b) => b.ratio - a.ratio)[0];
   if (best) { const b = el("button", "wk-best"); b.type = "button"; b.title = "Full stats for this post"; b.append(el("b", best.ratio >= 1 ? "up" : null, `Best new post · ${best.ratio.toFixed(1)}×`), el("span", null, best.title)); b.addEventListener("click", () => openVideoStats(best)); box.append(b); }
 }
@@ -2015,46 +2076,41 @@ function videoRows() {
   return rows;
 }
 function drawVideos() {
-  const ids = homeChannels().map(c => c.id), rows = videoRows().filter(v => ids.includes(v.channel.id));
+  const ids = homeChannels().map(c => c.id), rows = videoRows().filter(v => ids.includes(v.channel.id) && v.published);
   $("videos-sec").hidden = !rows.length;
   if (!rows.length) return;
   rows.sort((a, b) => ((a[VSORT.key] ?? -Infinity) - (b[VSORT.key] ?? -Infinity)) * VSORT.dir);
-  const cols = [["title", "Post"], ["published", "Published"], ["views", "Views"], ["last24", "Last 24 h"], ["likes", "Likes"], ["comments", "Comments"], ["ratio", "Vs. typical"], ["stats", "Stats"], ["grade", "Alfred"]]; const tipRatio = "Compared with this channel's median post (views; likes on Instagram)";
-  const t = el("table"), hr = el("tr");
-  for (const [k, label] of cols) {
-    const th = el("th");
-    if (k === "title" || k === "grade" || k === "stats") th.textContent = label;
-    else {
-      const b = el("button", null, label + (VSORT.key === k ? (VSORT.dir < 0 ? " ↓" : " ↑") : ""));
-      if (k === "ratio") b.title = tipRatio;
-      if (VSORT.key === k) th.setAttribute("aria-sort", VSORT.dir < 0 ? "descending" : "ascending");
-      b.addEventListener("click", () => { VSORT.dir = VSORT.key === k ? -VSORT.dir : -1; VSORT.key = k; drawVideos(); });
-      th.append(b);
-    }
-    hr.append(th);
+  const box = $("videos"); box.replaceChildren();
+  const all = $("see-all"); all.hidden = rows.length <= 10; all.textContent = VMORE ? "Show fewer" : "See all";
+  all.onclick = () => { VMORE = !VMORE; drawVideos(); if (!VMORE) $("videos-sec").scrollIntoView({ block: "start" }); };
+  // Header: tap a column to sort by it
+  const cab = el("div", "ult-cab");
+  for (const [k, label, tip] of [[null, "Post"], ["published", "Published"], ["views", "Views"], ["last24", "Last 24 h"], ["likes", "Likes"], ["comments", "Comments"], ["ratio", "Vs. typical", "Compared with this channel's median post (views; likes on Instagram)"]]) {
+    if (!k) { cab.append(el("span", null, label)); continue; }
+    const b = el("button", VSORT.key === k ? "activa" : null, label + (VSORT.key === k ? (VSORT.dir < 0 ? " ↓" : " ↑") : "")); b.type = "button";
+    if (tip) b.title = tip;
+    b.addEventListener("click", () => { VSORT.dir = VSORT.key === k ? -VSORT.dir : -1; VSORT.key = k; drawVideos(); });
+    cab.append(b);
   }
-  const thead = el("thead"); thead.append(hr); t.append(thead);
-  const tb = el("tbody");
+  box.append(cab);
+  const cell = (label, n, sign, cls) => { const c = el("div", "ult-n" + (cls ? " " + cls : "")); c.append(el("small", null, label)); if (n == null) c.append(el("span", "vacio", "—")); else { const x = el("span", "num", (sign && n > 0 ? "+" : "") + compact(n)); x.title = exactFmt(n); c.append(x); } return c; };
   for (const v of rows.slice(0, VMORE ? 40 : 10)) {
-    const tr = el("tr"), td = el("td"), vid = el("div", "vid"), img = el("img"), txt = el("div");
-    img.alt = ""; img.loading = "lazy"; img.referrerPolicy = "no-referrer";
-    if (v.thumb) img.src = v.thumb; else img.src = "icon.svg";
-    img.addEventListener("error", () => { img.src = "icon.svg"; }, { once: true });
-    const a = Object.assign(el("a", null, v.title), { href: v.url, target: "_blank", rel: "noopener noreferrer" });
-    const sub = el("div", "sub"), sw = el("span", "swatch"); sw.style.background = gradOf(v.channel.id); sub.append(sw, v.channel.name + " · " + plat(v.channel.platform).label);
-    txt.append(a, sub); vid.append(img, txt); td.append(vid); tr.append(td);
-    const pub = el("td", null, ago(v.published)); pub.title = dateTime(v.published); tr.append(pub);
-    for (const k of ["views", "last24", "likes", "comments"]) { const c = el("td", "num", v[k] == null ? "—" : (k === "last24" ? "+" : "") + compact(v[k])); if (v[k] != null) c.title = exactFmt(v[k]); tr.append(c); }
-    const r = el("td");
-    if (v.ratio != null) r.append(el("span", "badge" + (v.ratio >= 1.5 ? "" : " low"), (v.ratio >= 1.5 ? "▲ " : "") + v.ratio.toFixed(1) + "×"));
-    tr.append(r);
-    const st = el("td"), sb = el("button", "btn ibtn", "📊"); sb.type = "button"; sb.title = "Full stats for this post"; sb.setAttribute("aria-label", "Full stats for " + v.title); sb.addEventListener("click", () => openVideoStats(v)); st.append(sb); tr.append(st);
-    const ga = el("td"); ga.append(gradeButton(v)); tr.append(ga);
-    tb.append(tr);
+    const f = el("div", "ult-fila"); f.tabIndex = 0; f.setAttribute("role", "button"); f.title = "Full stats for this post";
+    f.setAttribute("aria-label", v.title + (v.views != null ? ", " + compact(v.views) + " views" : "")); brandVars(f, v.channel.id);
+    const vid = el("div", "ult-video"), th = el("div", "ult-th"), txt = el("div", "ult-txt"), sub = el("div", "ult-sub");
+    if (v.thumb) { const img = el("img"); img.alt = ""; img.loading = "lazy"; img.referrerPolicy = "no-referrer"; img.src = v.thumb; img.addEventListener("error", () => img.remove(), { once: true }); th.append(img); }
+    const net = el("span"), dot = el("span", "punto"); net.append(dot, el("b", null, plat(v.channel.platform).label)); sub.append(net);
+    if (D.channels.length > 1 && v.channel.name) sub.append(el("span", null, v.channel.name));
+    txt.append(el("b", "ult-title", v.title), sub); vid.append(th, txt);
+    const pub = el("div", "ult-n pub"); pub.title = dateTime(v.published); pub.append(el("small", null, "Published"), el("span", null, ago(v.published)));
+    const vs = el("div", "ult-n"); vs.append(el("small", null, "Vs. typical"));
+    if (v.ratio == null) vs.append(el("span", "vacio", "—"));
+    else { const c = el("span", "ult-vs" + (v.ratio >= 1.5 ? " alto" : v.ratio < .8 ? " bajo" : ""), "×" + v.ratio.toFixed(v.ratio < 10 ? 1 : 0)); c.title = v.ratio.toFixed(1) + " times this channel's typical post"; vs.append(c); }
+    f.append(vid, pub, cell("Views", v.views), cell("Last 24 h", v.last24, true, v.last24 > 0 ? "sube" : null), cell("Likes", v.likes), cell("Comments", v.comments), vs);
+    f.addEventListener("click", () => openVideoStats(v));
+    f.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openVideoStats(v); } });
+    box.append(f);
   }
-  t.append(tb);
-  $("videos").replaceChildren(t);
-  if (rows.length > 10) { const m = el("button", "btn more-posts", VMORE ? "Show fewer" : `Show all posts (${Math.min(40, rows.length)})`); m.type = "button"; m.addEventListener("click", () => { VMORE = !VMORE; drawVideos(); }); $("videos").append(m); }
 }
 
 // The AI's face: an evil purple phantom — a wisp of shadow with a smoky horn-curl, a ragged tail,
@@ -3115,7 +3171,7 @@ function openVideoStats(v) {
   const ht = el("div", "grow"), link = Object.assign(el("a", null, v.title), { href: v.url, target: "_blank", rel: "noopener noreferrer" });
   ht.append(link, el("div", "note", `${c.name} · ${plat(c.platform).label} · posted ${v.published ? dateTime(v.published) + " (" + ago(v.published) + ")" : "?"}${v.duration ? ` · ${v.duration} s` : ""}`));
   const x = el("button", "btn ibtn", "✕"); x.type = "button"; x.setAttribute("aria-label", "Close"); x.addEventListener("click", () => dlg.close());
-  head.append(img, ht, x);
+  head.append(img, ht, gradeButton(v), x);
   const all = statsData([c], 0), me = all.posts.find(p => p.v.id === v.id), yv = yaVideo(v);
   const row = videoRows().find(r => r.channel.id === c.id && r.id === v.id) || v;
   const kp = el("div", "kpis");
