@@ -752,13 +752,6 @@
   .mx-row small { color: var(--up); font-weight: 650; }
   .mx-chart-h { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 4px; }
   .mx-chart-h .seg button { padding: 5px 11px; font-size: 13px; }
-  .mx-take { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(190px, 62%); gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 6px; scrollbar-width: none; }
-  .mx-tk { scroll-snap-align: start; display: grid; gap: 6px; padding: 10px; border-radius: 16px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.09); color: inherit; text-decoration: none; }
-  .mx-tk .th { aspect-ratio: 16/9; border-radius: 10px; background: linear-gradient(135deg, color-mix(in srgb, var(--c) 45%, #120a22), #0b0614); display: grid; place-items: center; font-size: 22px; color: rgba(255,255,255,.55); position: relative; }
-  .mx-tk .th .badge { position: absolute; top: 6px; right: 6px; }
-  .mx-tk b { font-size: 13px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  .mx-tk .s { display: flex; justify-content: space-between; gap: 6px; font-size: 12px; color: var(--text-2); }
-  .mx-tk .s .up { color: var(--up); font-weight: 650; }
   .mx-fold { display: grid; gap: 10px; margin-top: 28px; }
   .mx-fold > details { border-radius: 18px; background: rgba(255,255,255,.045); border: 1px solid rgba(255,255,255,.09); }
   .mx-fold > details > summary { list-style: none; display: flex; align-items: center; gap: 12px; padding: 14px 16px; cursor: pointer; }
@@ -769,13 +762,10 @@
   .mx-fold > details > summary .tx small { color: var(--text-2); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .mx-fold > details > summary .ch { color: var(--cy); font-size: 18px; transition: transform .2s; }
   .mx-fold > details[open] > summary .ch { transform: rotate(90deg); }
-  .mx-take:empty { display: none; }
   .mx-fold section { margin: 0; padding: 0 12px 12px; } .mx-fold section > h2 { display: none; }
   .mx-fold #hud { padding: 0 12px 12px; }
   .mx-row { cursor: pointer; background: none; border-left: 0; border-right: 0; border-bottom: 0; width: 100%; text-align: left; font: inherit; }
-  .mx-row:hover, .mx-tk:hover { background: rgba(255,255,255,.06); }
-  .mx-tk { cursor: pointer; font: inherit; text-align: left; }
-  .mx-tk .th img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+  .mx-row:hover { background: rgba(255,255,255,.06); }
   @media (prefers-reduced-motion: reduce) { .mx-ch, .mx-fold > details > summary .ch { transition: none; } }
 
   /* Since your last visit: one line of what changed while you were away */
@@ -890,7 +880,7 @@
   .mx-dial:hover { background: rgba(255,255,255,.04); }
   .mx-dial[aria-pressed=true] { background: color-mix(in srgb, var(--c) 14%, transparent); box-shadow: inset 0 0 0 1px var(--c); }
   .mx .solo .mx-dial[aria-pressed=false], .mx.solo .mx-dial[aria-pressed=false] { opacity: .4; }
-  .mx-dial .tab { max-width: 100%; padding: 2px 8px; border-radius: 7px; background: var(--c); color: #0a0a18; font: 800 11.5px/1.4 var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mx-dial .tab { max-width: 100%; padding: 2px 8px; border-radius: 7px; background: var(--cg, var(--c)); color: #fff; font: 800 11.5px/1.4 var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .mx-dial .ring { position: relative; width: 100%; max-width: 104px; display: grid; place-items: center; }
   .mx-dial .ring::before { content: ""; position: absolute; left: -40%; right: -40%; top: 50%; height: 2px; margin-top: -1px; background: linear-gradient(90deg, transparent, var(--c), transparent); opacity: .5; }
   .mx-dial:first-child .ring::before { left: 50%; } .mx-dial:last-child .ring::before { right: 50%; }
@@ -913,14 +903,6 @@
   @media (max-width: 760px) { .mx-console { grid-template-columns: minmax(0, 1fr); } .mx-dial .v { font-size: 17px; } .mx-legend .solo-hint { margin-left: 0; } }
 
   /* Your posts right now */
-  .now { display: grid; gap: 4px; padding: 10px 12px; }
-  .now-row { display: grid; grid-template-columns: 1.6em 64px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 7px 6px; border: 0; border-radius: 12px; background: none; text-align: left; cursor: pointer; }
-  .now-row:hover { background: rgba(255,255,255,.05); }
-  .now-n { color: var(--text-2); font: 700 13px var(--mono); text-align: center; }
-  .now-th { width: 64px; aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; background: linear-gradient(135deg, color-mix(in srgb, var(--c) 40%, #111), #0b0b1a); }
-  .now-th img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  .now-t { display: grid; min-width: 0; } .now-t b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; } .now-t small { color: var(--text-2); font-size: 12px; }
-  .now-g { color: var(--up); font-size: 15px; }
 
   /* HUD charts: a glowing curve with its peak, capsules for days, HUD grid and corners */
   #hud-sec > h2 { margin-bottom: 8px; }
@@ -930,7 +912,7 @@
   .hudc { padding: 14px 14px 8px; display: grid; gap: 10px; align-content: start; background: linear-gradient(180deg, rgba(8, 9, 26, .9), rgba(14, 12, 36, .86)); }
   .hudc::before { content: ""; position: absolute; left: 18px; right: 18px; top: 0; height: 1px; background: linear-gradient(90deg, transparent, var(--c), transparent); opacity: .8; z-index: 1; }
   .hudc-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-  .hudc-h .tab { padding: 2px 9px; border-radius: 7px; background: var(--c); color: #0a0a18; font: 800 12px/1.5 var(--mono); }
+  .hudc-h .tab { padding: 2px 9px; border-radius: 7px; background: var(--cg, var(--c)); color: #fff; font: 800 12px/1.5 var(--mono); }
   .hudc-sum { font-size: 13px; color: var(--text-2); } .hudc-sum b { color: var(--warn); margin-right: 3px; }
   .hud-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
   .hud-stat { display: grid; gap: 1px; min-width: 0; padding: 7px 9px; border-radius: 4px 10px 10px 4px; background: rgba(0,0,0,.35); border: 1px solid rgba(255,255,255,.07); border-left: 2px solid var(--c); }
@@ -948,7 +930,7 @@
   .hud .hud-corner { fill: none; stroke: var(--c); stroke-width: 1.5; opacity: .6; }
   .hud .hud-avg { stroke: var(--warn); stroke-width: 1.2; stroke-dasharray: 5 4; opacity: .9; }
   .hud .curve-line { fill: none; stroke: var(--c); stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; filter: drop-shadow(0 0 4px var(--c)); }
-  .hud .curve-echo { fill: none; stroke: var(--c); stroke-width: 1; opacity: .3; }
+  .hud .curve-echo { fill: none; stroke: var(--c2, var(--c)); stroke-width: 1; opacity: .3; }
   .hud .curve-pt { fill: #070818; stroke: var(--c); stroke-width: 1; opacity: .8; }
   .hud .pk-ring { fill: none; stroke: #fff; stroke-width: 1.4; filter: drop-shadow(0 0 4px var(--c)); } .hud .pk-dot { fill: #fff; }
   .hud .pk-guide { stroke: rgba(255,255,255,.5); stroke-width: 1; } .hud .pk-tag { fill: rgba(7, 8, 24, .92); stroke: var(--c); stroke-width: 1; }
@@ -959,6 +941,17 @@
   .hud .aim-l { stroke: rgba(255,255,255,.35); stroke-width: 1; stroke-dasharray: 3 3; } .hud .aim-p { fill: #fff; stroke: var(--c); stroke-width: 2; filter: drop-shadow(0 0 6px var(--c)); }
   html.hide-nums .dial-num, html.hide-nums .hud text, html.hide-nums .hud-stat b, html.hide-nums .readout em { filter: blur(6px); }
   .more-posts { margin: 12px auto 2px; display: block; }
+  /* Official app colors per network */
+  :root {
+    --b-yt: #ff0000; --b2-yt: #ff0000; --g-yt: #ff0000;
+    --b-tt: #25f4ee; --b2-tt: #fe2c55; --g-tt: linear-gradient(100deg, #25f4ee, #fe2c55);
+    --b-ig: #e1306c; --b2-ig: #f77737; --g-ig: linear-gradient(45deg, #feda75, #fa7e1e 25%, #d62976 55%, #962fbf 80%, #4f5bd5);
+    --b-fb: #1877f2; --b2-fb: #1877f2; --g-fb: #1877f2;
+  }
+  [data-brand] .tab { text-shadow: 0 1px 2px rgba(0, 0, 0, .35); }
+  [data-brand=tt] .tab { background: #000; color: #fff; text-shadow: -1px -1px 0 #25f4ee, 1px 1px 0 #fe2c55; box-shadow: -2px 0 0 #25f4ee, 2px 0 0 #fe2c55; }
+  [data-brand=tt] .hud .curve-echo { opacity: .7; stroke-width: 1.5; }
+  [data-brand=tt].hudc, [data-brand=tt].mx-dial[aria-pressed=true] { box-shadow: -1px 0 0 rgba(37, 244, 238, .45), 1px 0 0 rgba(254, 44, 85, .45); }
 </style>
 </head>
 <body>
@@ -1206,8 +1199,6 @@
   <div id="alerts"></div>
 
   <section id="mixer-sec"><h2>Channels · tap one to solo</h2><div class="card mx" id="mixer"></div></section>
-  <section id="takeoff-sec"><h2>Taking off now · last 24 h</h2><div class="mx-take" id="takeoff"></div></section>
-  <section id="now-sec" hidden><h2>Your posts right now · last hour</h2><div class="card now" id="now"></div></section>
   <section id="week-sec"><h2>This week · vs. the week before</h2><div class="card" id="week"></div></section>
   <section id="hud-sec"><h2 id="hud-h">Followers per hour</h2><div class="mx-chart-h hud-ctl" id="hud-ctl"></div><p class="muted hud-note" id="hud-note"></p><div class="hudg" id="hudg"></div></section>
   <section id="videos-sec"><h2>Latest posts</h2><div class="card videos" id="videos"></div></section>
@@ -1324,7 +1315,16 @@ const PLATFORM = {
 };
 const plat = p => PLATFORM[p] || { label: p, unit: "followers" };
 // Color follows the channel (its place in config.json), never its rank
-const colorOf = id => `var(--s${(D.channels.findIndex(c => c.id === id) % 8) + 1})`;
+// Each network wears its own app colors: YouTube red, TikTok cyan + red, Instagram pink, Facebook blue
+const BRAND = { youtube: "yt", tiktok: "tt", instagram: "ig", facebook: "fb" };
+const brandKey = id => BRAND[D.channels.find(c => c.id === id)?.platform];
+const colorOf = id => { const k = brandKey(id); return k ? `var(--b-${k})` : `var(--s${(D.channels.findIndex(c => c.id === id) % 8) + 1})`; };
+const gradOf = id => { const k = brandKey(id); return k ? `var(--g-${k})` : colorOf(id); };
+function brandVars(node, id) {
+  const k = brandKey(id); node.style.setProperty("--c", colorOf(id));
+  node.style.setProperty("--c2", k ? `var(--b2-${k})` : colorOf(id)); node.style.setProperty("--cg", gradOf(id));
+  if (k) node.dataset.brand = k; else delete node.dataset.brand;
+}
 const series = id => (D.history[id] || []).filter(p => p.followers != null).sort((a, b) => a.t - b.t);
 const valueAt = (pts, t) => { let v = null; for (const p of pts) { if (p.t <= t) v = p; else break; } return v; };
 function change(pts, ms) {
@@ -1577,10 +1577,10 @@ function monetizeCard() {
   const ok = subs >= 1000 && v90 != null && v90 >= 1e7;
   left.append(el("strong", null, "YouTube Partner Program"), el("span", "muted", " · " + yt.name));
   top.append(left, el("span", null, ok ? "🎉 Ready to apply" : "Shorts path"));
-  row.style.setProperty("--c", colorOf(yt.id)); row.append(top);
+  brandVars(row, yt.id); row.append(top);
   const bar = (label, now, target) => {
     const r = el("div", "sub-row"); r.append(el("span", null, label), el("span", "num", `${compact(now)} / ${compact(target)} · ${Math.floor(Math.min(1, now / target) * 100)}%`));
-    const track = el("div", "track"), fill = el("div", "fill"); fill.style.width = (Math.min(1, now / target) * 100).toFixed(1) + "%"; fill.style.background = colorOf(yt.id);
+    const track = el("div", "track"), fill = el("div", "fill"); fill.style.width = (Math.min(1, now / target) * 100).toFixed(1) + "%"; fill.style.background = gradOf(yt.id);
     track.setAttribute("role", "progressbar"); track.setAttribute("aria-valuemin", 0); track.setAttribute("aria-valuemax", target); track.setAttribute("aria-valuenow", Math.round(now)); track.setAttribute("aria-label", label);
     track.append(fill); row.append(r, track);
   };
@@ -1602,7 +1602,7 @@ function goalSim(c, pts, now, target) {
   const show = () => { const v = +inp.value; n.textContent = exactFmt(v); when.textContent = v > 0 ? fmtDate(Date.now() + (target - now) / v * DAY, { month: "short", day: "numeric", year: "numeric" }) : "never"; };
   inp.addEventListener("input", show); show();
   txt.append("What if you gain ", n, " a day? You'd get there around ", when, ".");
-  lab.style.setProperty("--c", colorOf(c.id)); lab.append(txt, inp); return lab;
+  brandVars(lab, c.id); lab.append(txt, inp); return lab;
 }
 
 // ───────── This week vs. the week before ─────────
@@ -1685,7 +1685,7 @@ function drawSince() {
   const it = (...kids) => { const s = el("span", "it"); s.append(...kids); return s; };
   if (any) items.push(it(el("b", tot >= 0 ? "up" : "dn", signed(Math.round(tot))), Math.abs(Math.round(tot)) === 1 ? "follower" : "followers"));
   for (const [c, d] of per.sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 3)) {
-    const sw = el("span", "swatch"); sw.style.background = colorOf(c.id);
+    const sw = el("span", "swatch"); sw.style.background = gradOf(c.id);
     items.push(it(sw, plat(c.platform).label, el("b", d >= 0 ? "up" : "dn", signed(Math.round(d)))));
   }
   if (fresh.length) items.push(it(el("b", null, String(fresh.length)), fresh.length === 1 ? "new post" : "new posts"));
@@ -1771,7 +1771,7 @@ function drawMixer() {
   const deck = el("div", "mx-deck"), grid = el("div", "mx-dials"); grid.setAttribute("role", "group"); grid.setAttribute("aria-label", "Channels: tap one to see only it");
   for (const c of D.channels) {
     const pts = series(c.id), last = pts[pts.length - 1], m = meterLevel(pts), vw = chanViews(c);
-    const b = el("button", "mx-dial"); b.type = "button"; b.style.setProperty("--c", colorOf(c.id));
+    const b = el("button", "mx-dial"); b.type = "button"; brandVars(b, c.id);
     b.setAttribute("aria-pressed", String(SOLO === c.id));
     b.title = SOLO === c.id ? "Show all channels" : "Show only " + c.name + " · followers in the last 24 h against an average day of the last 30";
     const ring = el("div", "ring"); ring.append(dialHUD(m));
@@ -1790,7 +1790,7 @@ function drawMixer() {
   box.replaceChildren(top);
   const c = SOLO && D.channels.find(x => x.id === SOLO); if (!c) return;
   const pts = series(c.id), last = pts[pts.length - 1];
-  const p = el("div", "mx-solo"); p.style.setProperty("--c", colorOf(c.id));
+  const p = el("div", "mx-solo"); brandVars(p, c.id);
   const h = el("div", "mx-solo-h"), all = el("button", "btn", "Show all"); all.type = "button"; all.addEventListener("click", () => setSolo(null));
   const who = c.url ? Object.assign(el("a", "mx-k", "Solo · " + c.name + " ↗"), { href: c.url, target: "_blank", rel: "noopener noreferrer", title: "Open the channel" }) : el("span", "mx-k", "Solo · " + c.name);
   h.append(who, all);
@@ -1802,27 +1802,6 @@ function drawMixer() {
   const rows = videoRows().filter(v => v.channel.id === c.id && v.views != null).sort((a, b) => b.views - a.views).slice(0, 5);
   if (rows.length) { p.append(el("div", "mx-k", "Top posts")); rows.forEach((v, i) => p.append(postRow(v, i))); }
   box.append(p);
-}
-// ───────── Your posts right now: what each one got in the last hour ─────────
-function drawNow() {
-  const ids = homeChannels().map(c => c.id), rows = [];
-  for (const v of videoRows()) {
-    if (!ids.includes(v.channel.id) || v.views == null) continue;
-    const h = (v.hist || []).filter(x => x.views != null).sort((a, b) => a.t - b.t), last = h[h.length - 1];
-    if (!last || D.generatedAt - last.t > 2 * HOUR) continue;
-    const then = valueAt(h, last.t - HOUR); if (!then || last.t - then.t > 2 * HOUR || last.t === then.t) continue;
-    const g = (last.views - then.views) * HOUR / (last.t - then.t); if (g > 0) rows.push({ v, g });
-  }
-  rows.sort((a, b) => b.g - a.g);
-  $("now-sec").hidden = !rows.length;
-  const box = $("now"); box.replaceChildren();
-  rows.slice(0, 6).forEach(({ v, g }, i) => {
-    const r = el("button", "now-row"); r.type = "button"; r.title = "Full stats for this post"; r.style.setProperty("--c", colorOf(v.channel.id));
-    const th = el("span", "now-th"); if (v.thumb) { const img = el("img"); img.alt = ""; img.loading = "lazy"; img.referrerPolicy = "no-referrer"; img.src = v.thumb; img.addEventListener("error", () => img.remove(), { once: true }); th.append(img); }
-    const tx = el("span", "now-t"); tx.append(el("b", null, v.title), el("small", null, plat(v.channel.platform).label + " · " + compact(v.views) + " views"));
-    r.append(el("span", "now-n num", String(i + 1)), th, tx, el("b", "now-g num", "+" + compact(Math.round(g))));
-    r.addEventListener("click", () => openVideoStats(v)); box.append(r);
-  });
 }
 // ───────── Per hour / per day for every channel: futuristic HUD charts (followers on all channels, views where the platform gives them) ─────────
 const HUDC = new Map();
@@ -1946,7 +1925,7 @@ function drawHudCharts() {
   $("hud-note").textContent = range === "24" ? "Each point is one hour of the last 24. Tap the chart to see the number." : "Days in your time zone. The faint one is today, so far.";
   const box = $("hudg"); box.replaceChildren();
   for (const c of homeChannels()) {
-    const color = colorOf(c.id), card = el("div", "card hudc"); card.style.setProperty("--c", color);
+    const color = colorOf(c.id), card = el("div", "card hudc"); brandVars(card, c.id);
     const head = el("div", "hudc-h"); head.append(el("span", "tab", plat(c.platform).label));
     if (key === "views" && !hasViews(c)) { card.append(head, el("div", "empty", plat(c.platform).label + " doesn't share view counts with this connection. Switch to Followers to see it.")); box.append(card); continue; }
     const cols = hudCols(c, key, range), real = cols.filter(x => x.v != null);
@@ -1972,22 +1951,6 @@ function drawGrowth() {
   else chart = lineChart(inRange(c ? series(c.id) : totalSeries()), color, c ? plat(c.platform).unit : "followers");
   $("growth").replaceChildren(h, chart);
 }
-function drawTakeoff() {
-  const ids = homeChannels().map(c => c.id);
-  const rows = videoRows().filter(v => ids.includes(v.channel.id) && v.last24 > 0).sort((a, b) => b.last24 - a.last24).slice(0, 6);
-  $("takeoff-sec").hidden = !rows.length;
-  const box = $("takeoff"); box.replaceChildren();
-  for (const v of rows) {
-    const a = el("button", "mx-tk"); a.type = "button"; a.title = "Full stats for this post"; a.style.setProperty("--c", colorOf(v.channel.id));
-    const th = el("div", "th", "▶");
-    if (v.thumb) { const img = el("img"); img.alt = ""; img.loading = "lazy"; img.referrerPolicy = "no-referrer"; img.src = v.thumb; img.addEventListener("error", () => img.remove(), { once: true }); th.append(img); }
-    if (v.ratio != null) th.append(el("span", "badge" + (v.ratio >= 1.5 ? "" : " low"), (v.ratio >= 1.5 ? "▲ " : "") + v.ratio.toFixed(1) + "×"));
-    const s = el("div", "s"); s.append(el("span", null, plat(v.channel.platform).label + (v.views != null ? " · " + compact(v.views) : "")), el("span", "up num", "+" + compact(v.last24)));
-    a.append(th, el("b", null, v.title), s);
-    a.addEventListener("click", () => openVideoStats(v));
-    box.append(a);
-  }
-}
 // The extras fold away; each device remembers which ones it left open
 function drawFold() {
   const g = trophyState(), next = g.list.filter(t => !t.done).sort((a, b) => b.pct - a.pct)[0];
@@ -2002,7 +1965,7 @@ function drawFold() {
     if (!d.dataset.wired) { d.dataset.wired = "1"; d.addEventListener("toggle", () => { PREF.fold = { ...(PREF.fold || {}), [d.dataset.fold]: d.open }; savePrefs(); }); }
   }
 }
-function drawHome() { drawMixer(); drawTakeoff(); drawNow(); drawWeek(); drawHudCharts(); drawVideos(); drawGoals(); drawGrowth(); drawFold(); }
+function drawHome() { drawMixer(); drawWeek(); drawHudCharts(); drawVideos(); drawGoals(); drawGrowth(); drawFold(); }
 
 function drawGoals() {
   const goals = (D.goals || []).filter(g => homeChannels().some(c => c.id === g.channel)), mon = monetizeCard();
@@ -2014,7 +1977,7 @@ function drawGoals() {
     left.append(el("strong", null, c.name), el("span", "muted", ` · ${compact(g.target)} ${plat(c.platform).unit}`));
     top.append(left, el("span", "num", `${exactFmt(now)} / ${exactFmt(g.target)} · ${Math.floor(pct * 100)}%`));
     const track = el("div", "track"), fill = el("div", "fill");
-    fill.style.width = (pct * 100).toFixed(1) + "%"; fill.style.background = colorOf(c.id);
+    fill.style.width = (pct * 100).toFixed(1) + "%"; fill.style.background = gradOf(c.id);
     track.setAttribute("role", "progressbar"); track.setAttribute("aria-valuemin", 0); track.setAttribute("aria-valuemax", g.target); track.setAttribute("aria-valuenow", now); track.setAttribute("aria-label", c.name + " goal");
     track.append(fill);
     let note;
@@ -2078,7 +2041,7 @@ function drawVideos() {
     if (v.thumb) img.src = v.thumb; else img.src = "icon.svg";
     img.addEventListener("error", () => { img.src = "icon.svg"; }, { once: true });
     const a = Object.assign(el("a", null, v.title), { href: v.url, target: "_blank", rel: "noopener noreferrer" });
-    const sub = el("div", "sub"), sw = el("span", "swatch"); sw.style.background = colorOf(v.channel.id); sub.append(sw, v.channel.name + " · " + plat(v.channel.platform).label);
+    const sub = el("div", "sub"), sw = el("span", "swatch"); sw.style.background = gradOf(v.channel.id); sub.append(sw, v.channel.name + " · " + plat(v.channel.platform).label);
     txt.append(a, sub); vid.append(img, txt); td.append(vid); tr.append(td);
     const pub = el("td", null, ago(v.published)); pub.title = dateTime(v.published); tr.append(pub);
     for (const k of ["views", "last24", "likes", "comments"]) { const c = el("td", "num", v[k] == null ? "—" : (k === "last24" ? "+" : "") + compact(v[k])); if (v[k] != null) c.title = exactFmt(v[k]); tr.append(c); }
@@ -3024,7 +2987,7 @@ function drawStatsView() {
   for (const p of top) {
     const tr = el("tr"), td = el("td"), vid = el("div", "vid"), img = el("img"), txt = el("div");
     img.alt = ""; img.loading = "lazy"; img.referrerPolicy = "no-referrer"; img.src = p.v.thumb || "icon.svg"; img.addEventListener("error", () => { img.src = "icon.svg"; }, { once: true });
-    const sub = el("div", "sub"), sw = el("span", "swatch"); sw.style.background = colorOf(p.channel.id); sub.append(sw, `${p.channel.name} · ${ago(p.v.published)}`);
+    const sub = el("div", "sub"), sw = el("span", "swatch"); sw.style.background = gradOf(p.channel.id); sub.append(sw, `${p.channel.name} · ${ago(p.v.published)}`);
     txt.append(el("b", "st-t", p.v.title), sub); vid.append(img, txt); td.append(vid); tr.append(td);
     for (const [x, pre] of [[p.views, "+"], [p.likes, "+"], [p.comments, "+"]]) { const c = el("td", "num", x ? pre + compact(Math.round(x)) : "—"); c.title = exactFmt(x); tr.append(c); }
     tr.append(el("td", "num", p.views ? pct(p.likes, p.views) : "—"), el("td", "num", p.followers >= 0.5 ? "+" + compact(Math.round(p.followers)) : "—"));
@@ -3044,7 +3007,7 @@ function drawStatsView() {
     const s1 = statsData([c], since), o = { views: 0, likes: 0, comments: 0, followers: 0 };
     for (const x of s1.hours.values()) for (const k in o) o[k] += x[k];
     const hasViews = (D.videos?.[c.id] || []).some(v => v.views != null), last = series(c.id).slice(-1)[0];
-    const tr = el("tr"), nm = el("td"), sw = el("span", "swatch"); sw.style.background = colorOf(c.id);
+    const tr = el("tr"), nm = el("td"), sw = el("span", "swatch"); sw.style.background = gradOf(c.id);
     nm.append(sw, ` ${c.name} · ${plat(c.platform).label}`); tr.append(nm);
     tr.append(el("td", "num", last ? compact(last.followers) : "—"), el("td", "num", signed(Math.round(o.followers))),
       el("td", "num", hasViews ? "+" + compact(Math.round(o.views)) : "n/a"), el("td", "num", "+" + compact(Math.round(o.likes))), el("td", "num", "+" + compact(Math.round(o.comments))),
@@ -3598,7 +3561,7 @@ function drawCore() {
   for (const c of D.channels.slice(0, 4)) {
     const pts = series(c.id), last = pts[pts.length - 1], d = change(pts, DAY);
     const a = ro(plat(c.platform).label + " · " + (c.platform === "youtube" ? "subs" : "followers"), last ? compact(last.followers) : "—", "#home");
-    a.classList.add("ch"); a.style.setProperty("--c", colorOf(c.id));
+    a.classList.add("ch"); brandVars(a, c.id);
     a.addEventListener("click", e => { e.preventDefault(); setSolo(c.id); $("mixer-sec")?.scrollIntoView({ behavior: "smooth", block: "start" }); });
     R.append(sub(a, d == null ? null : (d >= 0 ? "+" : "") + compact(d) + " in 24 h"));
   }
