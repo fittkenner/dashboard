@@ -2,6 +2,7 @@
 //   comments    the newest comments on your posts (YouTube with the API key, Facebook with the page token;
 //               Instagram once the token has instagram_manage_comments). They live only in the encrypted page.
 //   igRivals    Instagram creators you follow (Settings → Instagram rivals), through Instagram's business discovery
+//   audience    who follows you on Instagram and Facebook, and when they are online (insights, every 6 hours)
 //   alerts      what is worth a phone alert (a post taking off, a round number, a goal, new comments); the Studio
 //               pushes each one once, to the devices where alerts were turned on
 const YT = "https://www.googleapis.com/youtube/v3";
@@ -178,4 +179,61 @@ export async function morningBrief({ state, settings, timezone, studioUrl, token
   }
   if (!j.brief?.headline) return null;
   return { key: `brief:${j.date}`, kind: "brief", title: `☀️ ${settings.assistantName || "Alfred"} today`, body: clip(j.brief.headline, 160) + (j.brief.today?.[0] ? ` First: ${clip(j.brief.today[0], 90)}` : ""), url: "./#home" };
+}
+
+// ───────── Your audience: who follows you on Instagram and Facebook (insights, every 6 hours) ─────────
+// Instagram: followers by age, gender, country and city, who engages this month, when followers are online
+// (Meta gives the hours in Pacific time) and the last 28 days. Facebook: followers by country and city and
+// the last 28 days (Meta no longer gives a page's ages). Anything that doesn't come this time keeps the last copy.
+const AGES = ["13-17", "18-24", "25-34", "35-44", "45-54", "55-64", "65+"];
+export async function collectAudience({ prev, igToken, igId, graph, metaToken, fbPageId, now }) {
+  if (prev?.updated && now - prev.updated < 6 * 36e5 - 6e5) return prev;
+  const out = { updated: now, ig: prev?.ig || null, fb: prev?.fb || null };
+  const ig = igToken?.();
+  if (ig) out.ig = await igAudience(ig.base, ig.base === graph ? igId : "me", ig.token, now, prev?.ig);
+  const tok = metaToken?.();
+  if (tok && fbPageId) out.fb = await fbAudience(graph, fbPageId, tok, now, prev?.fb);
+  return out;
+}
+const asker = (base, token, warn) => ({
+  q: (path, p) => getJSON(`${base}/${path}?${new URLSearchParams({ ...p, access_token: token })}`),
+  tryIt: async (name, f) => { try { return await f(); } catch (e) { warn.push(name + ": " + clip(e.message, 140)); return null; } }
+});
+async function igAudience(base, id, token, now, before) {
+  const warnings = [], { q, tryIt } = asker(base, token, warnings);
+  const split = async (metric, by, extra = {}) => ((await q(id + "/insights", { metric, period: "lifetime", metric_type: "total_value", breakdown: by, ...extra })).data?.[0]?.total_value?.breakdowns?.[0]?.results || [])
+    .map(x => ({ k: x.dimension_values, v: x.value || 0 }));
+  const ages = rows => { const by = {}; for (const r of rows) { const [a, g] = r.k, o = by[a] ||= { age: a, m: 0, f: 0, u: 0 }; o[g === "M" ? "m" : g === "F" ? "f" : "u"] += r.v; } return AGES.filter(a => by[a]).map(a => by[a]); };
+  const top = (rows, n) => rows.sort((a, b) => b.v - a.v).slice(0, n).map(r => [String(r.k[0]).split(",")[0], r.v]);
+  const followers = await tryIt("followers", async () => ({ ages: ages(await split("follower_demographics", "age,gender")), countries: top(await split("follower_demographics", "country"), 10), cities: top(await split("follower_demographics", "city"), 8) }));
+  const engaged = await tryIt("who engages", async () => ({ ages: ages(await split("engaged_audience_demographics", "age,gender", { timeframe: "this_month" })), countries: top(await split("engaged_audience_demographics", "country", { timeframe: "this_month" }), 8) }));
+  const until = Math.floor(now / 1000), since = until - 28 * 86400;
+  const online = await tryIt("online hours", async () => {
+    const days = ((await q(id + "/insights", { metric: "online_followers", period: "lifetime", since, until })).data?.[0]?.values || []).map(x => x.value || {}).filter(v => Object.keys(v).length === 24);
+    return days.length ? { days: days.length, hours: Array.from({ length: 24 }, (_, h) => Math.round(days.reduce((a, v) => a + (v[h] || 0), 0) / days.length)) } : null;
+  });
+  const month = await tryIt("last 28 days", async () => {
+    const d = Object.fromEntries(((await q(id + "/insights", { metric: "reach,views,profile_views,accounts_engaged,total_interactions", period: "day", metric_type: "total_value", since, until })).data || []).map(x => [x.name, x.total_value?.value ?? null]));
+    let follows = null, unfollows = null;
+    try {
+      for (const x of (await q(id + "/insights", { metric: "follows_and_unfollows", period: "day", metric_type: "total_value", breakdown: "follow_type", since, until })).data?.[0]?.total_value?.breakdowns?.[0]?.results || []) {
+        if (x.dimension_values[0] === "FOLLOWER") follows = x.value; if (x.dimension_values[0] === "NON_FOLLOWER") unfollows = x.value;
+      }
+    } catch (e) { warnings.push("follows: " + clip(e.message, 140)); }
+    return { reach: d.reach ?? null, views: d.views ?? null, profileViews: d.profile_views ?? null, engaged: d.accounts_engaged ?? null, interactions: d.total_interactions ?? null, follows, unfollows };
+  });
+  return { followers: followers || before?.followers || null, engaged: engaged || before?.engaged || null, online: online || before?.online || null, month: month || before?.month || null, warnings, t: now };
+}
+async function fbAudience(graph, page, token, now, before) {
+  const warnings = [], { q, tryIt } = asker(graph, token, warnings), until = Math.floor(now / 1000);
+  const share = async (metric, n) => {
+    const vals = (await q(page + "/insights", { metric, period: "day", since: until - 7 * 86400, until })).data?.[0]?.values || [];
+    const v = vals.slice().reverse().find(x => x.value && Object.keys(x.value).length);
+    return v ? Object.entries(v.value).map(([k, x]) => [k.split(",")[0], +x || 0]).sort((a, b) => b[1] - a[1]).slice(0, n) : null;
+  };
+  const sum28 = async metric => ((await q(page + "/insights", { metric, period: "day", since: until - 28 * 86400, until })).data?.[0]?.values || []).reduce((a, x) => a + (+x.value || 0), 0);
+  const countries = await tryIt("countries", () => share("page_follows_country", 10));
+  const cities = await tryIt("cities", () => share("page_follows_city", 8));
+  const month = await tryIt("last 28 days", async () => ({ follows: await sum28("page_daily_follows_unique"), unfollows: await sum28("page_daily_unfollows_unique"), pageViews: await sum28("page_views_total"), engagements: await sum28("page_post_engagements") }));
+  return { countries: countries || before?.countries || null, cities: cities || before?.cities || null, month: month || before?.month || null, warnings, t: now };
 }

@@ -812,6 +812,8 @@
   .p6-gr.head { color: var(--text-2); font: 600 11px var(--mono); letter-spacing: .06em; text-transform: uppercase; border-top: 0; }
   .p6-gr > :not(:first-child) { text-align: right; } .p6-gr a { color: var(--text); font-weight: 600; overflow-wrap: anywhere; } .p6-gr .up { color: var(--up); } .p6-gr .down { color: var(--down); }
   @media (max-width: 520px) { .p6-gr { grid-template-columns: minmax(0, 1fr) 62px 52px 52px; gap: 6px; font-size: 13px; } .p6-row { grid-template-columns: minmax(0, 1fr) auto; } .p6-row small { grid-column: 1 / -1; text-align: left; margin-top: -4px; } }
+  /* ───── Phase 7: your audience ───── */
+  .p7-warn summary { cursor: pointer; color: var(--text-2); font-size: 12.5px; }
   .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
   .kpi { padding: 12px 14px; border-radius: 16px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.09); min-width: 0; }
   .kpi small { display: block; font: 600 10px/1.2 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--text-2); }
@@ -3545,6 +3547,8 @@ function glanceCard(c) {
     kpi("Next round number", next ? compact(next) : "—", eta),
     kpi("A day, on average", pace != null ? signed(Math.round(pace)) : "—", pace != null ? `new ${unit}, last ${days} days` : null));
   card.append(head, kp);
+  const oh = c.platform === "instagram" ? onlineHours(D.audience?.ig?.online) : null;
+  if (oh) card.append(el("div", "p2-verdict ok", `Best time to post: ${hourLabel(oh.post)} · your followers are most online at ${hourLabel(oh.peak)}`));
   const posts = videoRows().filter(r => r.channel.id === c.id && r.published && Date.now() - r.published < 30 * DAY && r.ratio != null).sort((a, b) => b.ratio - a.ratio).slice(0, 3);
   if (posts.length) {
     card.append(el("h3", "p2-h", "Its best posts of the last 30 days"));
@@ -3798,6 +3802,71 @@ function titleHits() {
     box.replaceChildren(...out);
   }).catch(e => box.replaceChildren(el("div", "err", e.message)));
   return box;
+}
+
+// ───────── Phase 7: your audience (Instagram + Facebook insights) ─────────
+const AUD = { net: null };
+// Meta gives the online hours in Pacific time: move them to your time zone
+function ptShift() {
+  const off = tz => { const d = new Date(); return (Date.parse(d.toLocaleString("en-US", { timeZone: tz })) - Date.parse(d.toLocaleString("en-US", { timeZone: "UTC" }))) / 36e5; };
+  try { return Math.round(off(D.timezone || "America/Los_Angeles") - off("America/Los_Angeles")); } catch { return 0; }
+}
+// Followers online by hour of day in your time zone, and the best hour to post (about an hour before the peak)
+function onlineHours(on) {
+  if (!on?.hours?.length) return null;
+  const sh = ptShift(), hrs = Array.from({ length: 24 }, (_, h) => ({ hr: h, v: on.hours[(h - sh + 48) % 24] || 0 }));
+  const peak = hrs.reduce((a, b) => b.v > a.v ? b : a), post = (peak.hr + 23) % 24;
+  return { hrs, peak: peak.hr, post };
+}
+function ageBars(ages) {
+  const tot = ages.reduce((a, r) => a + r.m + r.f + r.u, 0) || 1, m = ages.reduce((a, r) => a + r.m, 0), f = ages.reduce((a, r) => a + r.f, 0);
+  const bars = hbars(ages.map(r => ({ label: r.age, v: (r.m + r.f + r.u) / tot * 100 })), "var(--s1)", x => x.toFixed(0) + "%");
+  const top = ages.slice().sort((a, b) => (b.m + b.f + b.u) - (a.m + a.f + a.u))[0];
+  return { bars, line: `Men ${Math.round(m / tot * 100)}% · Women ${Math.round(f / tot * 100)}%${top ? ` · most are ${top.age}` : ""}`, top: top?.age };
+}
+const placeBars = (rows, country) => {
+  let names; if (country) { try { names = new Intl.DisplayNames(["en"], { type: "region" }); } catch {} }
+  const tot = rows.reduce((a, r) => a + r[1], 0) || 1;
+  return hbars(rows.map(([k, n]) => ({ label: country ? names?.of(k) || k : k, v: n, sub: "· " + Math.round(n / tot * 100) + "%" })), "var(--s1)");
+};
+function audienceCard() {
+  const A = D.audience || {}, nets = [["ig", "Instagram"], ["fb", "Facebook"]].filter(([k]) => A[k]);
+  const card = el("div", "card form");
+  if (!nets.length) { card.append(el("div", "note", "Connect Instagram or Facebook (Meta) and the next update reads who follows you: ages, countries, cities and when they're online.")); return card; }
+  if (!nets.some(([k]) => k === AUD.net)) AUD.net = nets[0][0];
+  const seg = el("div", "seg"); seg.setAttribute("role", "group"); seg.setAttribute("aria-label", "Network");
+  for (const [k, l] of nets) { const b = el("button", null, l); b.type = "button"; b.setAttribute("aria-pressed", String(AUD.net === k)); b.addEventListener("click", () => { AUD.net = k; card.replaceWith(audienceCard()); }); seg.append(b); }
+  const a = A[AUD.net], parts = [];
+  card.append(...(nets.length > 1 ? [seg] : []), el("div", "note", `From Meta, read ${ago(a.t || A.updated)} (every 6 hours). Ages and places come from what profiles say; Meta only shares them with 100+ followers.`));
+  const mo = a.month;
+  if (mo) {
+    const kp = el("div", "kpis");
+    if (AUD.net === "ig") kp.append(kpi("Reach", mo.reach != null ? compact(mo.reach) : "—", "accounts, last 28 days"), kpi("Views", mo.views != null ? compact(mo.views) : "—", "last 28 days"),
+      kpi("Profile visits", mo.profileViews != null ? compact(mo.profileViews) : "—", "last 28 days"), kpi("Accounts engaged", mo.engaged != null ? compact(mo.engaged) : "—", mo.interactions != null ? compact(mo.interactions) + " interactions" : null));
+    else kp.append(kpi("Page visits", compact(mo.pageViews || 0), "last 28 days"), kpi("Engagements", compact(mo.engagements || 0), "on your posts, 28 days"));
+    if (mo.follows != null) kp.append(kpi("Followers", signed((mo.follows || 0) - (mo.unfollows || 0)), `+${exactFmt(mo.follows || 0)} / −${exactFmt(mo.unfollows || 0)}, 28 days`));
+    parts.push(kp);
+  }
+  const g = el("div", "st-grid");
+  if (AUD.net === "ig") {
+    const oh = onlineHours(a.online);
+    if (oh) g.append(statCard("When your followers are online", `Average of the last ${a.online.days} days, your time zone. Post about an hour before the peak: ${hourLabel(oh.post)}.`,
+      barChart(oh.hrs.map(x => ({ t: x.hr, v: x.v, hr: x.hr })), "var(--s1)", "followers online", { h: 170, plain: true, per: "by hour of day", head: "Hour", col: "Followers online", tick: d => hourLabel(d.hr, true), tip: d => `${hourLabel(d.hr)} · average`, row: d => hourLabel(d.hr) })));
+    if (a.followers?.ages?.length) { const ab = ageBars(a.followers.ages), c = statCard("Who follows you", "Share of followers by age", ab.bars); c.append(el("div", "note", ab.line)); g.append(c); }
+    if (a.engaged?.ages?.length) {
+      const ab = ageBars(a.engaged.ages), fa = a.followers?.ages?.length ? ageBars(a.followers.ages).top : null, c = statCard("Who engages this month", "Accounts that liked, commented, shared or saved", ab.bars);
+      c.append(el("div", "note", ab.line + (fa && ab.top && fa !== ab.top ? `. Your followers are mostly ${fa}, but ${ab.top} engage the most: speak to them.` : "")));
+      g.append(c);
+    }
+  }
+  const places = AUD.net === "ig" ? a.followers : a;
+  if (places?.countries?.length) g.append(statCard("Top countries", "Followers", placeBars(places.countries, true)));
+  if (places?.cities?.length) g.append(statCard("Top cities", "Followers", placeBars(places.cities, false)));
+  if (g.childElementCount) parts.push(g);
+  if (!parts.length) parts.push(el("div", "note", AUD.net === "ig" ? "Instagram didn't share its audience yet. The token needs the instagram_manage_insights permission, and Meta only gives ages and places with 100+ followers." : "Facebook didn't share its audience yet. The page token needs the read_insights permission."));
+  if (a.warnings?.length) { const w = el("details", "p7-warn"); w.append(el("summary", null, `What Meta didn't send (${a.warnings.length})`), ...a.warnings.map(x => el("div", "note", x))); parts.push(w); }
+  card.append(...parts);
+  return card;
 }
 
 // ───────── Settings ─────────
@@ -4185,6 +4254,7 @@ function drawStatsView() {
   add("compare", "⚖️", "Compare posts", "Up to 3 posts, lined up by hours since posting", compareCard(chs));
   add("hits", "🎯", "Do the first hours tell?", "How often an early lead holds days later", hitsCard(chs));
   add("retention", "📉", "Where people leave", "YouTube retention curves side by side, worst drop first", retCompareCard());
+  add("audience", "👥", "Your audience", "Who follows you on Instagram and Facebook, and when they're online", audienceCard());
   add("platforms", "📊", "Every platform", "Each account side by side, same range", statCard("Every platform", "Same range for each account.", pw));
   add("youtube", "▶️", "YouTube deep stats", "Exact numbers from YouTube Analytics", drawYA(chs));
   box.replaceChildren(...[filters, chs.length === 1 ? glanceCard(chs[0]) : null, scope, kp, grid1, fold].filter(Boolean));

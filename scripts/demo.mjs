@@ -93,6 +93,16 @@ state.igRivals = { updated: now - 17 * 6e4, error: null, list: [
     media: [igm("s1", "Cable management in 60 seconds", 2, 5200, 88), igm("s2", "Desk lamp under $30", 5, 2100, 30), igm("s3", "Monitor arm install", 8, 1900, 25)] }
 ] };
 
+// Phase 7: who follows the demo Instagram and Facebook (made up)
+const ag = (a, m, f) => ({ age: a, m, f, u: Math.round((m + f) * 0.04) });
+state.audience = { updated: now - 2 * HOUR,
+  ig: { t: now - 2 * HOUR, warnings: [],
+    followers: { ages: [ag("13-17", 210, 120), ag("18-24", 980, 610), ag("25-34", 1020, 520), ag("35-44", 430, 160), ag("45-54", 120, 50), ag("55-64", 30, 12)], countries: [["US", 2300], ["GB", 420], ["CA", 380], ["MX", 260], ["AU", 190]], cities: [["Los Angeles", 310], ["New York", 260], ["Houston", 140], ["London", 130]] },
+    engaged: { ages: [ag("13-17", 90, 40), ag("18-24", 640, 380), ag("25-34", 300, 140), ag("35-44", 80, 30)], countries: [["US", 980], ["GB", 160]] },
+    online: { days: 27, hours: Array.from({ length: 24 }, (_, h) => Math.round(900 + 1500 * Math.exp(-((h - 19) ** 2) / 10) + 500 * Math.exp(-((h - 12) ** 2) / 5))) },
+    month: { reach: 48200, views: 131000, profileViews: 2900, engaged: 3100, interactions: 7400, follows: 310, unfollows: 42 } },
+  fb: { t: now - 2 * HOUR, warnings: ["cities: 100 (#100) The value must be a valid insights metric"], countries: [["US", 1200], ["PH", 300], ["MX", 210]], cities: null, month: { follows: 64, unfollows: 9, pageViews: 820, engagements: 1900 } } };
+
 // Thumbnails: a plain placeholder (data: URL) so the demo works offline
 const ph = encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 9"><rect width="16" height="9" fill="#2a2a2a"/><path d="M6.5 3v3l2.6-1.5z" fill="#666"/></svg>');
 for (const v of [...Object.values(state.videos).flat(), ...trending.niche, ...trending.popular]) v.thumb = "data:image/svg+xml," + ph;

@@ -10,7 +10,7 @@
 //   anything   MANUAL_STATS  JSON like {"tiktok":{"followers":12345,"views":678900}}  (overrides the API for that run)
 import { writeFileSync } from "node:fs";
 import { collectTrending } from "./trending.mjs";
-import { collectComments, collectIgRivals, computeAlerts, sendAlerts, collectQuestions, morningBrief } from "./extras.mjs";
+import { collectComments, collectIgRivals, computeAlerts, sendAlerts, collectQuestions, morningBrief, collectAudience } from "./extras.mjs";
 import { loadConfig, requirePassword, readPublishedState, compactHistory, compactPostHistory, readVault, writeVault, studioToken, readStudio, STATE_FILE } from "./lib.mjs";
 
 const GRAPH = `https://graph.facebook.com/${process.env.GRAPH_API_VERSION || "v24.0"}`;
@@ -320,6 +320,8 @@ try { state.comments = await collectComments({ config, state, prev, ytKey: proce
 catch (e) { warnX("Comments", e); state.comments = prev?.comments || null; }
 try { state.igRivals = await collectIgRivals({ names: settings.igCompetitors || [], prev: prev?.igRivals, graph: GRAPH, metaToken, igId: VAULT.meta?.igId, now }); }
 catch (e) { warnX("Instagram rivals", e); state.igRivals = prev?.igRivals || null; }
+try { state.audience = await collectAudience({ prev: prev?.audience, igToken, igId: VAULT.meta?.igId, graph: GRAPH, metaToken, fbPageId: VAULT.meta?.pageId, now }); }
+catch (e) { warnX("Audience", e); state.audience = prev?.audience || null; }
 if (studio?.url) {
   const token = studioToken(password), events = computeAlerts({ prev, state, config, now });
   try { state.questions = await collectQuestions({ prev, state, studioUrl: studio.url, token, now }); }
