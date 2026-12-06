@@ -839,6 +839,126 @@
     .wave { display: none; }
     .core-say { font-size: 13px; min-height: 0; }
   }
+  /* ═════ Smooth and light (6-dic-2026): the same look without the effects that made phones run out of memory ═════
+     Backdrop blur on every card over a moving background, blurred blobs, an animated rim on every card and a
+     background-position grid were repainted on every frame. Now: solid-ish glass, soft gradients, transform-only motion. */
+  :root { --glass: rgba(16, 18, 44, .78); --glass-2: rgba(24, 26, 60, .74); }
+  .card, .item, .tr, .seg, .panel, .btn, .readout, #lock form, #tip, .alert, .thumb-card, .core-orb, .mx-ch { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+  .card { background-color: rgba(18, 20, 48, .74); }
+  .card::after, .item::after, .tr::after { animation: none !important; }
+  body::before { filter: none; will-change: transform; }
+  #fx .blob { filter: none; mix-blend-mode: normal; will-change: transform; opacity: .42; }
+  #fx .grid { background: none; animation: none; overflow: hidden; }
+  #fx .grid::before { content: ""; position: absolute; left: 0; right: 0; top: -64px; bottom: 0; will-change: transform;
+    background-image: linear-gradient(rgba(180,123,255,.5) 1px, transparent 1px), linear-gradient(90deg, rgba(180,123,255,.5) 1px, transparent 1px);
+    background-size: 64px 64px; animation: grid-run2 6s linear infinite; }
+  @keyframes grid-run2 { to { transform: translateY(64px); } }
+  @keyframes view-in { from { opacity: 0; transform: translateY(14px); } }
+  .core-ring .r2, .core-ring .r3, .core-ring .xp { filter: none; }
+  .core-ring::before { content: ""; position: absolute; inset: 12%; border-radius: 50%; box-shadow: 0 0 34px rgba(94,231,255,.35), 0 0 70px rgba(155,107,255,.28); pointer-events: none; }
+  .core-orb { animation: none; }
+  #view-stats > section, #view-stats > .mx-fold { content-visibility: auto; contain-intrinsic-size: auto 420px; }
+  #view-stats > #mixer-sec { content-visibility: visible; }
+
+  /* ═════ Home like Atomic Studio, in this design ═════ */
+  /* The core: smaller, 2×2 readouts on each side, every channel's followers on the right */
+  #core { grid-template-columns: minmax(0, 1fr) minmax(140px, 176px) minmax(0, 1fr); gap: 10px 16px; margin: 0 0 14px; }
+  .core-side { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+  .readout { padding: 7px 11px; border-radius: 13px; min-width: 0; }
+  .readout small { font-size: 9px; letter-spacing: .14em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .readout b { font-size: 14.5px; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .readout em { display: block; font: 500 10.5px/1.3 var(--mono); font-style: normal; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .readout.ch { border-color: color-mix(in srgb, var(--c) 55%, transparent); background: linear-gradient(120deg, color-mix(in srgb, var(--c) 16%, transparent), rgba(255,255,255,.03)); }
+  .readout.ch small { color: color-mix(in srgb, var(--c) 70%, #fff); }
+  .core-side.l .readout:nth-child(odd)::before, .core-side.r .readout:nth-child(even)::before { display: none; }
+  .core-name { font-size: 10px; bottom: -2px; }
+  .core-say { font-size: 13.5px; }
+  @media (max-width: 760px) { .core-side { grid-template-columns: minmax(0, 1fr); } .core-ring { width: min(170px, 46vw); } }
+  @media (max-width: 520px) { #core { grid-template-columns: repeat(2, minmax(0, 1fr)); } .core-ring { width: min(150px, 42vw); } }
+
+  /* The console: the master number on the left, a dial per channel on the right */
+  .mx-console { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 18px 24px; align-items: center; }
+  .mx-master { display: grid; gap: 8px; align-content: start; }
+  .mx-master .label { color: var(--text-2); font-size: 13px; }
+  .mx-master .big { font-size: clamp(46px, 7vw, 84px); font-weight: 800; line-height: .95; letter-spacing: -.03em; background: linear-gradient(135deg, #fff, #d9bfff 55%, var(--cy)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .mx-up { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 14px; color: var(--text-2); }
+  .mx-up b { margin-right: 4px; }
+  .mx-views { font-size: 13px; color: var(--text-2); } .mx-views b { color: var(--text); margin-right: 4px; }
+  .mx-deck { display: grid; gap: 10px; padding: 14px 10px 10px; border-radius: 18px; background: rgba(4, 5, 16, .55); border: 1px solid rgba(255,255,255,.08); box-shadow: inset 0 2px 14px rgba(0,0,0,.5); }
+  .mx-dials { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 6px; }
+  .mx-dial { position: relative; display: grid; justify-items: center; gap: 3px; min-width: 0; padding: 4px 2px 6px; border: 0; border-radius: 14px; background: none; cursor: pointer; text-align: center; transition: background-color .2s; }
+  .mx-dial:hover { background: rgba(255,255,255,.04); }
+  .mx-dial[aria-pressed=true] { background: color-mix(in srgb, var(--c) 14%, transparent); box-shadow: inset 0 0 0 1px var(--c); }
+  .mx .solo .mx-dial[aria-pressed=false], .mx.solo .mx-dial[aria-pressed=false] { opacity: .4; }
+  .mx-dial .tab { max-width: 100%; padding: 2px 8px; border-radius: 7px; background: var(--c); color: #0a0a18; font: 800 11.5px/1.4 var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mx-dial .ring { position: relative; width: 100%; max-width: 104px; display: grid; place-items: center; }
+  .mx-dial .ring::before { content: ""; position: absolute; left: -40%; right: -40%; top: 50%; height: 2px; margin-top: -1px; background: linear-gradient(90deg, transparent, var(--c), transparent); opacity: .5; }
+  .mx-dial:first-child .ring::before { left: 50%; } .mx-dial:last-child .ring::before { right: 50%; }
+  .mx-dial .v { font-size: 21px; font-weight: 800; line-height: 1.05; }
+  .mx-dial .u, .mx-dial .pc, .mx-dial .vw { font-size: 11px; color: var(--text-2); line-height: 1.25; }
+  .mx-dial .d { display: flex; gap: 5px; align-items: baseline; font-size: 11.5px; color: var(--text-2); }
+  .dial { position: relative; width: 100%; height: auto; overflow: visible; }
+  .dial-bg { fill: #070818; stroke: rgba(255,255,255,.07); stroke-width: 1; }
+  .dial-rim { fill: none; stroke: var(--c); stroke-opacity: .2; stroke-width: 2.5; stroke-linecap: round; }
+  .dial-fill { fill: none; stroke: var(--c); stroke-width: 2.5; stroke-linecap: round; filter: drop-shadow(0 0 3px var(--c)); }
+  .dial .tk { stroke: rgba(255,255,255,.1); stroke-width: 1.6; stroke-linecap: round; }
+  .dial .tk.on.lo { stroke: var(--down); } .dial .tk.on.md { stroke: var(--warn); } .dial .tk.on.hi { stroke: var(--up); }
+  .dial-core { fill: rgba(255,255,255,.03); stroke: rgba(255,255,255,.09); stroke-width: 1; }
+  .dial-num { fill: #fff; font: 800 15px var(--mono); }
+  .dial-et { fill: var(--text-2); font: 600 6.5px var(--mono); letter-spacing: .12em; text-transform: uppercase; }
+  .mx-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 11.5px; color: var(--text-2); }
+  .mx-legend span { display: inline-flex; align-items: center; gap: 6px; } .mx-legend i { width: 10px; height: 5px; border-radius: 2px; }
+  .mx-legend i.lo { background: var(--down); } .mx-legend i.md { background: var(--warn); } .mx-legend i.hi { background: var(--up); }
+  .mx-legend .solo-hint { margin-left: auto; }
+  @media (max-width: 760px) { .mx-console { grid-template-columns: minmax(0, 1fr); } .mx-dial .v { font-size: 17px; } .mx-legend .solo-hint { margin-left: 0; } }
+
+  /* Your posts right now */
+  .now { display: grid; gap: 4px; padding: 10px 12px; }
+  .now-row { display: grid; grid-template-columns: 1.6em 64px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 7px 6px; border: 0; border-radius: 12px; background: none; text-align: left; cursor: pointer; }
+  .now-row:hover { background: rgba(255,255,255,.05); }
+  .now-n { color: var(--text-2); font: 700 13px var(--mono); text-align: center; }
+  .now-th { width: 64px; aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; background: linear-gradient(135deg, color-mix(in srgb, var(--c) 40%, #111), #0b0b1a); }
+  .now-th img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .now-t { display: grid; min-width: 0; } .now-t b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; } .now-t small { color: var(--text-2); font-size: 12px; }
+  .now-g { color: var(--up); font-size: 15px; }
+
+  /* HUD charts: a glowing curve with its peak, capsules for days, HUD grid and corners */
+  #hud-sec > h2 { margin-bottom: 8px; }
+  .hud-ctl { margin: 0 0 6px; }
+  .hud-note { font-size: 12.5px; margin: 0 0 10px; }
+  .hudg { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 12px; }
+  .hudc { padding: 14px 14px 8px; display: grid; gap: 10px; align-content: start; background: linear-gradient(180deg, rgba(8, 9, 26, .9), rgba(14, 12, 36, .86)); }
+  .hudc::before { content: ""; position: absolute; left: 18px; right: 18px; top: 0; height: 1px; background: linear-gradient(90deg, transparent, var(--c), transparent); opacity: .8; z-index: 1; }
+  .hudc-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .hudc-h .tab { padding: 2px 9px; border-radius: 7px; background: var(--c); color: #0a0a18; font: 800 12px/1.5 var(--mono); }
+  .hudc-sum { font-size: 13px; color: var(--text-2); } .hudc-sum b { color: var(--warn); margin-right: 3px; }
+  .hud-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .hud-stat { display: grid; gap: 1px; min-width: 0; padding: 7px 9px; border-radius: 4px 10px 10px 4px; background: rgba(0,0,0,.35); border: 1px solid rgba(255,255,255,.07); border-left: 2px solid var(--c); }
+  .hud-stat small { font: 600 9.5px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--text-2); }
+  .hud-stat b { font-size: 17px; line-height: 1.15; } .hud-stat.lo b { color: var(--down); } .hud-stat.md b { color: var(--warn); } .hud-stat.hi b { color: var(--up); }
+  .hud-stat .w { font-size: 11px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hud-bar { position: relative; display: block; height: 4px; margin: 4px 0 2px; border-radius: 2px; background: rgba(255,255,255,.07); }
+  .hud-bar::after { content: ""; position: absolute; inset: 0 auto 0 0; width: calc(var(--p) * 100%); border-radius: 2px; background: currentColor; box-shadow: 0 0 6px currentColor; }
+  .hud-bar::before { content: ""; position: absolute; z-index: 1; top: 50%; left: calc(var(--p) * 100%); width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: #fff; box-shadow: 0 0 6px currentColor; }
+  .hud-stat.lo .hud-bar { color: var(--down); } .hud-stat.md .hud-bar { color: var(--warn); } .hud-stat.hi .hud-bar { color: var(--up); }
+  .hud-chart { min-height: 176px; }
+  .hud { display: block; overflow: visible; touch-action: pan-y; }
+  .hud .hud-g { stroke: rgba(255,255,255,.07); stroke-width: 1; stroke-dasharray: 2 4; } .hud .hud-g.base { stroke: rgba(255,255,255,.2); stroke-dasharray: none; } .hud .hud-g.v { stroke: rgba(255,255,255,.045); stroke-dasharray: none; }
+  .hud .hud-ax { fill: var(--text-2); font: 500 10.5px var(--mono); }
+  .hud .hud-corner { fill: none; stroke: var(--c); stroke-width: 1.5; opacity: .6; }
+  .hud .hud-avg { stroke: var(--warn); stroke-width: 1.2; stroke-dasharray: 5 4; opacity: .9; }
+  .hud .curve-line { fill: none; stroke: var(--c); stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; filter: drop-shadow(0 0 4px var(--c)); }
+  .hud .curve-echo { fill: none; stroke: var(--c); stroke-width: 1; opacity: .3; }
+  .hud .curve-pt { fill: #070818; stroke: var(--c); stroke-width: 1; opacity: .8; }
+  .hud .pk-ring { fill: none; stroke: #fff; stroke-width: 1.4; filter: drop-shadow(0 0 4px var(--c)); } .hud .pk-dot { fill: #fff; }
+  .hud .pk-guide { stroke: rgba(255,255,255,.5); stroke-width: 1; } .hud .pk-tag { fill: rgba(7, 8, 24, .92); stroke: var(--c); stroke-width: 1; }
+  .hud .pk-txt { fill: #fff; font: 700 10.5px var(--mono); }
+  .hud .cap-tube { fill: rgba(255,255,255,.03); stroke: var(--c); stroke-opacity: .35; stroke-width: 1.2; }
+  .hud .cap-fill { filter: drop-shadow(0 0 5px var(--c)); } .hud .cap-fill.part { opacity: .5; }
+  .hud .cap-top { fill: #fff; } .hud .hud-val { fill: var(--text-2); font: 600 10.5px var(--mono); } .hud .hud-val.pk { fill: #fff; }
+  .hud .aim-l { stroke: rgba(255,255,255,.35); stroke-width: 1; stroke-dasharray: 3 3; } .hud .aim-p { fill: #fff; stroke: var(--c); stroke-width: 2; filter: drop-shadow(0 0 6px var(--c)); }
+  html.hide-nums .dial-num, html.hide-nums .hud text, html.hide-nums .hud-stat b, html.hide-nums .readout em { filter: blur(6px); }
+  .more-posts { margin: 12px auto 2px; display: block; }
 </style>
 </head>
 <body>
@@ -1086,17 +1206,19 @@
   <div id="alerts"></div>
 
   <section id="mixer-sec"><h2>Channels · tap one to solo</h2><div class="card mx" id="mixer"></div></section>
-  <section id="growth-sec"><h2 id="growth-h">Growth</h2><div class="card" id="growth"></div></section>
-  <section id="week-sec"><h2>This week · vs. the week before</h2><div class="card" id="week"></div></section>
   <section id="takeoff-sec"><h2>Taking off now · last 24 h</h2><div class="mx-take" id="takeoff"></div></section>
+  <section id="now-sec" hidden><h2>Your posts right now · last hour</h2><div class="card now" id="now"></div></section>
+  <section id="week-sec"><h2>This week · vs. the week before</h2><div class="card" id="week"></div></section>
+  <section id="hud-sec"><h2 id="hud-h">Followers per hour</h2><div class="mx-chart-h hud-ctl" id="hud-ctl"></div><p class="muted hud-note" id="hud-note"></p><div class="hudg" id="hudg"></div></section>
+  <section id="videos-sec"><h2>Latest posts</h2><div class="card videos" id="videos"></div></section>
   <section id="goals-sec"><h2>Goals</h2><div class="card" id="goals"></div></section>
 
   <div class="mx-fold" id="fold">
     <details data-fold="trophies"><summary><span class="ic" aria-hidden="true">🏆</span><span class="tx"><b id="fold-trophies">Trophy case</b><small id="fold-trophies-sub"></small></span><span class="ch" aria-hidden="true">›</span></summary><div id="hud"></div></details>
+    <details data-fold="growth"><summary><span class="ic" aria-hidden="true">📈</span><span class="tx"><b>Followers growth</b><small>All your followers over time, or new per day</small></span><span class="ch" aria-hidden="true">›</span></summary><section id="growth-sec"><h2 id="growth-h">Growth</h2><div class="card" id="growth"></div></section></details>
     <details data-fold="coach"><summary><span class="ic" aria-hidden="true">🧭</span><span class="tx"><b>Coach · what to do next</b><small>Next steps from your numbers</small></span><span class="ch" aria-hidden="true">›</span></summary><section id="coach-sec"><h2>Coach · what to do next</h2><div class="card" id="coach"></div></section></details>
     <details data-fold="autopsy"><summary><span class="ic" aria-hidden="true">🧪</span><span class="tx"><b>Alfred's analysis</b><small>Why posts go viral, and what could go viral next</small></span><span class="ch" aria-hidden="true">›</span></summary><section id="autopsy-sec"><h2>Alfred's analysis · what goes viral</h2><div class="card" id="autopsy"></div></section></details>
     <details data-fold="when"><summary><span class="ic" aria-hidden="true">🕓</span><span class="tx"><b>When to post</b><small>The best slots, from research and your own results</small></span><span class="ch" aria-hidden="true">›</span></summary><section id="when-sec"><h2>When to post</h2><div class="card" id="when"></div></section></details>
-    <details data-fold="posts"><summary><span class="ic" aria-hidden="true">📼</span><span class="tx"><b>Latest posts</b><small id="fold-posts-sub"></small></span><span class="ch" aria-hidden="true">›</span></summary><section id="videos-sec"><h2>Latest posts</h2><div class="card videos" id="videos"></div></section></details>
   </div>
   </div>
 
@@ -1607,33 +1729,65 @@ function postRow(v, i) {
   r.addEventListener("click", () => openVideoStats(v));
   return r;
 }
+// The dial of a channel: 48 ticks over 270°, lit by its meter (slow · normal · taking off), the ratio in the middle
+function dialHUD(m) {
+  const g = sv("svg", { viewBox: "0 0 100 100", class: "dial", "aria-hidden": "true" }), N = 48, lit = Math.round(m.lv / 12 * N);
+  const pol = (a, r) => [50 + r * Math.cos(a), 50 + r * Math.sin(a)], A0 = Math.PI * 0.75, A1 = Math.PI * 2.25;
+  const arc = (r, a0, a1) => { const [x0, y0] = pol(a0, r), [x1, y1] = pol(a1, r); return `M${x0.toFixed(2)} ${y0.toFixed(2)} A${r} ${r} 0 ${a1 - a0 > Math.PI ? 1 : 0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`; };
+  g.append(sv("circle", { cx: 50, cy: 50, r: 47, class: "dial-bg" }), sv("path", { d: arc(46, A0, A1), class: "dial-rim" }));
+  if (lit) g.append(sv("path", { d: arc(46, A0, A0 + (A1 - A0) * lit / N), class: "dial-fill" }));
+  for (let k = 0; k < N; k++) {
+    const a = A0 + (A1 - A0) * (k + 0.5) / N, [x1, y1] = pol(a, k % 4 ? 35 : 33), [x2, y2] = pol(a, 40);
+    g.append(sv("line", { x1: x1.toFixed(2), y1: y1.toFixed(2), x2: x2.toFixed(2), y2: y2.toFixed(2), class: "tk" + (k < lit ? " on " + (k < N / 3 ? "lo" : k < 2 * N / 3 ? "md" : "hi") : "") }));
+  }
+  g.append(sv("circle", { cx: 50, cy: 50, r: 27, class: "dial-core" }));
+  const v = sv("text", { x: 50, y: 52, class: "dial-num", "text-anchor": "middle" }); v.textContent = m.x == null ? "—" : m.x.toFixed(1) + "×";
+  const u = sv("text", { x: 50, y: 64, class: "dial-et", "text-anchor": "middle" }); u.textContent = m.x == null ? "no data" : "normal";
+  g.append(v, u);
+  return g;
+}
+// Views a channel has: the channel's own counter (YouTube), or the sum of its tracked posts (TikTok). Null when the platform gives none.
+function chanViews(c) {
+  const h = (D.history[c.id] || []).filter(p => p.views != null).sort((a, b) => a.t - b.t);
+  if (h.length) return h[h.length - 1].views;
+  const vids = (D.videos?.[c.id] || []).filter(v => v.views != null);
+  return vids.length ? vids.reduce((a, v) => a + v.views, 0) : null;
+}
 function drawMixer() {
   const box = $("mixer"); box.classList.toggle("solo", !!SOLO);
   const lasts = D.channels.map(c => series(c.id)).filter(p => p.length);
   const total = lasts.reduce((a, p) => a + p[p.length - 1].followers, 0);
   const sum = ms => { const v = lasts.map(p => change(p, ms)); return v.some(x => x == null) ? null : v.reduce((a, b) => a + b, 0); };
-  const top = el("div", "mx-top"), left = el("div"), big = el("div", "big num", compact(total)); big.title = exactFmt(total);
-  left.append(el("div", "label", "Total followers · all channels"), big);
-  const chips = el("div", "chips"); chips.append(chip("24 h", sum(DAY)), chip("7 days", sum(7 * DAY)), chip("30 days", sum(30 * DAY)));
-  top.append(left, chips);
-  const grid = el("div", "mx-chs");
+  // Left: the master number and what it gained
+  const left = el("div", "mx-master"), big = el("div", "big num", compact(total)); big.title = exactFmt(total);
+  left.append(el("div", "label", "Followers · all channels"), big);
+  const up = el("div", "mx-up");
+  for (const [ms, txt] of [[HOUR, " in the last hour"], [DAY, " in 24 hours"]]) { const v = sum(ms); if (v == null) continue; const sp = el("span"); sp.append(deltaEl(v, "b"), txt); up.append(sp); }
+  if (up.children.length) left.append(up);
+  const chips = el("div", "chips"); chips.append(chip("7 days", sum(7 * DAY)), chip("30 days", sum(30 * DAY))); left.append(chips);
+  const views = D.channels.map(chanViews).filter(v => v != null);
+  if (views.length) { const vv = el("div", "mx-views"); vv.append(el("b", "num", compact(views.reduce((a, b) => a + b, 0))), " views on " + (views.length === D.channels.length ? "all channels" : views.length === 1 ? "1 channel" : views.length + " channels")); left.append(vv); }
+  // Right: one dial per channel, joined by a line
+  const deck = el("div", "mx-deck"), grid = el("div", "mx-dials"); grid.setAttribute("role", "group"); grid.setAttribute("aria-label", "Channels: tap one to see only it");
   for (const c of D.channels) {
-    const pts = series(c.id), last = pts[pts.length - 1], m = meterLevel(pts);
-    const b = el("button", "mx-ch"); b.type = "button"; b.style.setProperty("--c", colorOf(c.id));
+    const pts = series(c.id), last = pts[pts.length - 1], m = meterLevel(pts), vw = chanViews(c);
+    const b = el("button", "mx-dial"); b.type = "button"; b.style.setProperty("--c", colorOf(c.id));
     b.setAttribute("aria-pressed", String(SOLO === c.id));
-    b.title = SOLO === c.id ? "Show all channels" : "Show only " + c.name;
-    const nm = el("div", "nm"), sw = el("span", "swatch"); sw.style.background = colorOf(c.id); nm.append(sw, el("span", null, plat(c.platform).label));
-    const val = el("div", "v num", last ? compact(last.followers) : "—"); if (last) val.title = exactFmt(last.followers);
-    const d = el("div", "d"); d.append(deltaEl(change(pts, DAY)), el("span", null, "24 h"));
-    const mt = el("div", "mx-meter"); mt.setAttribute("aria-hidden", "true");
-    for (let i = 0; i < 12; i++) { const k = el("i", i < m.lv ? "on" + (i >= 9 ? " hot" : "") : ""); k.style.setProperty("--k", i); mt.append(k); }
-    const lv = el("div", "lv"); lv.append(m.x == null ? "—" : Object.assign(el("b"), { textContent: m.x.toFixed(1) + "×" }), " normal");
-    lv.title = "Followers in the last 24 h compared with an average day over the last 30 days";
-    b.append(nm, val, d, mt, lv);
+    b.title = SOLO === c.id ? "Show all channels" : "Show only " + c.name + " · followers in the last 24 h against an average day of the last 30";
+    const ring = el("div", "ring"); ring.append(dialHUD(m));
+    b.append(el("span", "tab", plat(c.platform).label), ring, el("b", "v num", last ? compact(last.followers) : "—"), el("small", "u", plat(c.platform).unit));
+    const d = el("div", "d"); d.append(deltaEl(change(pts, DAY)), el("span", null, "24 h")); b.append(d);
+    if (last && total) b.append(el("small", "pc num", (last.followers / total * 100).toFixed(last.followers / total < .1 ? 1 : 0) + " %"));
+    if (vw != null) b.append(el("small", "vw num", compact(vw) + " views"));
     b.addEventListener("click", () => setSolo(c.id));
     grid.append(b);
   }
-  box.replaceChildren(top, grid);
+  const leg = el("div", "mx-legend");
+  for (const [k, txt] of [["lo", "Slower than usual"], ["md", "Normal"], ["hi", "Taking off (×2 or more)"]]) { const sp = el("span"); sp.append(el("i", k), txt); leg.append(sp); }
+  leg.append(el("span", "solo-hint", "Tap a channel to solo it"));
+  deck.append(grid, leg);
+  const top = el("div", "mx-console"); top.append(left, deck);
+  box.replaceChildren(top);
   const c = SOLO && D.channels.find(x => x.id === SOLO); if (!c) return;
   const pts = series(c.id), last = pts[pts.length - 1];
   const p = el("div", "mx-solo"); p.style.setProperty("--c", colorOf(c.id));
@@ -1643,11 +1797,167 @@ function drawMixer() {
   const res = el("div", "mx-res"), dat = (k, node) => { const s = el("div"); s.append(el("span", null, k), node); res.append(s); };
   dat(cap(plat(c.platform).unit), el("b", "num", last ? compact(last.followers) : "—"));
   dat("Last 24 h", deltaEl(change(pts, DAY), "b"));
-  dat("Total views", el("b", "num", last?.views != null ? compact(last.views) : "—"));
+  dat("Total views", el("b", "num", chanViews(c) != null ? compact(chanViews(c)) : "—"));
   p.append(h, res);
   const rows = videoRows().filter(v => v.channel.id === c.id && v.views != null).sort((a, b) => b.views - a.views).slice(0, 5);
   if (rows.length) { p.append(el("div", "mx-k", "Top posts")); rows.forEach((v, i) => p.append(postRow(v, i))); }
   box.append(p);
+}
+// ───────── Your posts right now: what each one got in the last hour ─────────
+function drawNow() {
+  const ids = homeChannels().map(c => c.id), rows = [];
+  for (const v of videoRows()) {
+    if (!ids.includes(v.channel.id) || v.views == null) continue;
+    const h = (v.hist || []).filter(x => x.views != null).sort((a, b) => a.t - b.t), last = h[h.length - 1];
+    if (!last || D.generatedAt - last.t > 2 * HOUR) continue;
+    const then = valueAt(h, last.t - HOUR); if (!then || last.t - then.t > 2 * HOUR || last.t === then.t) continue;
+    const g = (last.views - then.views) * HOUR / (last.t - then.t); if (g > 0) rows.push({ v, g });
+  }
+  rows.sort((a, b) => b.g - a.g);
+  $("now-sec").hidden = !rows.length;
+  const box = $("now"); box.replaceChildren();
+  rows.slice(0, 6).forEach(({ v, g }, i) => {
+    const r = el("button", "now-row"); r.type = "button"; r.title = "Full stats for this post"; r.style.setProperty("--c", colorOf(v.channel.id));
+    const th = el("span", "now-th"); if (v.thumb) { const img = el("img"); img.alt = ""; img.loading = "lazy"; img.referrerPolicy = "no-referrer"; img.src = v.thumb; img.addEventListener("error", () => img.remove(), { once: true }); th.append(img); }
+    const tx = el("span", "now-t"); tx.append(el("b", null, v.title), el("small", null, plat(v.channel.platform).label + " · " + compact(v.views) + " views"));
+    r.append(el("span", "now-n num", String(i + 1)), th, tx, el("b", "now-g num", "+" + compact(Math.round(g))));
+    r.addEventListener("click", () => openVideoStats(v)); box.append(r);
+  });
+}
+// ───────── Per hour / per day for every channel: futuristic HUD charts (followers on all channels, views where the platform gives them) ─────────
+const HUDC = new Map();
+function hourMap(c, key) {
+  const k = c.id + "|" + key + "|" + D.generatedAt; if (HUDC.has(k)) return HUDC.get(k);
+  const map = new Map(), cov = new Set(), add = (h, x) => map.set(h, (map.get(h) || 0) + x);
+  const cover = (a, b) => { for (let h = Math.floor(a / HOUR); h <= Math.floor((b - 1) / HOUR); h++) cov.add(h); };
+  const fromPts = (pts, f) => { for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i]; if (b.t - a.t > 3 * DAY || b.t <= a.t) continue; cover(a.t, b.t); spread(a.t, b.t, f(a, b), add); } };
+  if (key === "followers") fromPts(series(c.id), (a, b) => b.followers - a.followers);
+  else {
+    const h = (D.history[c.id] || []).filter(p => p.views != null).sort((a, b) => a.t - b.t);
+    if (h.length >= 2) fromPts(h, (a, b) => Math.max(0, b.views - a.views));
+    else {
+      let first = Infinity;
+      for (const v of D.videos?.[c.id] || []) { const hs = (v.hist || []).filter(x => x.views != null); if (hs.length) first = Math.min(first, ...hs.map(x => x.t)); postGains(v, (hr, kk, x) => { if (kk === "views") add(hr, x); }); }
+      if (first < Infinity) cover(first, D.generatedAt);
+    }
+  }
+  const out = { map, cov, has: cov.size > 0 };
+  HUDC.set(k, out); if (HUDC.size > 40) HUDC.delete(HUDC.keys().next().value);
+  return out;
+}
+const hasViews = c => (D.history[c.id] || []).filter(p => p.views != null).length >= 2 || (D.videos?.[c.id] || []).some(v => (v.hist || []).filter(x => x.views != null).length >= 2);
+function hudCols(c, key, range) {
+  const { map, cov } = hourMap(c, key), gen = D.generatedAt, H1 = Math.floor((gen - 1) / HOUR);
+  if (range === "24") return Array.from({ length: 24 }, (_, i) => {
+    const h = H1 - 23 + i, v = cov.has(h) ? Math.round(map.get(h) || 0) : null;
+    return { v, parcial: h === H1, t: h * HOUR, etq: fmtDate(h * HOUR, { hour: "numeric" }), tip: fmtDate(h * HOUR, { weekday: "short", hour: "numeric" }) + " – " + fmtDate((h + 1) * HOUR, { hour: "numeric" }) + (h === H1 ? " (so far)" : "") };
+  });
+  const days = new Map(), first = cov.size ? Math.min(...cov) : H1, from = range === "7" ? H1 - 7 * 24 : Math.max(first, H1 - 90 * 24);
+  for (let h = from; h <= H1; h++) { const k = dayKey(h * HOUR); let o = days.get(k); if (!o) days.set(k, o = { t: h * HOUR, v: 0, any: false }); if (cov.has(h)) { o.any = true; o.v += map.get(h) || 0; } }
+  let list = [...days.values()]; if (range === "7") list = list.slice(-7);
+  else if (list.length > 2 && dayKey((from - 1) * HOUR) === dayKey(from * HOUR)) list = list.slice(1); // first day only partly recorded
+  const today = dayKey(gen);
+  return list.map(o => ({ v: o.any ? Math.round(o.v) : null, parcial: dayKey(o.t) === today, t: o.t,
+    etq: range === "7" ? fmtDate(o.t, { weekday: "short" }) + " " + fmtDate(o.t, { day: "numeric" }) : shortDate(o.t),
+    tip: fmtDate(o.t, { weekday: "long", month: "short", day: "numeric" }) + (dayKey(o.t) === today ? " (so far)" : "") }));
+}
+let HUD_ID = 0;
+function hudSvg(W, cols, color, unit) {
+  const caps = cols.length <= 14, H = caps ? 186 : 176, m = { l: 42, r: 10, t: caps ? 28 : 24, b: 22 };
+  const plotH = H - m.t - m.b, n = cols.length, band = (W - m.l - m.r) / n, id = "hud" + (++HUD_ID);
+  const vals = cols.filter(c => c.v != null).map(c => c.v), vmax = Math.max(1, ...vals), vmin = Math.min(0, ...vals);
+  const Y = v => m.t + plotH * (1 - (v - vmin) / (vmax - vmin || 1)), y0 = Y(0), X = i => m.l + band * (i + 0.5);
+  const s = sv("svg", { width: W, height: H, class: "hud " + (caps ? "caps" : "curve"), role: "img", "aria-label": unit + (caps ? " per day" : " per hour") });
+  s.style.setProperty("--c", color);
+  const defs = sv("defs"), gr = sv("linearGradient", { id: id + "g", x1: 0, y1: 0, x2: 0, y2: 1 });
+  for (const [o, op] of [[0, caps ? .95 : .55], [1, caps ? .22 : 0]]) { const st = sv("stop", { offset: o }); st.style.stopColor = color; st.style.stopOpacity = op; gr.append(st); }
+  defs.append(gr); s.append(defs);
+  const ticks = vmin < 0 ? [vmax, 0, vmin] : [vmax, vmax / 2, 0];
+  for (const v of ticks) { s.append(sv("line", { x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v), class: "hud-g" + (v === 0 ? " base" : "") })); const tx = sv("text", { x: m.l - 8, y: Y(v) + 4, "text-anchor": "end", class: "hud-ax" }); tx.textContent = compact(Math.round(v)); s.append(tx); }
+  const step = Math.max(1, Math.round(n / 8));
+  for (let i = 0; i <= n; i += step) s.append(sv("line", { x1: m.l + band * i, x2: m.l + band * i, y1: m.t, y2: m.t + plotH, class: "hud-g v" }));
+  const e = 8, x1 = m.l - 4, x2 = W - m.r + 4, ya = m.t - 8, yb = m.t + plotH + 4;
+  s.append(sv("path", { class: "hud-corner", d: `M${x1} ${ya + e}V${ya}H${x1 + e}M${x2 - e} ${ya}H${x2}V${ya + e}M${x1} ${yb - e}V${yb}H${x1 + e}M${x2 - e} ${yb}H${x2}V${yb - e}` }));
+  const peak = cols.reduce((a, c, i) => c.v != null && !c.parcial && (a < 0 || c.v > cols[a].v) ? i : a, -1);
+  if (caps) {
+    const w = Math.max(8, Math.min(26, band * 0.46));
+    cols.forEach((c, i) => {
+      const x = X(i) - w / 2; s.append(sv("rect", { x, y: m.t, width: w, height: plotH, rx: w / 2, class: "cap-tube" }));
+      if (c.v == null) return;
+      const top = Math.min(Y(c.v), y0 - w * 0.5), h = Math.max(w * 0.5, y0 - top - 1.5);
+      s.append(sv("rect", { x: x + 2.5, y: y0 - h, width: w - 5, height: h, rx: (w - 5) / 2, fill: `url(#${id}g)`, class: "cap-fill" + (c.parcial ? " part" : "") }), sv("rect", { x: x + 2.5, y: y0 - h, width: w - 5, height: 3, rx: 1.5, class: "cap-top" }));
+      const t = sv("text", { x: X(i), y: m.t - 8, "text-anchor": "middle", class: "hud-val" + (i === peak ? " pk" : "") }); t.textContent = compact(c.v); s.append(t);
+    });
+  } else {
+    const runs = []; let r = [];
+    cols.forEach((c, i) => { if (c.v == null) { if (r.length) runs.push(r); r = []; } else r.push([X(i), Y(c.v)]); }); if (r.length) runs.push(r);
+    for (const pts of runs) {
+      let d = `M${pts[0][0].toFixed(1)} ${pts[0][1].toFixed(1)}`;
+      for (let k = 1; k < pts.length; k++) { const p0 = pts[k - 2] || pts[k - 1], p1 = pts[k - 1], p2 = pts[k], p3 = pts[k + 1] || p2; d += `C${(p1[0] + (p2[0] - p0[0]) / 6).toFixed(1)} ${(p1[1] + (p2[1] - p0[1]) / 6).toFixed(1)} ${(p2[0] - (p3[0] - p1[0]) / 6).toFixed(1)} ${(p2[1] - (p3[1] - p1[1]) / 6).toFixed(1)} ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`; }
+      if (pts.length > 1) s.append(sv("path", { d: d + `L${pts[pts.length - 1][0].toFixed(1)} ${y0.toFixed(1)}L${pts[0][0].toFixed(1)} ${y0.toFixed(1)}Z`, fill: `url(#${id}g)` }));
+      s.append(sv("path", { d, class: "curve-echo", transform: "translate(0 5)" }), sv("path", { d, class: "curve-line" }));
+      for (const q of pts) s.append(sv("circle", { cx: q[0], cy: q[1], r: 1.8, class: "curve-pt" }));
+    }
+  }
+  const real = cols.filter(c => c.v != null && !c.parcial);
+  if (real.length >= 2) { const avg = real.reduce((a, c) => a + c.v, 0) / real.length; s.append(sv("line", { x1: m.l, x2: W - m.r, y1: Y(avg), y2: Y(avg), class: "hud-avg" })); }
+  if (peak >= 0 && !caps && cols[peak].v > 0) {
+    const px = X(peak), py = Y(cols[peak].v), txt = compact(cols[peak].v), w = txt.length * 6.6 + 14, lx = Math.min(W - m.r - w, Math.max(m.l, px - w / 2)), ly = Math.max(1, py - 26);
+    s.append(sv("circle", { cx: px, cy: py, r: 6, class: "pk-ring" }), sv("circle", { cx: px, cy: py, r: 2.6, class: "pk-dot" }), sv("line", { x1: px, x2: px, y1: py - 6, y2: ly + 15, class: "pk-guide" }), sv("rect", { x: lx, y: ly, width: w, height: 15, rx: 3, class: "pk-tag" }));
+    const tt = sv("text", { x: lx + w / 2, y: ly + 11, "text-anchor": "middle", class: "pk-txt" }); tt.textContent = txt; s.append(tt);
+  }
+  const every = caps ? 1 : n <= 24 ? (W < 420 ? 8 : 4) : Math.ceil(n / (W < 420 ? 3 : 6));
+  cols.forEach((c, i) => {
+    if (i % every && i !== n - 1) return; if (!caps && i !== n - 1 && n - 1 - i < every / 2) return;
+    const tx = sv("text", { x: !caps && i === 0 ? m.l : !caps && i === n - 1 ? W - m.r : X(i), y: H - 6, "text-anchor": !caps && i === 0 ? "start" : !caps && i === n - 1 ? "end" : "middle", class: "hud-ax" }); tx.textContent = c.etq; s.append(tx);
+  });
+  const aim = sv("g", { visibility: "hidden" }), aL = sv("line", { y1: m.t, y2: m.t + plotH, class: "aim-l" }), aP = sv("circle", { r: 4.5, class: "aim-p" }); aim.append(aL, aP); s.append(aim);
+  cols.forEach((c, i) => {
+    const hit = sv("rect", { x: m.l + band * i, y: 0, width: band, height: H, fill: "transparent" });
+    const on = () => { const yy = c.v == null ? y0 : Y(c.v); aL.setAttribute("x1", X(i)); aL.setAttribute("x2", X(i)); aP.setAttribute("cx", X(i)); aP.setAttribute("cy", yy); aim.setAttribute("visibility", "visible");
+      const b = s.getBoundingClientRect(); showTip(b.left + X(i), b.top + yy, c.tip, c.v == null ? "no data" : (unit === "followers" && c.v > 0 ? "+" : "") + exactFmt(c.v) + " " + (unit === "followers" ? "followers" : "views")); };
+    hit.addEventListener("pointerenter", on); hit.addEventListener("pointermove", on); hit.addEventListener("pointerdown", on);
+    hit.addEventListener("pointerleave", () => { aim.setAttribute("visibility", "hidden"); hideTip(); });
+    s.append(hit);
+  });
+  return s;
+}
+function hudStats(cols, unit, when) {
+  const real = cols.filter(c => c.v != null && !c.parcial); if (real.length < 2) return null;
+  const lo = real.reduce((a, c) => c.v < a.v ? c : a), hi = real.reduce((a, c) => c.v > a.v ? c : a), avg = real.reduce((a, c) => a + c.v, 0) / real.length;
+  const box = el("div", "hud-stats");
+  for (const [t, c, v, k] of [["Lowest", lo, lo.v, "lo"], ["Average", null, avg, "md"], ["Highest", hi, hi.v, "hi"]]) {
+    const d = el("div", "hud-stat " + k), bar = el("span", "hud-bar"); bar.style.setProperty("--p", String(hi.v > 0 ? Math.max(0.03, Math.min(1, v / hi.v)) : 0));
+    const b = el("b", "num", (unit === "followers" && v > 0 ? "+" : "") + compact(Math.round(v))); b.title = exactFmt(v);
+    d.append(el("small", null, t), b, bar, el("span", "w", c ? when(c) : "per " + (cols.length <= 24 && cols[0] && cols[1] && cols[1].t - cols[0].t < DAY ? "hour" : "day")));
+    box.append(d);
+  }
+  return box;
+}
+function drawHudCharts() {
+  const range = PREF.hudRange || "24", key = PREF.hudMetric || "followers";
+  const ctl = $("hud-ctl"), mseg = el("div", "seg"), rseg = el("div", "seg");
+  mseg.setAttribute("role", "group"); mseg.setAttribute("aria-label", "What to chart"); rseg.setAttribute("role", "group"); rseg.setAttribute("aria-label", "Time range");
+  for (const [k, l] of [["followers", "Followers"], ["views", "Views"]]) { const b = el("button", null, l); b.setAttribute("aria-pressed", String(key === k)); b.addEventListener("click", () => { PREF.hudMetric = k; savePrefs(); drawHudCharts(); }); mseg.append(b); }
+  for (const [k, l] of [["24", "24 h"], ["7", "7 days"], ["all", "All"]]) { const b = el("button", null, l); b.setAttribute("aria-pressed", String(range === k)); b.addEventListener("click", () => { PREF.hudRange = k; savePrefs(); drawHudCharts(); }); rseg.append(b); }
+  ctl.replaceChildren(mseg, rseg);
+  const what = key === "followers" ? "Followers" : "Views";
+  $("hud-h").textContent = what + (range === "24" ? " per hour" : " per day") + (SOLO ? " · " + plat(D.channels.find(c => c.id === SOLO).platform).label : " · all channels");
+  $("hud-note").textContent = range === "24" ? "Each point is one hour of the last 24. Tap the chart to see the number." : "Days in your time zone. The faint one is today, so far.";
+  const box = $("hudg"); box.replaceChildren();
+  for (const c of homeChannels()) {
+    const color = colorOf(c.id), card = el("div", "card hudc"); card.style.setProperty("--c", color);
+    const head = el("div", "hudc-h"); head.append(el("span", "tab", plat(c.platform).label));
+    if (key === "views" && !hasViews(c)) { card.append(head, el("div", "empty", plat(c.platform).label + " doesn't share view counts with this connection. Switch to Followers to see it.")); box.append(card); continue; }
+    const cols = hudCols(c, key, range), real = cols.filter(x => x.v != null);
+    if (real.length) { const tot = real.reduce((a, x) => a + x.v, 0), sm = el("span", "hudc-sum"); sm.append(el("b", "num", (key === "followers" && tot > 0 ? "+" : "") + compact(tot)), range === "24" ? " in 24 h" : range === "7" ? " in 7 days" : " in " + real.length + " days"); head.append(sm); }
+    card.append(head);
+    if (real.length < 3) { card.append(el("div", "empty", "Not enough snapshots yet — it fills in by itself with every update.")); box.append(card); continue; }
+    const st = hudStats(cols, key, x => range === "24" ? "at " + fmtDate(x.t, { hour: "numeric" }) : shortDate(x.t)); if (st) card.append(st);
+    const ch = el("div", "chart hud-chart");
+    ch._draw = () => { const w = Math.floor(ch.clientWidth); if (w && w !== ch._w) { ch._w = w; ch.replaceChildren(hudSvg(w, cols, color, key)); } };
+    sized.observe(ch); card.append(ch); box.append(card);
+  }
 }
 function drawGrowth() {
   const c = SOLO && D.channels.find(x => x.id === SOLO), color = c ? colorOf(c.id) : "var(--vi)";
@@ -1684,7 +1994,7 @@ function drawFold() {
   $("fold-trophies").textContent = `Trophy case · ${g.won}/${g.total}`;
   $("fold-trophies-sub").textContent = next ? `Closest: ${next.name} ${Math.round(next.pct * 100)}%` : "All unlocked";
   const ids = homeChannels().map(c => c.id), n = videoRows().filter(v => ids.includes(v.channel.id)).length;
-  $("fold-posts-sub").textContent = `${n} post${n === 1 ? "" : "s"}${SOLO ? " on " + plat(D.channels.find(c => c.id === SOLO).platform).label : ""} · sort by views, 24 h, vs. typical`;
+  if ($("fold-posts-sub")) $("fold-posts-sub").textContent = `${n} post${n === 1 ? "" : "s"}${SOLO ? " on " + plat(D.channels.find(c => c.id === SOLO).platform).label : ""} · sort by views, 24 h, vs. typical`;
   for (const d of $("fold").querySelectorAll("details")) {
     const body = d.querySelector("section");
     d.hidden = !!body?.hidden;
@@ -1692,7 +2002,7 @@ function drawFold() {
     if (!d.dataset.wired) { d.dataset.wired = "1"; d.addEventListener("toggle", () => { PREF.fold = { ...(PREF.fold || {}), [d.dataset.fold]: d.open }; savePrefs(); }); }
   }
 }
-function drawHome() { drawMixer(); drawGrowth(); drawWeek(); drawTakeoff(); drawGoals(); drawVideos(); drawFold(); }
+function drawHome() { drawMixer(); drawTakeoff(); drawNow(); drawWeek(); drawHudCharts(); drawVideos(); drawGoals(); drawGrowth(); drawFold(); }
 
 function drawGoals() {
   const goals = (D.goals || []).filter(g => homeChannels().some(c => c.id === g.channel)), mon = monetizeCard();
@@ -1723,6 +2033,7 @@ function drawGoals() {
 
 // ───────── Videos ─────────
 const VSORT = { key: "published", dir: -1 };
+let VMORE = false;
 const median = a => { const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length ? (s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2) : 0; };
 function videoRows() {
   const rows = [];
@@ -1761,7 +2072,7 @@ function drawVideos() {
   }
   const thead = el("thead"); thead.append(hr); t.append(thead);
   const tb = el("tbody");
-  for (const v of rows.slice(0, 40)) {
+  for (const v of rows.slice(0, VMORE ? 40 : 10)) {
     const tr = el("tr"), td = el("td"), vid = el("div", "vid"), img = el("img"), txt = el("div");
     img.alt = ""; img.loading = "lazy"; img.referrerPolicy = "no-referrer";
     if (v.thumb) img.src = v.thumb; else img.src = "icon.svg";
@@ -1780,6 +2091,7 @@ function drawVideos() {
   }
   t.append(tb);
   $("videos").replaceChildren(t);
+  if (rows.length > 10) { const m = el("button", "btn more-posts", VMORE ? "Show fewer" : `Show all posts (${Math.min(40, rows.length)})`); m.type = "button"; m.addEventListener("click", () => { VMORE = !VMORE; drawVideos(); }); $("videos").append(m); }
 }
 
 // The AI's face: an evil purple phantom — a wisp of shadow with a smoky horn-curl, a ragged tail,
@@ -2446,7 +2758,9 @@ function drawVoiceLab() {
   }
 })();
 let litCard = null;
-function pointerFx(e) {
+let FX_EV = null, FX_RAF = 0;
+function pointerFx(e) { FX_EV = e; if (!FX_RAF) FX_RAF = requestAnimationFrame(() => { FX_RAF = 0; pointerFx2(FX_EV); }); }
+function pointerFx2(e) {
   const c = e.target.closest?.(".card, .item, .tr");
   if (c) { const r = c.getBoundingClientRect(); c.style.setProperty("--mx", e.clientX - r.left + "px"); c.style.setProperty("--my", e.clientY - r.top + "px");
     if (c.classList.contains("card") && e.pointerType === "mouse" && r.height < 700) { c.classList.add("tilt"); c.style.setProperty("--ry", ((e.clientX - r.left) / r.width - .5) * 5 + "deg"); c.style.setProperty("--rx", (.5 - (e.clientY - r.top) / r.height) * 5 + "deg"); } }
@@ -2454,7 +2768,7 @@ function pointerFx(e) {
   // Alfred looks at you
   const w = document.getElementById("buddy-who"), r = w?.getBoundingClientRect();
   if (r && r.width) { const dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2), d = Math.hypot(dx, dy) || 1;
-    document.documentElement.style.setProperty("--lx", (dx / d * 2.4).toFixed(2) + "px"); document.documentElement.style.setProperty("--ly", (dy / d * 1.6).toFixed(2) + "px"); }
+    const bud = document.getElementById("buddy"); bud?.style.setProperty("--lx", (dx / d * 2.4).toFixed(2) + "px"); bud?.style.setProperty("--ly", (dy / d * 1.6).toFixed(2) + "px"); }
 }
 addEventListener("pointerout", e => { const c = e.target.closest?.(".card.tilt"); if (c && !c.contains(e.relatedTarget)) c.classList.remove("tilt"); }, { passive: true });
 addEventListener("pointermove", pointerFx, { passive: true }); addEventListener("pointerdown", pointerFx, { passive: true });
@@ -3237,6 +3551,8 @@ function coreLine() {
   if (best) parts.push(`It's prime time on ${SLOTS[best].label}: post now.`);
   else if (nx) parts.push(`Next prime slot: ${DAYN[nx.getDay()]} ${nx.getHours() % 12 || 12} ${nx.getHours() < 12 ? "AM" : "PM"}.`);
   if (CORE.gpu && CORE.gpu.online) parts.push("Your Mac's GPU is online.");
+  const gain = D.channels.reduce((a, c) => a + (change(series(c.id), DAY) || 0), 0);
+  if (gain > 0) parts.push(`+${compact(gain)} followers in 24 h.`);
   return parts.join(" ");
 }
 function typeOut(node, text) {
@@ -3271,20 +3587,23 @@ function drawCore() {
     if (dot !== undefined) b.append(el("span", "dot" + (dot ? "" : " off")));
     b.append(String(value)); a.append(sm, b); return a;
   };
-  const gpu = CORE.gpu, gpuOn = !!gpu?.online, nx = nextSlot("youtube"), best = bestNow();
+  const gpu = CORE.gpu, gpuOn = !!gpu?.online, mins = Math.max(0, Math.round((Date.now() - D.generatedAt) / 6e4)), every = D.updateEveryMinutes || 60;
   const L = el("div", "core-side l"), R = el("div", "core-side r");
+  const sub = (a, txt) => { if (txt) a.append(el("em", null, txt)); return a; };
   L.append(
-    ro("Systems", D.studio?.url ? "Online" : "Offline", "#settings", !!D.studio?.url),
-    ro("Mac GPU · 3D", gpuOn ? (gpu.busy ? "Rendering" : "Online") : "Offline", "#hub", gpuOn),
-    ro("Render queue", queue.length ? `${queue.length} in line` : "Empty", "#hub"));
-  R.append(
-    ro("Trophies", `${g.won} / ${g.total}`, "#home"),
-    ro("Followers", compact(g.followers), "#home"),
-    ro(best ? "Post now" : "Next prime slot", best ? SLOTS[best].label : nx ? `${DAYN[nx.getDay()]} ${nx.getHours() % 12 || 12}${nx.getHours() < 12 ? "AM" : "PM"}` : "—", "#home", best ? true : undefined));
+    sub(ro(aiNameText(), D.studio?.url ? "Online" : "Offline", "#studio", !!D.studio?.url), D.studio?.url ? "Claude on your Mac" : "Connect it in Settings"),
+    sub(ro("Systems", mins <= every * 2 + 10 ? "Online" : "Behind", null, mins <= every * 2 + 10), "Updated " + (mins < 90 ? mins + " min" : Math.round(mins / 60) + " h") + " ago"),
+    sub(ro("Mac GPU · 3D", gpuOn ? (gpu.busy ? "Rendering" : "Online") : "Offline", "#hub", gpuOn), gpuOn ? gpu.device || null : null),
+    sub(ro("Render queue", queue.length ? `${queue.length} in line` : "Empty", "#hub"), queue.length ? queue.map(v => v.title || v.topic || "").filter(Boolean).slice(0, 2).join(" · ") || null : "Nothing waiting"));
+  for (const c of D.channels.slice(0, 4)) {
+    const pts = series(c.id), last = pts[pts.length - 1], d = change(pts, DAY);
+    const a = ro(plat(c.platform).label + " · " + (c.platform === "youtube" ? "subs" : "followers"), last ? compact(last.followers) : "—", "#home");
+    a.classList.add("ch"); a.style.setProperty("--c", colorOf(c.id));
+    a.addEventListener("click", e => { e.preventDefault(); setSolo(c.id); $("mixer-sec")?.scrollIntoView({ behavior: "smooth", block: "start" }); });
+    R.append(sub(a, d == null ? null : (d >= 0 ? "+" : "") + compact(d) + " in 24 h"));
+  }
   const say = el("div", "core-say"); say.setAttribute("role", "status");
-  const wave = el("div", "wave"); wave.setAttribute("aria-hidden", "true");
-  for (let i = 0; i < 36; i++) { const b = el("i"); b.style.setProperty("--k", i); b.style.setProperty("--h", (0.25 + 0.75 * Math.abs(Math.sin(i * 1.7) * Math.cos(i * .45))).toFixed(2)); wave.append(b); }
-  box.replaceChildren(L, ring, R, wave, say);
+  box.replaceChildren(L, ring, R, say);
   typeOut(say, coreLine());
   if (!CORE.gpuAt || Date.now() - CORE.gpuAt > 30e3) loadGpu().then(() => { if (CORE.gpu !== gpu) drawCore(); });
 }
