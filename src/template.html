@@ -1165,6 +1165,76 @@
     .p2-grid { grid-template-columns: minmax(0, 1fr); }
     .p2-right { order: 2; } .p2-left .p2-acts { order: 3; }
   }
+  /* Video Hub like Atomic Studio: big title, the studio card (who, Mac, filters, steps line), cards pink = your turn, blue = working */
+  .vh-top { margin: 6px 0 14px; }
+  .vh-title { margin: 0; font-size: clamp(30px, 4.4vw, 42px); font-weight: 800; letter-spacing: -.02em; line-height: 1.1; }
+  .vh-sub { margin: 6px 0 0; max-width: 520px; font-size: 13px; color: var(--text-2); }
+  .vh-mando { display: grid; gap: 12px; padding: 14px 16px 12px; }
+  .vh-who { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; }
+  .vh-who strong { font-size: 16px; } .vh-who .note { font-size: 12px; }
+  .vh-gpu { font: 700 10.5px var(--mono); letter-spacing: .12em; padding: 4px 10px; border-radius: 999px; white-space: nowrap; border: 1px solid; }
+  .vh-gpu.on { color: var(--up); border-color: color-mix(in srgb, var(--up) 45%, transparent); background: color-mix(in srgb, var(--up) 10%, transparent); }
+  .vh-gpu.busy { color: var(--cy); border-color: rgba(94,231,255,.45); background: rgba(94,231,255,.08); }
+  .vh-gpu.off { color: var(--text-2); border-color: var(--edge); }
+  .vh-mac { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--text); flex-wrap: wrap; }
+  .vh-mac .dot.ok { background: var(--cy); box-shadow: 0 0 8px var(--cy); } .vh-mac .dot.off { background: #555; }
+  .vh-test { padding: 2px 10px; min-height: 0; font-size: 11.5px; border-radius: 999px; }
+  .vh-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .vh-chip { display: inline-flex; align-items: center; gap: 7px; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--edge); background: rgba(0,0,0,.25); font-size: 12.5px; font-weight: 600; cursor: pointer; }
+  .vh-chip b { font-size: 11px; min-width: 18px; padding: 0 5px; border-radius: 999px; background: rgba(255,255,255,.1); text-align: center; }
+  .vh-chip.on { border-color: var(--mg); background: rgba(255,95,210,.14); }
+  .vh-track { position: relative; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); padding: 2px 0 0; }
+  .vh-track::before { content: ""; position: absolute; left: 6%; right: 6%; top: 17px; height: 2px; background: linear-gradient(90deg, rgba(255,95,210,.55), rgba(94,231,255,.55)); opacity: .6; }
+  .vh-node { position: relative; display: grid; justify-items: center; gap: 4px; background: none; border: 0; padding: 0; cursor: pointer; color: var(--text-2); }
+  .vh-dot { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 800; color: var(--text-2); background: #120d24; border: 2px solid rgba(255,255,255,.18); }
+  .vh-node.you .vh-dot { color: #fff; border-color: var(--mg); box-shadow: 0 0 12px rgba(255,95,210,.5); }
+  .vh-node.work .vh-dot { color: #fff; border-color: var(--cy); box-shadow: 0 0 12px rgba(94,231,255,.5); }
+  .vh-node.on .vh-dot { outline: 3px solid rgba(255,255,255,.35); outline-offset: 2px; }
+  .vh-lbl { font-size: 11px; }
+  .vh-make { margin-top: 12px; }
+  .vh-make > summary { display: flex; align-items: center; gap: 10px; cursor: pointer; list-style: none; }
+  .vh-make > summary::-webkit-details-marker { display: none; }
+  .vh-make > summary .note { margin-left: auto; font-size: 12px; }
+  .vh-plus { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; background: linear-gradient(135deg, #b47bff, #ff5fd2); color: #fff; font-weight: 800; }
+  .vh-make[open] > summary { margin-bottom: 10px; }
+  .vh-sec { margin-top: 18px; }
+  #view-hub h2.vh-h { font-family: inherit; font-size: 14px; font-weight: 700; margin: 0 0 8px; letter-spacing: 0; text-transform: none; color: var(--text); }
+  #view-hub h2.vh-h::before, #view-hub h2.vh-h::after { display: none; }
+  .vh-list { gap: 10px; }
+  .vh-card { border-radius: 14px; border: 1px solid var(--edge); background: rgba(16, 11, 34, .7); padding: 12px 14px; }
+  .vh-card.proj { border-left-width: 1px; }
+  .vh-card.you { border-color: rgba(255,95,210,.55); background: linear-gradient(180deg, rgba(255,95,210,.11), rgba(16,11,34,.7)); }
+  .vh-card.work { border-color: rgba(94,231,255,.5); background: linear-gradient(180deg, rgba(94,231,255,.08), rgba(16,11,34,.7)); }
+  .vh-card.you .dot { background: var(--mg); } .vh-card.work .dot { background: var(--cy); }
+  .vh-card.work .stages span.now { background: var(--cy); box-shadow: 0 0 10px rgba(94,231,255,.6); }
+  .vh-card .stages.five { grid-template-columns: repeat(5, 1fr); }
+  .vh-card .status { font-size: 12.5px; display: flex; align-items: center; gap: 7px; }
+  .vh-name { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; font-weight: 700; }
+  .vh-badge { font-size: 10.5px; font-weight: 700; padding: 1px 8px; border-radius: 999px; white-space: nowrap; }
+  .vh-badge.you { background: var(--mg); color: #1a0716; } .vh-badge.work { color: var(--cy); border: 1px solid rgba(94,231,255,.5); background: rgba(94,231,255,.08); }
+  .vh-pbar { height: 4px; margin: 2px 0; } .vh-pbar span { background: linear-gradient(90deg, #5ee7ff, #9b6bff); }
+  .vh-card .item-top > .note { white-space: nowrap; flex: none; }
+  .vh-foot { font-size: 11.5px; color: var(--cy); }
+  .vh-card.ready { grid-template-columns: 64px 1fr; }
+  .vh-card.ready .thumb { width: 64px; }
+  .vh-empty { padding: 14px; border: 1px dashed var(--edge); border-radius: 14px; color: var(--text-2); font-size: 13px; text-align: center; }
+  .vh-idea { display: flex; gap: 8px; margin-top: 18px; }
+  .vh-idea input { flex: 1; min-width: 0; border-radius: 999px; padding-left: 14px; }
+  .vh-idea .btn { border-radius: 999px; padding-inline: 18px; }
+  .vh-opts { margin-top: 6px; font-size: 12.5px; color: var(--text-2); }
+  .vh-opts > summary { cursor: pointer; padding: 2px 4px; }
+  .vh-opts .form { margin-top: 8px; }
+  .vh-more { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .vh-tile { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--edge); background: rgba(16,11,34,.6); color: var(--text); text-decoration: none; }
+  .vh-tile:hover { border-color: rgba(255,95,210,.5); }
+  .vh-tile b { display: block; font-size: 13.5px; } .vh-tile small { display: block; font-size: 11.5px; color: var(--text-2); }
+  .vh-ic { width: 34px; height: 34px; flex: none; border-radius: 10px; display: grid; place-items: center; background: rgba(255,95,210,.12); border: 1px solid rgba(255,95,210,.35); font-size: 15px; }
+  @media (max-width: 760px) {
+    .vh-who { grid-template-columns: auto minmax(0, 1fr); } .vh-gpu { grid-column: 1 / -1; justify-self: start; }
+    .vh-track { grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: 10px; } .vh-track::before { display: none; }
+    .vh-more { grid-template-columns: minmax(0, 1fr); }
+    .vh-make > summary .note { display: none; }
+  }
 </style>
 </head>
 <body>
@@ -1309,9 +1379,15 @@
     <div class="card studio-off needs-studio" hidden></div>
     <div class="has-studio">
       <div id="hub-list-view">
-        <div class="row"><h2 class="grow-0">Video Hub</h2><div class="note">Your videos from idea to published. Pink means it waits for you; the AI does its part when you move to the next step.</div></div>
-        <section class="card form" id="av">
-          <div class="row" id="av-head"></div>
+        <header class="vh-top"><h1 class="vh-title">Video Hub</h1><p class="vh-sub">Your videos, from the idea to publishing. Pink is waiting for your OK; blue is Claude or your Mac working.</p></header>
+        <section class="card vh-mando" id="vh-mando">
+          <div class="vh-who" id="av-head"></div>
+          <div class="vh-mac" id="vh-mac"></div>
+          <div class="vh-chips" id="vh-chips" role="group" aria-label="Show"></div>
+          <div class="vh-track" id="vh-track" role="group" aria-label="Steps"></div>
+        </section>
+        <details class="card form vh-make" id="av">
+          <summary><span class="vh-plus" aria-hidden="true">＋</span><strong>Make a video</strong><span class="note">👾 Pixel or 🧊 3D · up to 10 min</span></summary>
           <ol class="wiz-steps" id="av-steps"><li data-s="1">Idea</li><li data-s="2">Script</li><li data-s="3">Make it</li></ol>
           <div class="wiz" id="av-s1">
             <input type="text" id="av-topic" placeholder="What's the video about? e.g. What if a building was 2 km tall?" aria-label="Video topic">
@@ -1350,13 +1426,13 @@
             <div class="row"><button class="btn grow-0" id="av-back2">← Back</button><div class="note" id="av-sum"></div><button class="btn primary" id="av-go">Make it</button></div>
           </div>
           <div class="err" id="av-err" role="alert"></div>
-          <div class="list" id="av-list"></div>
-        </section>
-        <section><h2>In progress</h2><div class="list" id="hub-active"></div></section>
-        <details class="card" id="hub-new">
-          <summary><strong>＋ New video</strong></summary>
+        </details>
+        <section class="vh-sec"><h2 class="vh-h" id="vh-active-h">In progress</h2><div class="list vh-list" id="hub-active"></div></section>
+        <section class="vh-sec"><h2 class="vh-h">Ready and published</h2><div class="list vh-list" id="hub-done"></div></section>
+        <div class="vh-idea"><input type="text" id="hn-title" placeholder="Ideas for the next one" aria-label="Idea for the next video"><button class="btn primary grow-0" id="hn-create">Add</button></div>
+        <details class="vh-opts" id="hub-new">
+          <summary>Options: platform, length, date and notes</summary>
           <div class="form">
-            <input type="text" id="hn-title" placeholder="Video title or idea" aria-label="Video title">
             <div class="row">
               <select id="hn-platform" aria-label="Platform"><option value="youtube">YouTube video</option><option value="youtube shorts">YouTube Short</option><option value="tiktok">TikTok</option><option value="instagram reels">Instagram Reel</option><option value="facebook">Facebook</option></select>
               <select id="hn-length" aria-label="Length"><option>30-60 seconds</option><option>1-3 minutes</option><option selected>8-10 minutes</option><option>15-20 minutes</option></select>
@@ -1364,11 +1440,11 @@
               <input type="date" id="hn-due" aria-label="Publish date (optional)">
             </div>
             <textarea id="hn-notes" rows="2" placeholder="Notes: angle, points to cover, who it's for (optional)" aria-label="Notes"></textarea>
-            <div class="row"><div class="note">Starts at the Idea step.</div><button class="btn primary" id="hn-create">Add video</button></div>
-            <div class="err" id="hn-err" role="alert"></div>
+            <div class="note">Starts at the Idea step: you write the script with Alfred, record, edit and post it.</div>
           </div>
         </details>
-        <section><h2>Published</h2><div class="list" id="hub-done"></div></section>
+        <div class="err" id="hn-err" role="alert"></div>
+        <section class="vh-sec"><h2 class="vh-h">More from the studio</h2><div class="vh-more" id="vh-more"></div></section>
       </div>
       <div id="hub-project" hidden>
         <div class="row"><button class="btn grow-0" id="hp-back">← Video Hub</button><span class="note" id="hp-meta"></span></div>
@@ -2405,7 +2481,7 @@ function drawIdeas() {
     });
     del.addEventListener("click", () => api("/ideas/" + i.id, "DELETE").then(r => { ST.ideas = r.ideas; drawIdeas(); }).catch(e => { $("idea-err").textContent = e.message; }));
     const vid = el("button", "btn grow-0", "Make a video");
-    vid.addEventListener("click", () => { location.hash = "#hub"; $("hub-new").open = true; $("hn-title").value = i.title; $("hn-notes").value = i.notes || ""; $("hn-title").dataset.idea = i.id; $("hn-title").focus(); });
+    vid.addEventListener("click", () => { location.hash = "#hub"; $("hub-new").open = !!i.notes; $("hn-title").value = i.title; $("hn-notes").value = i.notes || ""; $("hn-title").dataset.idea = i.id; $("hn-title").focus(); });
     if (i.status !== "project") acts.append(vid);
     acts.append(write, del); it.append(acts); box.append(it);
   }
@@ -2877,29 +2953,109 @@ function stageBar(stage) {
   return bar;
 }
 function projectCard(pr) {
-  const st = STAGES[pr.stage][0], it = el("div", "item proj" + (st === "done" ? " finished" : "")), top = el("div", "item-top");
-  const open = el("button", "link", pr.title); open.addEventListener("click", () => openProject(pr.id));
-  top.append(open, el("span", "note", pr.due ? "Due " + pr.due : "No date"));
-  const status = el("div", "status"); status.append(el("span", "dot" + (st === "done" ? " ok" : "")), WAITING[st]);
+  const st = STAGES[pr.stage][0], fin = st === "done", it = el("div", "item proj vh-card " + (fin ? "finished" : "you")), top = el("div", "item-top");
+  const name = el("div", "vh-name"), open = el("button", "link", pr.title); open.addEventListener("click", () => openProject(pr.id));
+  name.append(open); if (!fin) name.append(el("span", "vh-badge you", "Your turn"));
+  top.append(name, el("span", "note", pr.due ? "Due " + pr.due : "No date"));
+  const status = el("div", "status"); status.append(el("span", "dot" + (fin ? " ok" : "")), WAITING[st]);
   it.append(top, stageBar(pr.stage), status);
-  if (st !== "done") { const b = el("button", "btn primary grow-0", st === "idea" ? "Start" : "Open"); b.addEventListener("click", () => openProject(pr.id)); const r = el("div", "row"); r.append(b); it.append(r); }
+  if (!fin) { const b = el("button", "btn primary grow-0", st === "idea" ? "Start" : "Open"); b.addEventListener("click", () => openProject(pr.id)); const r = el("div", "row"); r.append(b); it.append(r); }
   return it;
+}
+// One line of steps for both kinds of video: the AI ones (idea → script → shots → render) and the ones you film (record → edit → thumbnail → publish)
+const TRACK = [["idea", "Idea"], ["script", "Script"], ["shots", "Shots"], ["render", "Render"], ["record", "Record"], ["edit", "Edit"], ["thumbnail", "Thumb"], ["publish", "Publish"]];
+const HUBF = { who: "all", stage: null };
+function hubItems() {
+  const out = [];
+  for (const pr of HUB.projects || []) { const st = STAGES[pr.stage][0]; if (st !== "done") out.push({ pr, stage: st, who: "you" }); }
+  for (const v of AV.list || []) {
+    if (v.status === "done") continue;
+    out.push({ v, stage: v.status === "planning" ? "shots" : "render", who: v.status === "failed" ? "you" : v.status === "planning" ? "claude" : "render" });
+  }
+  return out;
+}
+function vhRunCard(v) {
+  const failed = v.status === "failed", planning = v.status === "planning", macOn = !!CORE?.gpu?.online;
+  const it = el("div", "item vh-card " + (failed ? "you" : "work")), top = el("div", "item-top"), name = el("div", "vh-name");
+  const pct = Math.round(v.pct || 0), look = v.look === "3d" ? "🧊 3D Pro" : "👾 Pixel Pro";
+  name.append(el("strong", null, v.title || v.topic),
+    el("span", "vh-badge " + (failed ? "you" : "work"), failed ? "Your turn" : planning ? "● Claude" : v.status === "queued" ? (v.look === "3d" ? "● GPU queued" : "● In line") : `● ${v.look === "3d" ? "GPU" : "Cloud"} ${pct} %`));
+  top.append(name, el("span", "note", `${look}${v.seconds ? " · " + (v.seconds >= 60 ? Math.round(v.seconds / 6) / 10 + " min" : v.seconds + " s") : ""}`));
+  const now = planning ? 2 : 3, bar = el("div", "stages five");
+  for (let i = 0; i < 5; i++) bar.append(el("span", i < now ? "done" : i === now ? "now" : ""));
+  const status = el("div", "status");
+  status.append(el("span", "dot"), failed ? "Didn't work: " + (v.error || "unknown error")
+    : planning ? (macOn ? `Shots: ${v.step || "Claude is planning the shots on your Mac"}` : "Shots: waiting for your Mac, Claude plans them as soon as it's on")
+    : v.status === "queued" ? `Render: in line since ${ago(v.t)}, ${v.look === "3d" ? "your Mac renders it next" : "the cloud checks for new orders every few minutes"}` : `Render: ${v.step || "working"} · ${pct} %`);
+  it.append(top, bar, status);
+  if (!failed && v.status !== "queued") { const pb = el("div", "bar vh-pbar"), f = el("span"); f.style.width = Math.max(3, pct) + "%"; pb.append(f); it.append(pb); }
+  const row = el("div", "row");
+  if (failed) {
+    const again = el("button", "btn primary grow-0", "Try again"), del = el("button", "btn danger grow-0", "Delete");
+    again.addEventListener("click", () => busy(again, null, async () => { await api(`/videos/${v.id}/retry`, "POST", {}); await loadVideos(); }));
+    del.addEventListener("click", () => busy(del, null, async () => { await api("/videos/" + v.id, "DELETE"); await loadVideos(); }));
+    row.append(again, del);
+  } else {
+    if (v.status === "queued" || planning) { const del = el("button", "btn grow-0", "Cancel"); del.addEventListener("click", () => busy(del, null, async () => { await api("/videos/" + v.id, "DELETE"); await loadVideos(); })); row.append(del); }
+    row.append(el("span", "vh-foot", "It updates by itself while you're here"));
+  }
+  it.append(row);
+  return it;
+}
+function drawHubHead() {
+  const gpu = CORE?.gpu, on = !!gpu?.online, list = AV.list || [];
+  const r3d = list.find(v => v.look === "3d" && v.status === "working");
+  const who = el("div"), pill = el("span", "vh-gpu " + (on ? (gpu.busy || r3d ? "busy" : "on") : "off"),
+    on ? (r3d ? `● GPU · RENDERING ${Math.round(r3d.pct || 0)} %` : gpu.busy ? "● GPU · BUSY" : "● GPU · ONLINE") : "○ GPU · OFFLINE");
+  who.append(el("strong", null, `${aiNameText()}'s studio`), el("div", "note", "Claude writes and plans on your Mac; 👾 Pixel renders in the cloud and 🧊 3D on your Mac's GPU."));
+  $("av-head").replaceChildren(virusAvatar(44), who, pill);
+  const mac = $("vh-mac"), test = el("button", "btn grow-0 vh-test", "Test");
+  test.title = "Check your Mac again";
+  test.addEventListener("click", () => busy(test, null, async () => { CORE.gpuAt = 0; await loadGpu(); drawHub(); }));
+  mac.replaceChildren(el("span", "dot " + (on ? "ok" : "off")), on ? `Your Mac is ${gpu.busy || r3d ? "working" : "online"}${gpu.device ? " · " + gpu.device : ""}` : "Your Mac is off: Claude and 3D wait for it", test);
+}
+function drawHub() {
+  if (!$("av-head")) return;
+  drawHubHead();
+  const items = hubItems(), act = $("hub-active"), done = $("hub-done");
+  // filter chips
+  const n = k => items.filter(x => k === "all" || x.who === k).length, chips = $("vh-chips");
+  chips.replaceChildren(...[["all", "All"], ["you", "Your turn"], ["claude", "Claude working"], ["render", "Rendering"]].map(([k, t]) => {
+    const b = el("button", "vh-chip " + k + (HUBF.who === k ? " on" : "")); b.append(t, el("b", null, String(n(k))));
+    b.setAttribute("aria-pressed", String(HUBF.who === k)); b.addEventListener("click", () => { HUBF.who = k; HUBF.stage = null; drawHub(); }); return b;
+  }));
+  // the steps line: how many videos sit on each step; tap one to see only those
+  const track = $("vh-track");
+  track.replaceChildren(...TRACK.map(([k, t]) => {
+    const here = items.filter(x => x.stage === k), b = el("button", "vh-node" + (here.length ? (here.some(x => x.who === "you") ? " you" : " work") : "") + (HUBF.stage === k ? " on" : ""));
+    b.append(el("span", "vh-dot num", String(here.length)), el("span", "vh-lbl", t));
+    b.title = `${t}: ${here.length}`; b.addEventListener("click", () => { HUBF.stage = HUBF.stage === k ? null : k; HUBF.who = "all"; drawHub(); }); return b;
+  }));
+  const shown = items.filter(x => (HUBF.who === "all" || x.who === HUBF.who) && (!HUBF.stage || x.stage === HUBF.stage));
+  const order = { you: 0, render: 1, claude: 2 };
+  shown.sort((a, b) => order[a.who] - order[b.who]);
+  act.replaceChildren(...shown.map(x => x.pr ? projectCard(x.pr) : vhRunCard(x.v)));
+  $("vh-active-h").textContent = HUBF.stage ? `In progress · ${TRACK.find(t => t[0] === HUBF.stage)[1]}` : HUBF.who !== "all" ? `In progress · ${{ you: "Your turn", claude: "Claude working", render: "Rendering" }[HUBF.who]}` : "In progress";
+  if (!act.children.length) act.append(el("div", "vh-empty", items.length ? "Nothing here with this filter." : "Nothing in progress. Make a video above, or add an idea below."));
+  const ready = (AV.list || []).filter(v => v.status === "done").sort((a, b) => (b.done || 0) - (a.done || 0)).map(videoCard);
+  const pub = (HUB.projects || []).filter(pr => STAGES[pr.stage][0] === "done").map(projectCard);
+  done.replaceChildren(...ready, ...pub);
+  if (!done.children.length) done.append(el("div", "vh-empty", "Nothing finished yet."));
+  // more from the studio
+  const tile = (ic, t, sub, href) => { const a = Object.assign(el("a", "vh-tile"), { href }); const tx = el("div"); tx.append(el("b", null, t), el("small", null, sub)); const icn = el("span", "vh-ic"); icn.append(ic); a.append(icn, tx); return a; };
+  const posts = Object.values(D?.videos || {}).reduce((n, l) => n + (l?.length || 0), 0);
+  $("vh-more").replaceChildren(tile("▶", "Your posts", posts ? `${posts} posts measured` : "Views, likes and comments", "#analytics"), tile("💡", "Trending and ideas", "What's taking off in your niche", "#trending"),
+    tile("🗓️", "When to post", "Your best hours on each network", "#analytics"), tile(virusAvatar(22), "Ask " + aiNameText(), "Titles, hooks and scripts", "#studio"));
 }
 async function loadHub() {
   try { HUB.projects = (await api("/projects")).projects; } catch (e) { HUB.projects = []; $("hn-err").textContent = e.message; }
   drawHub();
 }
-function drawHub() {
-  const act = $("hub-active"), done = $("hub-done"); act.replaceChildren(); done.replaceChildren();
-  const ps = HUB.projects || [];
-  for (const pr of ps) (STAGES[pr.stage][0] === "done" ? done : act).append(projectCard(pr));
-  if (!act.children.length) act.append(el("div", "note", "Nothing in progress. Add a video below, or turn an idea from the AI tab into a video."));
-  if (!done.children.length) done.append(el("div", "note", "Nothing published yet."));
-}
+$("hn-title").addEventListener("keydown", e => { if (e.key === "Enter") $("hn-create").click(); });
 $("hn-create").addEventListener("click", () => busy($("hn-create"), $("hn-err"), async () => {
-  const title = $("hn-title").value.trim(); if (!title) { $("hn-err").textContent = "Write a title first."; return; }
+  const title = $("hn-title").value.trim(); if (!title) { $("hn-err").textContent = "Write the idea first."; $("hn-title").focus(); return; }
   const r = await api("/projects", "POST", { title, platform: $("hn-platform").value, length: $("hn-length").value, language: $("hn-lang").value, due: $("hn-due").value.trim() || null, notes: $("hn-notes").value, ideaId: $("hn-title").dataset.idea || null });
-  $("hn-title").value = ""; $("hn-notes").value = ""; $("hn-due").value = ""; delete $("hn-title").dataset.idea; $("hub-new").open = false;
+  $("hn-title").value = ""; $("hn-notes").value = ""; $("hn-due").value = ""; delete $("hn-title").dataset.idea; $("hub-new").open = false; $("hn-err").textContent = "";
   await loadHub(); openProject(r.project.id);
 }));
 // ───────── AI videos: order one, the cloud makes it, watch/download it here ─────────
@@ -2917,7 +3073,7 @@ async function loadVideos() {
   if (AV.list.some(v => ["queued", "working", "planning"].includes(v.status))) AV.timer = setTimeout(() => { if (location.hash === "#hub") loadVideos(); }, 20000);
 }
 function videoCard(v) {
-  const it = el("div", "item aivid"), th = el("div", "thumb"), info = el("div");
+  const it = el("div", "item aivid vh-card ready"), th = el("div", "thumb"), info = el("div");
   th.append(virusAvatar(48, v.status === "done" ? "" : "thinking"));
   info.append(el("strong", null, v.title || v.topic));
   if (v.status === "done") {
@@ -2936,8 +3092,11 @@ function videoCard(v) {
     const kitB = el("button", "btn grow-0", v.kit ? "🏷️ Post kit" : "🏷️ Titles & captions"), thB = el("button", "btn grow-0", "🖼️ Thumbnail");
     kitB.addEventListener("click", () => openKit(v, it, kitB)); thB.addEventListener("click", () => openThumb(v, it));
     if (mp3) thB.hidden = true;
-    row.append(play, dl, kitB, thB, again, copyBtn(`${v.title}\n\n${v.caption || ""}`, "Copy caption"), copyBtn(v.script || "", "Copy script"), del);
-    info.append(row);
+    const more = el("button", "btn grow-0", "More ▾"), row2 = el("div", "row"); row2.hidden = true;
+    more.setAttribute("aria-expanded", "false");
+    more.addEventListener("click", () => { row2.hidden = !row2.hidden; more.setAttribute("aria-expanded", String(!row2.hidden)); more.textContent = row2.hidden ? "More ▾" : "Less ▴"; });
+    row.append(play, dl, kitB, more); row2.append(thB, again, copyBtn(`${v.title}\n\n${v.caption || ""}`, "Copy caption"), copyBtn(v.script || "", "Copy script"), del);
+    info.append(row, row2);
   } else if (v.status === "failed") {
     info.append(el("div", "err", "Didn't work: " + (v.error || "unknown error")));
     const row = el("div", "row"), again = el("button", "btn grow-0", "Try again"), del = el("button", "btn danger grow-0", "Delete");
@@ -2954,12 +3113,7 @@ function videoCard(v) {
   it.append(th, info);
   return it;
 }
-function drawVideos2() {
-  const head = $("av-head"), who = el("div");
-  who.append(el("strong", null, `${aiNameText()}'s video studio`), el("div", "note", "Claude writes the script and plans the shots on your Mac (your Claude subscription). Then 👾 Pixel Pro renders in the cloud and 🧊 3D Pro on your Mac's GPU."));
-  head.replaceChildren(virusAvatar(44), who);
-  const list = $("av-list"); list.replaceChildren(...(AV.list || []).map(videoCard));
-}
+function drawVideos2() { drawHub(); }
 // ── The 3-step video maker: idea → script (editable) → make it (video+voice / video / voice) ──
 const AVD_KEY = "av-draft";
 const AVD = Object.assign({ step: 1, seconds: 45, title: "", caption: "", scenes: [], mode: "video+voice", voice: "mark", look: "pixel", captions: true, music: false }, JSON.parse(localStorage.getItem(AVD_KEY) || "{}"));
@@ -2967,6 +3121,7 @@ const avSave = () => localStorage.setItem(AVD_KEY, JSON.stringify(AVD));
 const avWords = () => AVD.scenes.reduce((n, x) => n + (x.say.match(/\S+/g) || []).length, 0);
 function avStep(n) {
   AVD.step = n; avSave();
+  if (n > 1) $("av").open = true;
   for (const i of [1, 2, 3]) $("av-s" + i).hidden = i !== n;
   for (const li of $("av-steps").children) { const k = +li.dataset.s; li.className = k === n ? "on" : k < n ? "done" : ""; }
   if (n === 2) drawScenes();
@@ -3085,7 +3240,7 @@ $("av-go").addEventListener("click", () => busy($("av-go"), $("av-err"), async (
 function avReuse(v) {
   const scenes = v.scenes?.length ? v.scenes : (v.script || "").split(/\n\n+/).filter(Boolean).map(say => ({ say, image: "" }));
   Object.assign(AVD, { topic: v.topic, title: v.title || v.topic, caption: v.caption || "", scenes: scenes.map(x => ({ ...x })), seconds: v.seconds || AVD.seconds, style: v.style, tone: v.tone });
-  avStep(2); $("av").scrollIntoView({ behavior: "smooth" });
+  avStep(2); ($("av").open = true, $("av")).scrollIntoView({ behavior: "smooth" });
 }
 avSec(AVD.seconds); avStep(AVD.scenes.length ? AVD.step : 1);
 async function openProject(id) {
@@ -4528,7 +4683,7 @@ function avInspire(v) {
   $("av-topic").value = v.title;
   $("av-notes").value = `Inspired by a Spanish Short that is doing well: "${v.title}" (${compact(v.views)} views, ${v.url}). Make an ORIGINAL English video on the same idea: a new hook, our own true facts and our own structure. Don't translate it word for word.`;
   AVD.step = 1; avSave(); location.hash = "#hub";
-  setTimeout(() => { avStep(1); $("av").scrollIntoView({ behavior: "smooth" }); $("av-topic").focus(); }, 300);
+  setTimeout(() => { avStep(1); ($("av").open = true, $("av")).scrollIntoView({ behavior: "smooth" }); $("av-topic").focus(); }, 300);
 }
 
 // ───────── Publishing kit: scored titles + texts for every platform ─────────
@@ -4640,7 +4795,7 @@ function makeFromBet(b) {
     avSec(Math.max(15, Math.min(90, Math.round((+b.seconds || 45) / 5) * 5)));
     $("av-topic").value = b.title ? `${b.title}: ${b.idea || ""}` : b.idea || "";
     $("av-notes").value = [b.hook && `Hook (first line): ${b.hook}`, b.why && `Why it can go viral: ${b.why}`].filter(Boolean).join("\n");
-    avStep(1); avSummary(); $("av").scrollIntoView({ behavior: "smooth", block: "start" }); $("av-topic").focus();
+    avStep(1); avSummary(); ($("av").open = true, $("av")).scrollIntoView({ behavior: "smooth", block: "start" }); $("av-topic").focus();
   }, 250);
 }
 function betCards(bets) {
