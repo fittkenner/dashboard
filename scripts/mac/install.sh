@@ -50,15 +50,20 @@ if [ ! -f "$HOME_DIR/token" ]; then
   chmod 600 "$HOME_DIR/token"; unset PW
 fi
 
+# The helper starts in the background, without your Terminal setup (nvm, .zshrc…): remember exactly where node is
+NODE_BIN="$(command -v node)"
+NODE_DIR="$(dirname "$NODE_BIN")"
+echo "Using node: $NODE_BIN ($("$NODE_BIN" -v))"
+
 cat > "$HOME_DIR/run.sh" <<RUN
 #!/bin/bash
-export PATH="\$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:\$PATH"
+export PATH="$NODE_DIR:\$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:\$PATH"
 unset ANTHROPIC_API_KEY   # Claude Code uses your subscription, never an API key
 export STUDIO_TOKEN="\$(cat "$HOME_DIR/token")"
 cd "$REPO" && git pull -q --rebase 2>/dev/null || true
 [ -d "\$HOME/alfreds-brain" ] && git -C "\$HOME/alfreds-brain" pull -q --rebase 2>/dev/null || true
 # caffeinate: the Mac doesn't sleep while the helper runs (the screen still turns off)
-exec caffeinate -is node scripts/render.mjs --gpu
+exec caffeinate -is "$NODE_BIN" scripts/render.mjs --gpu
 RUN
 chmod 700 "$HOME_DIR/run.sh"
 
@@ -76,8 +81,11 @@ cat > "$PLIST" <<PL
 </dict></plist>
 PL
 launchctl unload "$PLIST" 2>/dev/null || true
+: > "$HOME_DIR/helper.log"
 launchctl load "$PLIST"
-sleep 3
+sleep 5
+if grep -q "Helper on" "$HOME_DIR/helper.log" 2>/dev/null; then echo "🟢 The helper is running: the app shows MAC ONLINE within a minute."
+else echo "⚠️  The helper didn't start yet. Last lines of its log:"; tail -5 "$HOME_DIR/helper.log" 2>/dev/null; fi
 echo "✅ Done. The helper starts by itself every time you log in."
 echo "   Log: $HOME_DIR/helper.log"
 tail -3 "$HOME_DIR/helper.log" 2>/dev/null || true
