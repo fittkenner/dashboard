@@ -1384,6 +1384,78 @@
   .more-count { display: grid; justify-items: center; line-height: 1; }
   .more-count b { font-size: 26px; font-weight: 900; color: var(--acc); } .more-count small { font-size: 11px; color: var(--text-2); font-weight: 700; margin-top: 3px; }
   .more-note a { color: var(--acc); }
+  /* ═════════ The Atomic Studio look, part 2: Home like Atomic's Inicio ═════════
+     Glass panels with a fine edge (no blur, so scrolling stays light), the core with small grey readouts
+     (channels marked by a colored edge only), the console with corner marks, headings with a diamond. */
+  :root { --glass-a: rgba(17, 12, 32, .74); --edge-a: rgba(255,255,255,.12); --edge-hi-a: color-mix(in srgb, var(--acc) 45%, transparent);
+    --shine-a: 0 0 0 1px rgba(255,255,255,.05) inset, 0 1px 0 rgba(255,255,255,.16) inset, 0 22px 50px -22px rgba(0,0,0,.75);
+    --warm: #ffe2f6; }
+  html { background: var(--ink); }
+  .card, .item, .tr, .core-box { background: linear-gradient(155deg, rgba(255,255,255,.09), rgba(255,255,255,.02) 40%, rgba(255,255,255,.04)), var(--glass-a);
+    border: 1px solid var(--edge-a); box-shadow: var(--shine-a); }
+  @media (hover: hover) { .card:hover, .item:hover, .tr:hover { box-shadow: var(--shine-a); border-color: var(--edge-a); } }
+  #view-stats .card, #view-stats .core-box, #view-stats .wk-fold { border-radius: 22px; }
+  .core-box { padding: 14px 16px 16px; }
+
+  /* Headings: small capitals in warm white with a diamond in the accent color */
+  #view-stats section > h2 { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font: 700 15px/1.3 var(--ui); letter-spacing: .08em; text-transform: uppercase; color: var(--warm); }
+  #view-stats section > h2::before { content: ""; display: block; width: 8px; height: 8px; border-radius: 2px; transform: rotate(45deg); flex: none; background: var(--acc); box-shadow: 0 0 10px var(--acc); }
+  #view-stats section > h2.ult-h > span { margin-right: auto; }
+  .see-all { color: var(--acc); border-color: var(--edge-a); }
+  .see-all:hover { border-color: var(--edge-hi-a); }
+
+  /* The core: ring in the middle, systems on the left, channels on the right (on a phone: ring on top, two columns) */
+  #core { grid-template-columns: minmax(0, 1fr) minmax(130px, 168px) minmax(0, 1fr); gap: 8px 18px; margin: 0 0 12px; }
+  #core .core-side { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; min-width: 0; }
+  .readout { padding: 6px 10px; border-radius: 12px; border: 1px solid var(--edge-a); background: rgba(255,255,255,.025); box-shadow: none; transition: border-color .15s, transform .15s; }
+  .readout::before { display: none !important; }
+  a.readout:hover, a.readout:focus-visible { border-color: var(--edge-hi-a); transform: translateX(3px); }
+  .core-side.r a.readout:hover, .core-side.r a.readout:focus-visible { transform: translateX(-3px); }
+  .readout small { font: 700 9.5px/1.4 var(--ui); letter-spacing: .12em; color: var(--text-2); }
+  .readout b { display: flex; align-items: center; gap: 7px; font: 700 14.5px/1.25 var(--ui); }
+  .readout em { font: 600 11px/1.3 var(--read); color: var(--text-2); }
+  .readout .dot { width: 8px; height: 8px; margin: 0; flex: none; animation: none; }
+  .readout.ch, .readout.ch:hover { background: rgba(255,255,255,.025); border-color: var(--edge-a); border-right: 3px solid var(--c); }
+  .readout.ch small { color: var(--text-2); }
+  .core-side.r .readout { text-align: right; } .core-side.r .readout b { justify-content: flex-end; }
+  .core-ring::before { box-shadow: 0 0 26px rgba(94,231,255,.22), 0 0 50px rgba(155,107,255,.16); }
+  .core-orb { box-shadow: 0 0 24px rgba(94,231,255,.28), inset 0 0 22px rgba(255,255,255,.18), inset 0 -8px 22px rgba(255,95,210,.2); }
+  .core-name { font: 700 10.5px/1 var(--ui); letter-spacing: .3em; color: var(--text-2); text-shadow: none; }
+  .core-say { margin: 2px 0 0; font: 600 13px/1.45 var(--read); color: var(--text-2); text-shadow: none; }
+  .core-say::after { color: var(--acc); }
+  @media (max-width: 760px) {
+    #core { grid-template-columns: 1fr 1fr; gap: 8px; }
+    #core .core-side { grid-template-columns: minmax(0, 1fr); grid-auto-rows: 1fr; align-self: stretch; }
+    .core-ring { grid-column: 1 / -1; grid-row: 1; width: min(150px, 42vw); justify-self: center; margin-bottom: 4px; }
+    .readout { padding: 7px 9px; } .readout small { font-size: 9px; letter-spacing: .1em; } .readout b { font-size: 14.5px; }
+  }
+  .core-box > #brief-sec { border-top: 1px solid var(--edge-a); margin-top: 14px; padding-top: 14px; }
+
+  /* The console: corner marks in the accent color and a light line along the top edge */
+  #mixer.card { position: relative; }
+  #mixer.card::before { content: ""; display: block; position: absolute; inset: 8px; pointer-events: none; border-radius: 16px; z-index: 0;
+    background:
+      linear-gradient(var(--acc), var(--acc)) 0 0 / 16px 2px no-repeat, linear-gradient(var(--acc), var(--acc)) 0 0 / 2px 16px no-repeat,
+      linear-gradient(var(--acc), var(--acc)) 100% 0 / 16px 2px no-repeat, linear-gradient(var(--acc), var(--acc)) 100% 0 / 2px 16px no-repeat,
+      linear-gradient(var(--acc), var(--acc)) 0 100% / 16px 2px no-repeat, linear-gradient(var(--acc), var(--acc)) 0 100% / 2px 16px no-repeat,
+      linear-gradient(var(--acc), var(--acc)) 100% 100% / 16px 2px no-repeat, linear-gradient(var(--acc), var(--acc)) 100% 100% / 2px 16px no-repeat;
+    opacity: .7; filter: drop-shadow(0 0 4px color-mix(in srgb, var(--acc) 70%, transparent)); }
+  #mixer.card::after { content: ""; display: block; position: absolute; left: 22px; right: 22px; top: -1px; height: 1px; pointer-events: none;
+    background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--acc) 90%, #fff), transparent); }
+  .mx-master .big { font-weight: 700; background: linear-gradient(180deg, #fff, #ffc6ee); -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 0 22px color-mix(in srgb, var(--acc) 35%, transparent)); }
+  .mx-deck { border-radius: 12px; background: rgba(4, 3, 10, .5); border-color: rgba(0,0,0,.6); box-shadow: inset 0 2px 6px rgba(0,0,0,.55); }
+
+  /* Your week: a plain fold with a chevron */
+  .wk-fold > summary b { font-size: 17px; }
+  .wk-fold > summary small { font: 600 13px var(--read); }
+
+  /* Followers per hour: dark glass with only a thin line of the channel's color on top */
+  .hudc, [data-brand].hudc { border: 1px solid rgba(255,255,255,.09); box-shadow: var(--shine-a);
+    background: radial-gradient(120% 80% at 50% 0%, rgba(255,255,255,.05), transparent 60%), linear-gradient(180deg, rgba(12, 9, 24, .92), rgba(8, 6, 16, .9)); }
+  .hudc::before { display: block; }
+  .hudg { gap: 14px; }
+
 </style>
 </head>
 <body>
