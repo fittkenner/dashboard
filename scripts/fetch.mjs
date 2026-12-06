@@ -36,17 +36,21 @@ async function youtube(ch) {
   if (!c) throw new Error("channel not found: check youtubeHandle in config.json");
   const list = await getJSON(`${YT}/playlistItems?part=contentDetails&maxResults=25&playlistId=${c.contentDetails.relatedPlaylists.uploads}&key=${key}`);
   const ids = list.items.map(i => i.contentDetails.videoId).join(",");
-  const vids = ids ? (await getJSON(`${YT}/videos?part=snippet,statistics&id=${ids}&key=${key}`)).items : [];
+  const vids = ids ? (await getJSON(`${YT}/videos?part=snippet,statistics,contentDetails&id=${ids}&key=${key}`)).items : [];
   return {
     url: `https://www.youtube.com/channel/${c.id}`,
     snapshot: { t: now, followers: +c.statistics.subscriberCount || 0, views: +c.statistics.viewCount || 0, posts: +c.statistics.videoCount || 0 },
     posts: vids.map(v => ({
       id: v.id, title: v.snippet.title, published: Date.parse(v.snippet.publishedAt),
       thumb: v.snippet.thumbnails?.medium?.url || `https://i.ytimg.com/vi/${v.id}/mqdefault.jpg`, url: `https://www.youtube.com/watch?v=${v.id}`,
-      views: +v.statistics.viewCount || 0, likes: +v.statistics.likeCount || 0, comments: +v.statistics.commentCount || 0
+      views: +v.statistics.viewCount || 0, likes: +v.statistics.likeCount || 0, comments: +v.statistics.commentCount || 0,
+      duration: isoSecs(v.contentDetails?.duration), description: String(v.snippet.description || "").slice(0, 500), tags: (v.snippet.tags || []).slice(0, 15)
     }))
   };
 }
+
+// "PT1M5S" → 65
+function isoSecs(d) { const m = /PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/.exec(d || ""); return m ? (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0) : null; }
 
 // ───────── TikTok (Display API, OAuth) ─────────
 // The access token lasts about a day, so every run trades the refresh token for a new one; TikTok can hand

@@ -1,7 +1,7 @@
 {
   "title": "Rat Society",
   "timezone": "America/Los_Angeles",
-  "updateEveryMinutes": 60,
+  "updateEveryMinutes": 20,
   "channels": [
     {
       "id": "youtube",
