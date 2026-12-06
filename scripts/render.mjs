@@ -271,13 +271,24 @@ if (process.argv.includes("--check")) {
 // Runs with the Claude subscription you signed in with (`claude` in Terminal), never an API key. It starts in your
 // alfreds-brain folder when it's there, so CLAUDE.md and the channel skills are loaded.
 const BRAIN_DIR = process.env.BRAIN_DIR || [path.join(homedir(), "alfreds-brain")].find(d => existsSync(d)) || process.cwd();
-function claudeCode(prompt) {
+// Same models and effort as Atomic Studio's hub: Opus 5.5 on high for everything, Fable 5.2 on high for the hardest part
+// (building the 3D scene and the shot plan), and if Fable isn't available on your plan, Claude carries on with Opus.
+const MODEL = process.env.CLAUDE_CODE_MODEL || "claude-opus-5-5", HARD_MODEL = process.env.CLAUDE_CODE_HARD_MODEL || "claude-fable-5-2";
+const EFFORT = process.env.CLAUDE_CODE_EFFORT || "high";
+// If the helper was started from inside another Claude app, don't inherit its session (Claude Code would fail)
+function cleanEnv() {
+  const env = { ...process.env }; delete env.ANTHROPIC_API_KEY;
+  if (env.CLAUDECODE || env.CLAUDE_CODE_ENTRYPOINT) { for (const k of Object.keys(env)) if (/^CLAUDE/.test(k)) delete env[k]; delete env.ANTHROPIC_BASE_URL; }
+  return env;
+}
+function claudeCode(prompt, { hard = false } = {}) {
   return new Promise((resolve, reject) => {
-    const env = { ...process.env }; delete env.ANTHROPIC_API_KEY;
-    const args = ["-p", "--output-format", "json", "--model", process.env.CLAUDE_CODE_MODEL || "opus", "--allowedTools", "Skill,Read,Glob,Grep"];
+    const env = cleanEnv(), minutes = hard ? 25 : 15;
+    const args = ["-p", "--output-format", "json", "--model", hard ? HARD_MODEL : MODEL, ...(hard ? ["--fallback-model", MODEL] : []), "--effort", EFFORT,
+      "--allowedTools", "Skill,Read,Glob,Grep", "--no-session-persistence", "--strict-mcp-config"];
     const p = spawn(process.env.CLAUDE_BIN || "claude", args, { cwd: BRAIN_DIR, env, stdio: ["pipe", "pipe", "pipe"] });
     let out = "", err = "";
-    const timer = setTimeout(() => { p.kill("SIGTERM"); reject(new Error("Claude took more than 12 minutes")); }, 12 * 60e3);
+    const timer = setTimeout(() => { p.kill("SIGTERM"); reject(new Error(`Claude took more than ${minutes} minutes`)); }, minutes * 60e3);
     p.stdout.on("data", d => { out += d; }); p.stderr.on("data", d => { err = (err + d).slice(-4000); });
     p.on("error", e => { clearTimeout(timer); reject(new Error(e.code === "ENOENT" ? "Claude Code isn't installed on this Mac: run scripts/mac/install.sh again" : e.message)); });
     p.on("close", code => {
@@ -285,7 +296,7 @@ function claudeCode(prompt) {
       let j = null; try { j = JSON.parse(out); } catch {}
       if (j && !j.is_error && j.result) return resolve(String(j.result));
       const msg = String(j?.result || err || out || `exit ${code}`).trim().split("\n").slice(-2).join(" ");
-      reject(new Error(/log ?in|api key|auth|credential/i.test(msg) ? "Claude Code isn't signed in on this Mac: open Terminal, type claude and sign in with your Claude account" : "Claude Code: " + msg.slice(0, 300)));
+      reject(new Error(/unknown option|unrecognized|--effort|--fallback-model/i.test(msg) ? "Claude Code on this Mac is too old for these models: run `claude update` in Terminal" : /log ?in|api key|auth|credential/i.test(msg) ? "Claude Code isn't signed in on this Mac: open Terminal, type claude and sign in with your Claude account" : "Claude Code: " + msg.slice(0, 300)));
     });
     p.stdin.end(prompt);
   });
@@ -294,9 +305,9 @@ async function brainTurn() {
   let task = null;
   try { ({ task } = await api("/brain/next", { method: "POST", body: { device: hostname() } })); } catch { return false; }
   if (!task) return false;
-  console.log(`Claude task ${task.id} (${task.kind})`);
+  console.log(`Claude task ${task.id} (${task.kind}) on ${task.hard ? HARD_MODEL + " (falls back to " + MODEL + ")" : MODEL}, ${EFFORT} effort`);
   try {
-    const text = await claudeCode(task.prompt);
+    const text = await claudeCode(task.prompt, { hard: !!task.hard });
     const r = await api(`/brain/${task.id}/done`, { method: "POST", body: { text } });
     console.log(r.ok ? `Claude task ${task.id} done` : `Claude task ${task.id}: ${r.error} (trying again)`);
   } catch (e) {
@@ -306,6 +317,18 @@ async function brainTurn() {
   return true;
 }
 
+// When the helper's own code changes on GitHub, it restarts while idle (launchd starts it again and run.sh pulls the new code)
+let codeCheck = Date.now();
+function helperOutdated() {
+  if (Date.now() - codeCheck < 10 * 60e3) return false;
+  codeCheck = Date.now();
+  const repo = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
+  try {
+    execFileSync("git", ["fetch", "-q", "origin"], { cwd: repo, timeout: 60e3, stdio: "ignore" });
+    execFileSync("git", ["diff", "--quiet", "HEAD", "@{u}", "--", "scripts"], { cwd: repo, timeout: 20e3, stdio: "ignore" });
+    return false;
+  } catch (e) { return e.status === 1; }   // 1 = scripts/ differs; anything else (no git, offline) = keep going
+}
 // --gpu: keep running on your computer: Claude tasks first, then 3D orders (checks every 20 s; the app shows it as online)
 if (GPU) console.log(`Helper on (${hostname()}): Claude Code for scripts and shot plans (in ${BRAIN_DIR}), Blender for 3D. Keep this Mac awake and plugged in.`);
 let made = 0;
@@ -314,7 +337,7 @@ for (let i = 0; GPU || i < MAX_JOBS; i++) {
   if (GPU && await brainTurn()) { i--; continue; }
   try { ({ job } = await api("/jobs/next", { method: "POST", body: GPU ? { look: "3d", device: hostname() } : {} })); }
   catch (e) { if (!GPU) throw e; console.log(`Studio unreachable (${String(e.message).slice(0, 80)}), retrying…`); }
-  if (!job) { if (GPU) { await new Promise(r => setTimeout(r, 20000)); continue; } break; }
+  if (!job) { if (GPU) { if (helperOutdated()) { console.log("New helper code on GitHub: restarting to load it."); process.exit(0); } await new Promise(r => setTimeout(r, 20000)); continue; } break; }
   console.log(`Order ${job.id}`);
   try { await make(job); made++; }
   catch (e) {

@@ -1,7 +1,8 @@
 // Studio: the backend of the dashboard's Studio section.
 //   AI chat · video ideas · scripts (write, revise with notes, edit, approve) · title check
-// AI: Alfred (chat, ideas, analysis, title check) runs on the free Workers AI models. Making videos (script, shot plan,
-// publishing kit) is done by Claude Code on the creator's Mac, with their Claude subscription: the app queues a "brain"
+// AI: Alfred (chat, ideas, analysis, title check) runs on the free Workers AI models. Everything in the Video Hub (scripts,
+// shot plans, every project step, publishing kits) is done by Claude Code on the creator's Mac (Opus 5.5 on high effort,
+// Fable 5.2 on high for the shot plans, like Atomic Studio's hub), with their Claude subscription: the app queues a "brain"
 // task here, the Mac helper (scripts/render.mjs --gpu) takes it, runs Claude and sends the answer back.
 // Everything is stored in one SQLite-backed Durable Object.
 // Every request needs "Authorization: Bearer <STUDIO_TOKEN>"; the token travels inside the encrypted page.
@@ -113,6 +114,7 @@ const KIT_SPEC = `"kit":{"titles":[{"title":"...","score":0-6,"why":"which of th
  "instagram":{"caption":"first line is the hook, then 2-3 sentences, end with 'Save this for later 👀'","hashtags":"5 hashtags"},
  "facebook":{"caption":"hook + 2 sentences + a question to drive comments","hashtags":"3-5 hashtags"},
  "thumbnail":["3 options of 2-4 BIG words for the cover"]}`;
+const STAGE_FIELD = { script: "scriptId", record: "shotList", edit: "editPlan", thumbnail: "thumbs", publish: "captions" };
 const CLAUDE_INTRO = `You are Alfred's video brain for the Rat Society channel (@ratsocietty). Use the rat-society-channel skill and CLAUDE.md if they are available. Don't use tools to change files: just answer.
 ${ANIMATED}
 `;
@@ -181,15 +183,24 @@ export class Store extends DurableObject {
   async patchVideo(id, patch) { const v = await this.get("video:" + id, null); if (v) { Object.assign(v, patch, { updated: Date.now() }); await this.put("video:" + id, v); } return v; }
   // A new video waits in "planning" until Claude sends its shot plan and publishing kit
   async planVideo(v) {
-    const task = await this.newTask("make", makePrompt(v), { videoId: v.id });
+    const task = await this.newTask("make", makePrompt(v), { videoId: v.id, hard: true });
     Object.assign(v, { status: "planning", step: "Waiting for Claude on your Mac", pct: 1, plan: undefined, brainId: task.id });
   }
   async failTask(t, error) {
     Object.assign(t, { status: "failed", error }); await this.put("brain:" + t.id, t);
     if (t.kind === "make" && t.videoId) await this.patchVideo(t.videoId, { status: "failed", step: "Failed", error: "Claude on your Mac: " + error });
+    if (t.kind === "stage" && t.projectId) {
+      const pr = await this.get("project:" + t.projectId, null);
+      if (pr && pr.working?.taskId === t.id) { pr.working = null; pr.workError = "Claude on your Mac: " + error; await this.put("project:" + pr.id, pr); }
+    }
   }
   // Checks Claude's answer and puts it where it belongs; returns an error message when it's unusable
-  async finishTask(t, j) {
+  async finishTask(t, j, raw) {
+    if (t.kind === "stage") {
+      const err = await this.finishStage(t, raw);
+      if (!err) { Object.assign(t, { status: "done", done: Date.now(), prompt: "" }); await this.put("brain:" + t.id, t); }
+      return err;
+    }
     if (!j || typeof j !== "object") return "Claude's answer wasn't valid JSON";
     if (t.kind === "script") {
       const list = (j.scenes || []).map(cleanScene).filter(x => x.say);
@@ -227,31 +238,55 @@ export class Store extends DurableObject {
     return null;
   }
 
-  // What the AI does when a project enters a stage (or when you ask it to redo it)
+  // What Claude does when a project enters a stage (or when you ask it to redo it). Like Atomic Studio's hub, every step
+  // is written by Claude Code on your Mac (Opus 5.5, high effort); the page shows "Claude is working" until it answers.
   async stageWork(pr, body, redo) {
-    const stage = STAGES[pr.stage], sys = { role: "system", content: SYSTEM + context(body.context) };
+    const stage = STAGES[pr.stage], field = STAGE_FIELD[stage];
+    if (!field || (pr[field] && !redo)) return;
+    if (pr.working?.taskId) {
+      const old = await this.get("brain:" + pr.working.taskId, null);
+      if (old && old.field === field && ["queued", "working"].includes(old.status)) return;
+    }
     const about = `Video: "${pr.title}" · ${pr.platform} · ${pr.length} · language: ${pr.language}${pr.notes ? "\nNotes: " + pr.notes : ""}`;
     const script = pr.scriptId ? await this.get("script:" + pr.scriptId, null) : null, text = script?.versions.at(-1).text || "";
-    if (stage === "script" && (!pr.scriptId || redo)) {
-      const sc = await this.makeScript({ title: pr.title, platform: pr.platform, length: pr.length, language: pr.language, brief: pr.notes, ideaId: pr.ideaId, projectId: pr.id, context: body.context });
+    const ask = {
+      script: `Write a complete video script.
+Title: ${pr.title}
+Platform: ${pr.platform} · Length: ${pr.length} · Language: ${pr.language}
+${pr.notes ? "What I want: " + pr.notes : ""}
+Format it in Markdown: a strong HOOK (first seconds), then the sections with the narration (spoken lines) and [ANIMATION: what we see] notes, and a closing.
+Add at the end 3 title options and a thumbnail idea.`,
+      record: `Script:\n${text}\n\nMake an animation shot list in Markdown for the studio (pixel art or 3D, no filming): each shot with what appears, moves or gets highlighted, the camera move and any on-screen text. Write it in ${pr.language}.`,
+      edit: `Script:\n${text}\n\nWrite an editing plan in Markdown: the shot order with rough timings, the animation beats, on-screen text, music/sound effects, the pacing for the first 3 seconds, and the export settings for ${pr.platform}. Write it in ${pr.language}.`,
+      thumbnail: `Give me 3 thumbnail concepts. Answer ONLY with JSON: [{"text": "max 4 words on the image", "image": "what the picture shows", "why": "why people click"}]. Write them in ${pr.language}.`,
+      publish: `Script:\n${text.slice(0, 16000)}\n\nWrite what to paste when publishing. Answer ONLY with JSON:
+{"youtube": {"title": "...", "description": "with 3 hashtags at the end", "tags": "comma separated"}, "tiktok": "caption with hashtags", "instagram": "caption with hashtags", "facebook": "post text"}. Write it in ${pr.language}.`
+    }[stage];
+    const prompt = `${SYSTEM}${context(body.context)}${await this.lessonsText()}\n\n${CLAUDE_INTRO}\n${about}\n\n${ask}\n\nAnswer with only what was asked: no preface and no closing remarks.`;
+    const t = await this.newTask("stage", prompt, { projectId: pr.id, field, stage });
+    pr.working = { stage, field, taskId: t.id, t: Date.now() }; pr.workError = null;
+  }
+  // Claude's answer for a project stage goes into the project
+  async finishStage(t, raw) {
+    const text = String(raw || "").trim(), pr = await this.get("project:" + t.projectId, null);
+    if (!text) return "Claude's answer was empty";
+    if (!pr) return null;
+    if (t.field === "scriptId") {
+      const sc = await this.saveScript({ title: pr.title, platform: pr.platform, length: pr.length, language: pr.language, brief: pr.notes, ideaId: pr.ideaId, projectId: pr.id }, text, "Claude Opus 5.5");
       pr.scriptId = sc.id;
-    }
-    if (stage === "record" && (!pr.shotList || redo)) {
-      pr.shotList = (await ask(this.env, [sys, { role: "user", content: `${about}\n\nScript:\n${text}\n\nMake an animation shot list in Markdown for the studio (pixel art or 3D, no filming): each shot with what appears, moves or gets highlighted, the camera move and any on-screen text. Write it in ${pr.language}.` }])).text;
-    }
-    if (stage === "edit" && (!pr.editPlan || redo)) {
-      pr.editPlan = (await ask(this.env, [sys, { role: "user", content: `${about}\n\nScript:\n${text}\n\nWrite an editing plan in Markdown: the shot order with rough timings, the animation beats, on-screen text, music/sound effects, the pacing for the first 3 seconds, and the export settings for ${pr.platform}. Write it in ${pr.language}.` }])).text;
-    }
-    if (stage === "thumbnail" && (!pr.thumbs || redo)) {
-      const a = await ask(this.env, [sys, { role: "user", content: `${about}\n\nGive me 3 thumbnail concepts. Answer ONLY with JSON: [{"text": "max 4 words on the image", "image": "what the picture shows", "why": "why people click"}]. Write them in ${pr.language}.` }], { temperature: 0.9 });
-      const list = parseJSON(a.text);
-      pr.thumbs = Array.isArray(list) ? list.slice(0, 3).map(x => ({ text: String(x.text || ""), image: String(x.image || ""), why: String(x.why || "") })) : [{ text: "", image: a.text, why: "" }];
-    }
-    if (stage === "publish" && (!pr.captions || redo)) {
-      const a = await ask(this.env, [sys, { role: "user", content: `${about}\n\nScript:\n${text.slice(0, 6000)}\n\nWrite what to paste when publishing. Answer ONLY with JSON:
-{"youtube": {"title": "...", "description": "with 3 hashtags at the end", "tags": "comma separated"}, "tiktok": "caption with hashtags", "instagram": "caption with hashtags", "facebook": "post text"}. Write it in ${pr.language}.` }], { maxTokens: 1500 });
-      pr.captions = parseJSON(a.text) || { tiktok: a.text };
-    }
+    } else if (t.field === "thumbs") {
+      const list = parseJSON(text);
+      if (!Array.isArray(list) || !list.length) return "the thumbnail ideas weren't valid JSON";
+      pr.thumbs = list.slice(0, 3).map(x => ({ text: String(x.text || ""), image: String(x.image || ""), why: String(x.why || "") }));
+    } else if (t.field === "captions") {
+      const c = parseJSON(text);
+      if (!c || typeof c !== "object" || Array.isArray(c)) return "the publishing texts weren't valid JSON";
+      pr.captions = c;
+    } else pr[t.field] = text;
+    if (pr.working?.taskId === t.id) pr.working = null;
+    pr.workError = null; pr.updated = Date.now();
+    await this.put("project:" + pr.id, pr);
+    return null;
   }
 
   async dropFiles(v) {
@@ -273,7 +308,12 @@ ${spec.brief ? "What I want: " + spec.brief : ""}
 Format it in Markdown: a strong HOOK (first seconds), then the sections with the narration (spoken lines) and [ANIMATION: what we see] notes, and a closing.
 Add at the end 3 title options and a thumbnail idea.` }
     ], { maxTokens: 3000 });
-    const sc = { id: uid(), title, ideaId: body.ideaId || null, projectId: body.projectId || null, ...spec, status: "draft", t: Date.now(), updated: Date.now(), versions: [{ t: Date.now(), by: "ai", note: "First draft", text: a.text, model: a.model }] };
+    return this.saveScript(body, a.text, a.model);
+  }
+  async saveScript(body, text, model) {
+    const title = String(body.title || "").trim().slice(0, 200);
+    const spec = { platform: body.platform || "youtube", length: body.length || "8-10 minutes", language: body.language || "English", brief: String(body.brief || "").slice(0, 3000) };
+    const sc = { id: uid(), title, ideaId: body.ideaId || null, projectId: body.projectId || null, ...spec, status: "draft", t: Date.now(), updated: Date.now(), versions: [{ t: Date.now(), by: "ai", note: "First draft", text, model }] };
     await this.put("script:" + sc.id, sc);
     await this.put("scripts", [sc.id, ...(await this.get("scripts", []))]);
     if (body.ideaId) await this.put("ideas", (await this.get("ideas", [])).map(i => i.id === body.ideaId ? { ...i, status: "script" } : i));
@@ -488,19 +528,19 @@ ${TITLE_GUIDE}`, { seconds: b.seconds });
         await this.put("gpu", { ...g, at: Date.now(), device: String(body.device || g.device || "").slice(0, 80), claude: true });
         const ids = await this.get("brain", []), all = await this.ctx.storage.get(ids.map(id => "brain:" + id));
         const list = ids.map(id => all.get("brain:" + id)).filter(Boolean).reverse();
-        const t = list.find(x => x.status === "queued") || list.find(x => x.status === "working" && Date.now() - x.claimedAt > 15 * 60e3);
+        const t = list.find(x => x.status === "queued") || list.find(x => x.status === "working" && Date.now() - x.claimedAt > 30 * 60e3);
         if (!t) return json({ task: null });
         if (++t.tries > 3) { await this.failTask(t, "Claude didn't finish after 3 tries"); return json({ task: null }); }
         Object.assign(t, { status: "working", claimedAt: Date.now() }); await this.put("brain:" + t.id, t);
         if (t.videoId && t.kind === "make") await this.patchVideo(t.videoId, { step: "Claude is planning the shots on your Mac", pct: 4 });
-        return json({ task: { id: t.id, kind: t.kind, prompt: t.prompt } });
+        return json({ task: { id: t.id, kind: t.kind, prompt: t.prompt, hard: !!t.hard } });
       }
       mm = p.match(/^\/brain\/([\w-]+)\/(done|fail)$/);
       if (mm && m === "POST") {
         const t = await this.get("brain:" + mm[1], null);
         if (!t) return json({ error: "not found" }, 404);
         if (mm[2] === "fail") { await this.failTask(t, String(body.error || "failed").slice(0, 400)); return json({ ok: true }); }
-        const err = await this.finishTask(t, parseJSON(String(body.text || "")));
+        const err = await this.finishTask(t, parseJSON(String(body.text || "")), String(body.text || ""));
         if (err) {
           // A bad answer goes back in line (up to 3 tries in total)
           if (t.tries < 3) { Object.assign(t, { status: "queued", claimedAt: 0, note: err }); await this.put("brain:" + t.id, t); }

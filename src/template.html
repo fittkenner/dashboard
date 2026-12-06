@@ -1214,6 +1214,8 @@
   .vh-badge.you { background: var(--mg); color: #1a0716; } .vh-badge.work { color: var(--cy); border: 1px solid rgba(94,231,255,.5); background: rgba(94,231,255,.08); }
   .vh-pbar { height: 4px; margin: 2px 0; } .vh-pbar span { background: linear-gradient(90deg, #5ee7ff, #9b6bff); }
   .vh-card .item-top > .note { white-space: nowrap; flex: none; }
+  .vh-claude { display: flex; align-items: center; gap: 12px; text-align: left; color: var(--text); border-color: rgba(94,231,255,.45); }
+  #hp-status .dot.work { background: var(--cy); box-shadow: 0 0 8px var(--cy); }
   .vh-foot { font-size: 11.5px; color: var(--cy); }
   .vh-card.ready { grid-template-columns: 64px 1fr; }
   .vh-card.ready .thumb { width: 64px; }
@@ -1483,7 +1485,7 @@
         <div class="err" id="hp-err" role="alert"></div>
         <div class="row">
           <button class="btn grow-0" id="hp-prev">← Previous step</button>
-          <button class="btn grow-0" id="hp-redo">Redo the AI part</button>
+          <button class="btn grow-0" id="hp-redo">Ask Claude again</button>
           <button class="btn danger grow-0" id="hp-delete">Delete video</button>
         </div>
       </div>
@@ -2973,7 +2975,7 @@ function moneyChart(w, data) {
 const STAGES = [["idea", "Idea"], ["script", "Script"], ["record", "Record"], ["edit", "Edit"], ["thumbnail", "Thumbnail"], ["publish", "Publish"], ["done", "Published"]];
 const NEXT_LABEL = { idea: "Start: write the script", script: "Approve script", record: "I recorded it", edit: "It's edited", thumbnail: "Use this thumbnail", publish: "I published it" };
 const WAITING = { idea: "Idea: waiting for your OK", script: "Script: waiting for your review", record: "Record: your turn to film", edit: "Edit: your turn to edit", thumbnail: "Thumbnail: pick one", publish: "Publish: copy the texts and post", done: "Published" };
-const HUB = { projects: null, open: null };
+const HUB = { projects: null, open: null, timer: null, ptimer: null };
 function stageBar(stage) {
   const bar = el("div", "stages");
   for (let i = 0; i < 6; i++) bar.append(el("span", i < stage ? "done" : i === stage ? "now" : ""));
@@ -2981,13 +2983,14 @@ function stageBar(stage) {
   return bar;
 }
 function projectCard(pr) {
-  const st = STAGES[pr.stage][0], fin = st === "done", it = el("div", "item proj vh-card " + (fin ? "finished" : "you")), top = el("div", "item-top");
+  const st = STAGES[pr.stage][0], fin = st === "done", busyC = !fin && !!pr.working, it = el("div", "item proj vh-card " + (fin ? "finished" : busyC ? "work" : "you")), top = el("div", "item-top");
   const name = el("div", "vh-name"), open = el("button", "link", pr.title); open.addEventListener("click", () => openProject(pr.id));
-  name.append(open); if (!fin) name.append(el("span", "vh-badge you", "Your turn"));
+  name.append(open); if (!fin) name.append(busyC ? el("span", "vh-badge work", "● Claude") : el("span", "vh-badge you", "Your turn"));
   top.append(name, el("span", "note", pr.due ? "Due " + pr.due : "No date"));
-  const status = el("div", "status"); status.append(el("span", "dot" + (fin ? " ok" : "")), WAITING[st]);
+  const status = el("div", "status"); status.append(el("span", "dot" + (fin ? " ok" : "")), busyC ? `${STAGES[pr.stage][1]}: ${claudeDoing(pr)}` : pr.workError ? `${STAGES[pr.stage][1]}: Claude couldn't finish, open it to try again` : WAITING[st]);
   it.append(top, stageBar(pr.stage), status);
-  if (!fin) { const b = el("button", "btn primary grow-0", st === "idea" ? "Start" : "Open"); b.addEventListener("click", () => openProject(pr.id)); const r = el("div", "row"); r.append(b); it.append(r); }
+  if (busyC) { const r = el("div", "row"); r.append(el("span", "vh-foot", "It updates by itself while you're here")); it.append(r); }
+  else if (!fin) { const b = el("button", "btn primary grow-0", st === "idea" ? "Start" : "Open"); b.addEventListener("click", () => openProject(pr.id)); const r = el("div", "row"); r.append(b); it.append(r); }
   return it;
 }
 // One line of steps for both kinds of video: the AI ones (idea → script → shots → render) and the ones you film (record → edit → thumbnail → publish)
@@ -2995,7 +2998,7 @@ const TRACK = [["idea", "Idea"], ["script", "Script"], ["shots", "Shots"], ["ren
 const HUBF = { who: "all", stage: null };
 function hubItems() {
   const out = [];
-  for (const pr of HUB.projects || []) { const st = STAGES[pr.stage][0]; if (st !== "done") out.push({ pr, stage: st, who: "you" }); }
+  for (const pr of HUB.projects || []) { const st = STAGES[pr.stage][0]; if (st !== "done") out.push({ pr, stage: st, who: pr.working ? "claude" : "you" }); }
   for (const v of AV.list || []) {
     if (v.status === "done") continue;
     out.push({ v, stage: v.status === "planning" ? "shots" : "render", who: v.status === "failed" ? "you" : v.status === "planning" ? "claude" : "render" });
@@ -3035,7 +3038,7 @@ function drawHubHead() {
   const r3d = list.find(v => v.look === "3d" && v.status === "working");
   const who = el("div"), pill = el("span", "vh-gpu " + (on ? (gpu.busy || r3d ? "busy" : "on") : "off"),
     on ? (r3d ? `● GPU · RENDERING ${Math.round(r3d.pct || 0)} %` : gpu.busy ? "● GPU · BUSY" : "● GPU · ONLINE") : "○ GPU · OFFLINE");
-  who.append(el("strong", null, `${aiNameText()}'s studio`), el("div", "note", "Claude writes and plans on your Mac; 👾 Pixel renders in the cloud and 🧊 3D on your Mac's GPU."));
+  who.append(el("strong", null, `${aiNameText()}'s studio`), el("div", "note", "Claude Opus 5.5 (high) writes every step on your Mac and Fable 5.2 (high) builds the shot plans; 👾 Pixel renders in the cloud and 🧊 3D on your Mac's GPU."));
   $("av-head").replaceChildren(virusAvatar(44), who, pill);
   const mac = $("vh-mac"), test = el("button", "btn grow-0 vh-test", "Test");
   test.title = "Check your Mac again";
@@ -3075,9 +3078,14 @@ function drawHub() {
   $("vh-more").replaceChildren(tile("▶", "Your posts", posts ? `${posts} posts measured` : "Views, likes and comments", "#analytics"), tile("💡", "Trending and ideas", "What's taking off in your niche", "#trending"),
     tile("🗓️", "When to post", "Your best hours on each network", "#analytics"), tile(virusAvatar(22), "Ask " + aiNameText(), "Titles, hooks and scripts", "#studio"));
 }
+// Like Atomic Studio's hub: every step is written by Claude Code on your Mac (Opus 5.5 on high effort)
+const WORK_LABEL = { script: "the script", record: "the shot list", edit: "the editing plan", thumbnail: "the thumbnail ideas", publish: "the publishing texts" };
+const claudeDoing = pr => CORE?.gpu?.online ? `Claude Opus 5.5 is writing ${WORK_LABEL[pr.working.stage] || "it"} on your Mac` : `waiting for your Mac: Claude writes ${WORK_LABEL[pr.working.stage] || "it"} as soon as it's on`;
 async function loadHub() {
   try { HUB.projects = (await api("/projects")).projects; } catch (e) { HUB.projects = []; $("hn-err").textContent = e.message; }
   drawHub();
+  clearTimeout(HUB.timer);
+  if (HUB.projects.some(pr => pr.working)) HUB.timer = setTimeout(() => { if (location.hash === "#hub") loadHub(); }, 15000);
 }
 $("hn-title").addEventListener("keydown", e => { if (e.key === "Enter") $("hn-create").click(); });
 $("hn-create").addEventListener("click", () => busy($("hn-create"), $("hn-err"), async () => {
@@ -3290,24 +3298,33 @@ async function drawProject() {
   $("hp-meta").textContent = `${pr.platform} · ${pr.length} · ${pr.language}${pr.due ? " · due " + pr.due : ""}`;
   $("hp-stages").replaceWith(Object.assign(stageBar(pr.stage), { id: "hp-stages" }));
   const s = $("hp-status"); s.replaceChildren(el("span", "dot" + (st === "done" ? " ok" : "")), WAITING[st]);
-  $("hp-prev").hidden = pr.stage === 0; $("hp-redo").hidden = !["script", "record", "edit", "thumbnail", "publish"].includes(st);
+  $("hp-prev").hidden = pr.stage === 0 || !!pr.working; $("hp-redo").hidden = !!pr.working || !["script", "record", "edit", "thumbnail", "publish"].includes(st);
   const panel = $("hp-panel"); panel.replaceChildren();
+  clearTimeout(HUB.ptimer);
+  if (pr.working) {
+    s.replaceChildren(el("span", "dot work"), `${STAGES[pr.stage][1]}: ${claudeDoing(pr)}`);
+    const w = el("div", "vh-empty vh-claude"); w.append(virusAvatar(40, "thinking"), el("div", null, `🧠 ${claudeDoing(pr)}. With high effort it takes a few minutes; this page updates by itself.`));
+    panel.append(w);
+    HUB.ptimer = setTimeout(async () => { if (HUB.open?.id !== pr.id || location.hash !== "#hub") return; try { HUB.open = (await api("/projects/" + pr.id)).project; } catch {} drawProject(); if (!HUB.open?.working) loadHub(); }, 12000);
+    return;
+  }
+  if (pr.workError) { const e = el("div", "err"); e.textContent = pr.workError + " · Use “Ask Claude again” to try again."; panel.append(e); }
   const next = () => { const b = el("button", "btn primary grow-0", NEXT_LABEL[st]); b.addEventListener("click", () => advance(b)); return b; };
   const row = (...xs) => { const r = el("div", "row"); r.append(...xs); return r; };
   if (st === "idea") {
     const notes = el("textarea"); notes.rows = 4; notes.value = pr.notes || ""; notes.placeholder = "Angle, points to cover, who it's for…"; notes.setAttribute("aria-label", "Notes");
     const save = el("button", "btn grow-0", "Save notes");
     save.addEventListener("click", () => busy(save, $("hp-err"), async () => { HUB.open = (await api("/projects/" + pr.id, "PUT", { notes: notes.value })).project; }));
-    panel.append(el("strong", null, "The idea"), notes, row(el("div", "note", "Next, the AI writes the full script (20–60 s)."), save, next()));
+    panel.append(el("strong", null, "The idea"), notes, row(el("div", "note", "Next, Claude Opus 5.5 writes the full script on your Mac."), save, next()));
   } else if (st === "script") {
     let sc = null; try { sc = (await api("/scripts/" + pr.scriptId)).script; } catch {}
-    const text = sc ? sc.versions[sc.versions.length - 1].text : "The script isn't there: use “Redo the AI part”.";
+    const text = sc ? sc.versions[sc.versions.length - 1].text : "The script isn't there: use “Ask Claude again”.";
     const view = el("div", "panel"); view.append(md(text));
     const edit = el("button", "btn grow-0", "Edit or ask for changes");
     edit.addEventListener("click", () => { location.hash = "#studio"; ST.tab = "scripts"; drawStudio(); openScript(pr.scriptId); });
     panel.append(el("strong", null, "Script"), view, row(edit, sc ? copyBtn(text) : el("span"), next()));
   } else if (st === "record" || st === "edit") {
-    const plan = st === "record" ? pr.shotList : pr.editPlan, v = el("div", "panel"); v.append(md(plan || "Use “Redo the AI part” to make it."));
+    const plan = st === "record" ? pr.shotList : pr.editPlan, v = el("div", "panel"); v.append(md(plan || "Use “Ask Claude again” to make it."));
     panel.append(el("strong", null, st === "record" ? "What to film" : "Editing plan"), v, row(plan ? copyBtn(plan) : el("span"), next()));
   } else if (st === "thumbnail") {
     const grid = el("div", "thumbs");
