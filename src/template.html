@@ -810,6 +810,14 @@
   .p6-gr > :not(:first-child) { text-align: right; } .p6-gr a { color: var(--text); font-weight: 600; overflow-wrap: anywhere; } .p6-gr .up { color: var(--up); } .p6-gr .down { color: var(--down); }
   @media (max-width: 520px) { .p6-gr { grid-template-columns: minmax(0, 1fr) 62px 52px 52px; gap: 6px; font-size: 13px; } .p6-row { grid-template-columns: minmax(0, 1fr) auto; } .p6-row small { grid-column: 1 / -1; text-align: left; margin-top: -4px; } }
   /* ───── Phase 7: your audience ───── */
+  .p8-qs { display: grid; gap: 2px; } .p8-q { display: flex; gap: 10px; align-items: flex-start; padding: 7px 0; border-top: 1px solid rgba(255,255,255,.06); } .p8-q > div { flex: 1; min-width: 0; }
+  .p8-a { flex: none; width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; font-weight: 750; background: var(--sunken); color: var(--text-2); }
+  .p8-a.yes { color: var(--up); background: color-mix(in srgb, var(--up) 15%, transparent); } .p8-a.no { color: var(--down); background: color-mix(in srgb, var(--down) 15%, transparent); } .p8-a.half { color: var(--warn); background: color-mix(in srgb, var(--warn) 15%, transparent); }
+  .p2-verdict.bad { color: var(--down); } .p8-tags { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+  .p8-note { display: grid; gap: 6px; margin-top: 10px; } .p8-note:empty { display: none; } .p8-note .row input { flex: 1; min-width: 0; }
+  .p8-said { font-size: 13px; color: var(--text); margin-top: 3px; overflow-wrap: anywhere; }
+  .p8-rival { margin-top: 8px; padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--cy) 8%, transparent); border: 1px solid color-mix(in srgb, var(--cy) 25%, transparent); display: grid; gap: 6px; }
+  .p8-rival p { margin: 0; font-size: 14px; } .p8-hook { font-style: italic; color: var(--text); }
   .p7-warn summary { cursor: pointer; color: var(--text-2); font-size: 12.5px; }
   .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
   .kpi { padding: 12px 14px; border-radius: 16px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.09); min-width: 0; }
@@ -2614,7 +2622,7 @@ function drawTools() {
       c.append(sc, body); return c;
     }), ...(r.best ? [el("div", "p2-verdict ok", "Best: " + r.best)] : []));
   }));
-  $("tools-a").replaceChildren(am, nm);
+  $("tools-a").replaceChildren(am, nm, filterCard());
 
   // Thumbnail check
   const th = el("div", "card form"), file = field("input", { type: "file", accept: "image/*", ariaLabel: "Thumbnail picture" }), ttl = field("input", { type: "text", placeholder: "Video title (optional, so it can check the words don't repeat it)", ariaLabel: "Video title" });
@@ -3187,7 +3195,9 @@ function drawTrending() {
     if (D.studio?.url) {
       const rr = el("div", "row"); rr.append(use);
       if (TR.source === "spanish") { const en = el("button", "btn primary grow-0", "🇺🇸 Make an English version"); en.addEventListener("click", () => avInspire(v)); rr.append(en); }
-      info.append(rr);
+      const ans = TR.source !== "popular" && /^[\w-]{6,20}$/.test(v.id || "") && v.score != null ? rivalButton(v, info) : null;
+      if (ans) rr.append(ans[0]);
+      info.append(rr, ...(ans ? [ans[1]] : []));
     }
     if (v.score != null && TR.source !== "popular") { const m = el("div", "mult num" + (v.score >= 3 ? " hot" : ""), v.score + "×"); m.title = v.scoreKind === "normal" ? "Views compared with this channel's typical video" : "Views compared with the channel's subscribers"; x.append(m, el("div", "note", v.scoreKind === "normal" ? "their normal" : "their subs")); }
     x.append(el("div", "note num", v.lastHour != null ? `+${compact(v.lastHour)} last hour` : `${compact(v.perHour)}/h avg`));
@@ -3551,7 +3561,7 @@ function hitsCard(chs) {
     card.append(el("h3", "p2-h", `Recent posts that started above at ${ageLabel(res[0].a)}`));
     for (const e of last) { const r = el("div", "p3-post"), a = el("button", "p2-link", e.v.title); a.addEventListener("click", () => openVideoStats({ ...e.v, channel: e.c })); r.append(a, el("span", "tag", e.upB ? "stayed above ✓" : "fell below")); card.append(r); }
   }
-  card.append(titleHits());
+  card.append(titleHits(), filterHits());
   return card;
 }
 
@@ -3623,7 +3633,7 @@ function retentionCard(v, color) {
   kp.append(kpi("At the end", Math.round(end * 100) + "%", end > 1 ? "over 100%: people rewatch" : "of viewers still watching"),
     kpi("Biggest drop", dr ? at(dr.at) : "—", dr ? `−${Math.round(dr.d * 100)} points there` : null),
     kpi("Vs. similar videos", relAvg == null ? "—" : relAvg >= 0.55 ? "Above" : relAvg >= 0.45 ? "Average" : "Below", relAvg == null ? null : `YouTube's score ${relAvg.toFixed(2)} (0.5 = average)`));
-  return statCard("Who keeps watching", "Exact, from YouTube Analytics. Over 100% means people watch that part again.", kp, svg, el("div", "note", dr && dr.at <= 0.1 ? "Most people leave in the first seconds: the hook is where to work." : dr ? "Watch your video at the marked point: something there makes people swipe." : ""));
+  return statCard("Who keeps watching", "Exact, from YouTube Analytics. Over 100% means people watch that part again.", kp, svg, el("div", "note", dr && dr.at <= 0.1 ? "Most people leave in the first seconds: the hook is where to work." : dr ? "Watch your video at the marked point: something there makes people swipe." : ""), retNoteBox(v, dr));
 }
 
 // ───────── Phase 6: YouTube inside each video, retention side by side, published thumbnails, competitors' growth ─────────
@@ -3674,10 +3684,13 @@ function retCompareCard() {
       const body = el("div", "grow"), a = el("button", "p2-link", x.v.title); a.addEventListener("click", () => openVideoStats(x.v));
       const at = x.dr ? (x.v.duration ? Math.round(x.dr.at * x.v.duration) + " s" : Math.round(x.dr.at * 100) + "% of the way") : null;
       body.append(a, el("div", "note", (x.dr ? `Biggest drop at ${at} (−${Math.round(x.dr.d * 100)} points)` : "No drop between the measured points") + ` · ${Math.round(x.r[x.r.length - 1][1] * 100)}% at the end`));
+      const note = (P2.docs.retnotes?.items || []).find(n => n.video === x.v.id);
+      if (note) body.append(el("div", "p8-said", `📝 At ${retAt(x.v, note.at)}: ${note.text}`));
       row.append(pick, body); return row;
     }));
   };
   draw();
+  if (D.studio?.url && !("retnotes" in P2.docs)) loadDoc("retnotes").then(draw).catch(() => {});
   card.append(el("div", "note", "Up to 3 curves at once, on the same scale (from 0 to 100% of each video). The dot is where each one loses the most people. Videos with the worst drop first."), chart, list);
   return card;
 }
@@ -3827,10 +3840,120 @@ function titleHits() {
     const out = [...head, line(hi, "Scored 70 or more"), line(lo, "Scored under 70")];
     if (hi.length >= 3 && lo.length >= 3) { const d = Math.round(beat(hi) / hi.length * 100 - beat(lo) / lo.length * 100); out.push(el("div", "note", d >= 15 ? `High scores beat low ones by ${d} points: trust the score.` : d > -15 ? "About the same: the score doesn't tell much yet." : "Low scores did better: take the score with a grain of salt.")); }
     else out.push(el("div", "note", `${matches.length} of ${r.titles.length} scored titles matched a post so far. It needs 3 in each group to judge.`));
-    for (const m of matches.slice(0, 5)) { const row = el("div", "p3-post"), a = el("button", "p2-link", m.v.title); a.addEventListener("click", () => openVideoStats(m.v)); row.append(a, el("span", "tag", m.o.score + "/100"), el("span", "tag" + (m.v.ratio >= 1 ? " ok" : ""), m.v.ratio.toFixed(1) + "×")); out.push(row); }
+    for (const m of matches.slice(0, 5)) { const row = el("div", "p3-post"), a = el("button", "p2-link", m.v.title); a.addEventListener("click", () => openVideoStats(m.v)); const tags = el("span", "p8-tags"); tags.append(el("span", "tag", m.o.score + "/100"), el("span", "tag" + (m.v.ratio >= 1 ? " ok" : ""), m.v.ratio.toFixed(1) + "×")); row.append(a, tags); out.push(row); }
     box.replaceChildren(...out);
   }).catch(e => box.replaceChildren(el("div", "err", e.message)));
   return box;
+}
+
+// ───────── Phase 8: the 4-question filter before you post, notes at the drops, answering a rival's hit ─────────
+const FILTER_Q = [["familiar", "Familiar", "Have most people held it or seen it often?"],
+  ["detail", "A detail that intrigues", "Is there a visible part or detail people already wondered about?"],
+  ["stakes", "Trick, money or surprise", "Does it trick people, touch their money, prove them wrong or surprise them in the first 2 seconds?"],
+  ["start", "Something happens in 3 s", "Does the first frame make people ask “what is that?”, with something happening by 3 seconds?"],
+  ["first", "Nobody did it yet", "Has nobody in your niche posted the same thing in the last 2 weeks?"]];
+const FILTER_V = { pass: ["ok", "Passes: make it."], half: ["warn", "Half there: two or more answers are only half."], another: ["warn", "Someone got there first: keep the idea, pick another part or detail."], no: ["bad", "Doesn't pass: fix what's marked ✗ or pick another idea."] };
+const FILTER_SHORT = { pass: "Passes", half: "Half there", another: "Got there first", no: "Doesn't pass" };
+// Niche videos from the last 2 weeks that look like the idea (what "Nobody did it yet" is judged on)
+function filterSimilar(text) {
+  const seen = new Set(), now = Date.now();
+  return [...(D.trending?.niche || []), ...(D.trending?.spanish || [])].filter(v => v?.title && v.published && now - v.published <= 14 * DAY && !seen.has(v.id ?? v.title) && seen.add(v.id ?? v.title))
+    .map(v => ({ v, s: likeness(text, v.title) })).filter(x => x.s >= 0.34).sort((a, b) => b.s - a.s).slice(0, 8)
+    .map(x => ({ title: x.v.title, channel: x.v.channel, days: Math.round((now - x.v.published) / DAY), url: x.v.url }));
+}
+function filterCard() {
+  const card = el("div", "card form"), title = field("input", { type: "text", placeholder: "Title or idea: e.g. why your car key has a tiny hole", ariaLabel: "Title or idea" });
+  const hook = field("textarea", { rows: 2, placeholder: "First 3 seconds: what's seen and said (optional)", ariaLabel: "First 3 seconds" });
+  const go = el("button", "btn primary", "Check it"), out = el("div", "p2-res"), err = el("div", "err"), r = el("div", "row");
+  r.append(el("div", "note", "Takes 10–30 seconds."), go);
+  card.append(el("strong", null, "Before you post: 4 questions"), el("div", "note", "An idea people know, with a detail that intrigues, something at stake and action in the first 3 seconds, that nobody in your niche did in the last 2 weeks. Every check is kept, and Stats shows later how often the filter was right."), title, hook, r, err, out);
+  go.addEventListener("click", () => busy(go, err, async () => {
+    const t = title.value.trim(); if (t.length < 4) { err.textContent = "Write the title or the idea."; return; }
+    const similar = filterSimilar(t);
+    const res = await api("/tools/filter", "POST", { title: t, hook: hook.value.trim(), similar: similar.map(({ url, ...x }) => x), context: aiContext() });
+    const [cls, line] = FILTER_V[res.verdict] || FILTER_V.half, list = el("div", "p8-qs");
+    for (const [k, label, q] of FILTER_Q) {
+      const a = res.answers[k] || { a: "half" }, row = el("div", "p8-q"), mark = el("span", "p8-a " + a.a, a.a === "yes" ? "✓" : a.a === "no" ? "✗" : "½"), body = el("div");
+      mark.title = a.a === "yes" ? "Yes" : a.a === "no" ? "No" : "Half";
+      body.append(el("strong", null, label), el("div", "note", a.why || q));
+      row.append(mark, body); list.append(row);
+    }
+    const parts = [el("div", "p2-verdict " + cls, line), list];
+    if (res.fix) parts.push(el("div", "note", "What would help the most: " + res.fix));
+    if (similar.length) { parts.push(el("h3", "p2-h", "Close videos in your niche, last 2 weeks")); for (const x of similar.slice(0, 4)) { const a = Object.assign(el("a", null, x.title), { href: x.url || "#", target: "_blank", rel: "noopener noreferrer" }), row = el("div", "p3-post"); row.append(a, el("span", "tag", `${x.channel || ""} · ${x.days ? x.days + " d ago" : "today"}`)); parts.push(row); } }
+    out.replaceChildren(...parts);
+  }));
+  return card;
+}
+// Filter hit rate: each check matched with the post that used it, once the post is 3 days old
+function filterHits() {
+  const box = el("div", "p5-titles");
+  if (!D.studio?.url) return box;
+  api("/tools/filters").then(r => {
+    const now = Date.now(), rows = videoRows().filter(v => v.published && v.ratio != null && now - v.published >= 3 * DAY), used = new Set(), matches = [];
+    for (const o of r.filters || []) {
+      const best = rows.filter(v => v.published > o.t - DAY && !used.has(v.channel.id + v.id)).map(v => ({ v, s: likeness(o.title, v.title) })).filter(x => x.s >= 0.6).sort((a, b) => b.s - a.s)[0];
+      if (best) { used.add(best.v.channel.id + best.v.id); matches.push({ o, v: best.v }); }
+    }
+    const head = [el("h3", "p2-h", "Does the 4-question filter tell?"), el("div", "note", "Ideas you checked in Studio → Tools → Before you post, matched with the post that used them once it's 3 days old. Right = it said Passes and the post beat your typical post, or it said No or Got there first and the post didn't. Half there isn't judged.")];
+    if (!(r.filters || []).length) return box.replaceChildren(...head, el("div", "note", "No checks yet. Check an idea before you make it and this fills itself in."));
+    const judged = matches.filter(m => m.o.verdict !== "half"), right = judged.filter(m => (m.o.verdict === "pass") === (m.v.ratio >= 1));
+    const pass = matches.filter(m => m.o.verdict === "pass"), fail = matches.filter(m => m.o.verdict === "no" || m.o.verdict === "another"), beat = a => a.filter(m => m.v.ratio >= 1).length;
+    const line = (n, of, label, sub) => { const row = el("div", "p4-hit"), big = el("b", "num", of ? Math.round(n / of * 100) + "%" : "—"), txt = el("div"); txt.append(el("strong", null, label), el("div", "note", of ? sub : "None yet")); row.append(big, txt); return row; };
+    const out = [...head, line(right.length, judged.length, "The filter was right", `${right.length} of ${judged.length} judged posts`),
+      line(beat(pass), pass.length, "Passed and beat your normal", `${beat(pass)} of ${pass.length} posts that passed`),
+      line(beat(fail), fail.length, "Didn't pass but beat it anyway", `${beat(fail)} of ${fail.length} posts that didn't pass`)];
+    const half = matches.length - judged.length;
+    out.push(el("div", "note", `${matches.length} of ${r.filters.length} checks matched a post 3 days or older${half ? ` (${half} Half there, not judged)` : ""}.${judged.length >= 5 ? (right.length / judged.length >= 0.65 ? " The filter is reading your audience well: keep using it." : right.length / judged.length >= 0.45 ? " About a coin toss so far: look at the misses." : " It misses more than it hits: your audience may want something else.") : " It needs 5 judged posts to say much."}`));
+    for (const m of matches.slice(0, 5)) { const row = el("div", "p3-post"), a = el("button", "p2-link", m.v.title); a.addEventListener("click", () => openVideoStats(m.v)); const tags = el("span", "p8-tags"); tags.append(el("span", "tag" + (m.o.verdict === "pass" ? " ok" : ""), FILTER_SHORT[m.o.verdict] || m.o.verdict), el("span", "tag" + (m.v.ratio >= 1 ? " ok" : ""), m.v.ratio.toFixed(1) + "×")); row.append(a, tags); out.push(row); }
+    box.replaceChildren(...out);
+  }).catch(e => box.replaceChildren(el("div", "err", e.message)));
+  return box;
+}
+// Your note at a video's biggest drop: what happens there (kept in the Studio, for all your devices)
+const retAt = (v, at) => v.duration ? Math.round(at * v.duration) + " s" : Math.round(at * 100) + "% of the way";
+function retNoteBox(v, dr) {
+  const box = el("div", "p8-note");
+  if (!D.studio?.url || !dr) return box;
+  loadDoc("retnotes").then(doc => {
+    const items = doc?.items || [], cur = items.find(x => x.video === v.id), f = field("input", { type: "text", placeholder: "What happens there? e.g. the music stops, a slow zoom", ariaLabel: "Note at the biggest drop" });
+    const save = el("button", "btn grow-0", "Save note"), err = el("div", "err"), row = el("div", "row");
+    f.value = cur?.text || ""; f.maxLength = 300; row.append(f, save);
+    box.replaceChildren(el("strong", null, `Your note at ${retAt(v, dr.at)}`), el("div", "note", cur && Math.abs(cur.at - dr.at) > 0.02 ? `Written when the drop was at ${retAt(v, cur.at)}.` : "Watch that moment and write what makes people swipe. It shows in “Where people leave” too."), row, err);
+    save.addEventListener("click", () => busy(save, err, async () => {
+      const text = f.value.trim(), now = (await loadDoc("retnotes"))?.items || [];
+      await saveDoc("retnotes", { items: [...(text ? [{ video: v.id, at: dr.at, text, t: Date.now() }] : []), ...now.filter(x => x.video !== v.id)] });
+      save.textContent = text ? "Saved ✓" : "Deleted ✓";
+    }));
+  }).catch(() => {});
+  return box;
+}
+// What the AI says about a rival's video that is taking off
+function rivalBox(adv, v, again) {
+  const box = el("div", "p8-rival");
+  box.append(el("strong", null, "Answer it: " + (adv.subject || "your take")));
+  for (const [k, label] of [["why", "Why it works"], ["angle", "Your angle"]]) if (adv[k]) { const p = el("p"); p.append(el("b", null, label + ": "), adv[k]); box.append(p); }
+  if (adv.hook) box.append(el("div", "p8-hook", "“" + adv.hook + "”"));
+  const row = el("div", "row"), use = el("button", "btn grow-0", "Save as idea"), more = el("button", "btn grow-0", "Another take");
+  use.addEventListener("click", () => busy(use, null, async () => {
+    ST.ideas = (await api("/ideas", "POST", { title: "My take: " + (adv.subject || v.title), notes: `${adv.angle}\nFirst line: ${adv.hook}\nAnswering: ${v.title} (${v.channel}) ${v.url}` })).ideas;
+    use.textContent = "Added to Ideas ✓";
+  }));
+  more.addEventListener("click", () => again(more));
+  row.append(use, more); box.append(row);
+  return box;
+}
+function rivalButton(v, info) {
+  const b = el("button", "btn grow-0", "💡 Answer it"), err = el("div", "err");
+  b.title = "How to answer this video with your own take";
+  const run = (btn, again) => busy(btn, err, async () => {
+    const r = await api("/tools/rival", "POST", { id: v.id, title: v.title, channel: v.channel, views: v.views, score: v.score, scoreKind: v.scoreKind, again, context: aiContext() });
+    info.querySelector(".p8-rival")?.remove();
+    err.before(rivalBox(r.advice, v, x => run(x, true)));
+    b.textContent = "💡 Answered";
+  });
+  b.addEventListener("click", () => run(b, false));
+  return [b, err];
 }
 
 // ───────── Phase 7: your audience (Instagram + Facebook insights) ─────────

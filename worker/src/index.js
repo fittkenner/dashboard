@@ -818,6 +818,65 @@ Give one entry per title, in the same order.` }
         return json({ rating });
       }
 
+      // ───────── Before you post: the 4-question filter (from Atomic Studio). Each check is kept so the page can see later if it was right ─────────
+      if (p === "/tools/filter" && m === "POST") {
+        const title = clip(body.title, 160).trim(), hook = clip(body.hook, 300).trim();
+        if (title.length < 4) return json({ error: "write the video's title or idea" }, 400);
+        const similar = (Array.isArray(body.similar) ? body.similar : []).slice(0, 8).map(x => ({ title: clip(x?.title, 160), channel: clip(x?.channel, 80), days: Math.max(0, Math.round(+x?.days || 0)) })).filter(x => x.title);
+        await this.cap("filter", 40);
+        const a = await ask(this.env, [
+          { role: "system", content: SYSTEM + context(body.context) + await this.lessonsText() },
+          { role: "user", content: `Check this short video before I make it.
+Title or idea: "${title}"
+First 3 seconds (what's seen and said): ${hook ? `"${hook}"` : "not written yet"}
+Videos in my niche from the last 2 weeks that look close: ${similar.length ? similar.map(x => `"${x.title}" (${x.channel || "?"}, ${x.days} days ago)`).join(" | ") : "none found"}
+Answer each question with "yes", "half" or "no" and one short reason:
+- familiar: have most people held it or seen it often?
+- detail: is there a visible part or detail people already wondered about?
+- stakes: does it trick people, touch their money, prove them wrong, or surprise them in the first 2 seconds?
+- start: does the first frame make people ask "what is that?" within 1.5 s, with something happening by 3 s? If the first seconds aren't written, judge the idea and say what they should show.
+- first: has nobody in my niche posted the same thing (same object AND same detail) in the last 2 weeks? Use the list above.
+Answer ONLY with JSON: {"familiar":{"a":"yes|half|no","why":"..."},"detail":{"a":"...","why":"..."},"stakes":{"a":"...","why":"..."},"start":{"a":"...","why":"..."},"first":{"a":"...","why":"..."},"fix":"one sentence: the change that would help the most"}` }
+        ], { temperature: 0.3, maxTokens: 900 });
+        const r = parseJSON(a.text);
+        if (!r || typeof r !== "object" || !FILTER_KEYS.some(k => r[k])) return json({ error: "The AI answered in an unexpected format, try again." }, 502);
+        const answers = {};
+        for (const k of FILTER_KEYS) { const x = r[k] || {}, v = String(x.a ?? x.answer ?? "").toLowerCase().trim(); answers[k] = { a: ["yes", "half", "no"].includes(v) ? v : "half", why: clip(x.why, 240) }; }
+        const verdict = filterVerdict(answers), t = Date.now();
+        // Kept short (no reasons) so 200 checks fit in one place
+        const log = (await this.get("filterlog", [])).filter(o => o.title.toLowerCase() !== title.toLowerCase());
+        await this.put("filterlog", [{ title, verdict, a: Object.fromEntries(FILTER_KEYS.map(k => [k, answers[k].a])), t }, ...log].slice(0, 200));
+        return json({ title, answers, verdict, fix: clip(r.fix, 240), similar, t, model: a.model });
+      }
+      if (p === "/tools/filters" && m === "GET") return json({ filters: await this.get("filterlog", []) });
+
+      // ───────── A rival's video that is taking off: how to answer it with your own take (40 a day, each kept a week) ─────────
+      if (p === "/tools/rival" && m === "POST") {
+        const id = String(body.id || "").match(/^[\w-]{6,20}$/)?.[0], title = clip(body.title, 200).trim();
+        if (!id || title.length < 4) return json({ error: "That video isn't valid." }, 400);
+        const key = "rival:" + id, have = await this.get(key, null);
+        if (have && !body.again && Date.now() - have.t < 7 * 864e5) return json({ advice: have, saved: true });
+        await this.cap("rival", 40);
+        const score = Number.isFinite(+body.score) && body.score !== null && body.score !== "" ? +body.score : null;
+        const a = await ask(this.env, [
+          { role: "system", content: SYSTEM + context(body.context) + await this.lessonsText() },
+          { role: "user", content: `A short video from another channel in my niche is taking off.
+Title: "${title}"
+Channel: ${clip(body.channel, 80) || "?"}
+Views: ${Math.max(0, Math.round(+body.views || 0))}${score != null ? ` (${score}× ${body.scoreKind === "normal" ? "that channel's typical video" : "that channel's subscribers"})` : ""}
+Tell me how to answer it with my own take. Don't copy the video or its title. Don't invent facts or numbers.
+Answer ONLY with JSON: {"subject":"what the video is about, 1 to 4 words","why":"why it's working, one or two sentences","angle":"how I would make it better my own way, one or two sentences","hook":"a first line for my script, 15 words or fewer, no numbers"}` }
+        ], { temperature: 0.4, maxTokens: 600 });
+        const r = parseJSON(a.text);
+        if (!r?.angle) return json({ error: "The AI didn't answer well. Try again in a minute." }, 502);
+        const advice = { subject: clip(r.subject, 60), why: clip(r.why, 400), angle: clip(r.angle, 400), hook: clip(r.hook, 160), t: Date.now() };
+        await this.put(key, advice);
+        const ids = [id, ...(await this.get("rivals", [])).filter(x => x !== id)];
+        for (const old of ids.slice(100)) await this.ctx.storage.delete("rival:" + old);
+        await this.put("rivals", ids.slice(0, 100));
+        return json({ advice, model: a.model });
+      }
+
       // ───────── Alfred today: a daily brief that learns from your votes and corrections ─────────
       if (p === "/brief" && m === "GET") {
         const day = await this.today();
@@ -987,6 +1046,15 @@ const pick = (o, keys) => Object.fromEntries(keys.filter(k => o[k] !== undefined
 const words = t => (t || "").split(/\s+/).filter(Boolean).length;
 const clip = (x, n) => String(x ?? "").slice(0, n);
 
+// The 4-question filter (Atomic Studio's rules E and F): "no" if one of the first 4 fails; "another" if only "first" fails
+// (someone got there first: same idea, pick another part); "pass" with one half answer or none; "half" with two or more
+const FILTER_KEYS = ["familiar", "detail", "stakes", "start", "first"];
+function filterVerdict(a) {
+  if (FILTER_KEYS.slice(0, 4).some(k => a[k].a === "no")) return "no";
+  if (a.first.a === "no") return "another";
+  return FILTER_KEYS.filter(k => a[k].a === "half").length <= 1 ? "pass" : "half";
+}
+
 // Documents the dashboard saves whole (money, plan, changes): cleaned so only known fields are stored
 const rows = (x, n, f) => (Array.isArray(x) ? x : []).slice(0, n).map(f).filter(Boolean);
 const ymd = x => /^\d{4}-\d{2}-\d{2}$/.test(x) ? x : null, ym = x => /^\d{4}-\d{2}$/.test(x) ? x : null;
@@ -997,6 +1065,7 @@ const DOCS = {
     network: clip(x.network, 20), status: ["idea", "script", "making", "ready", "posted"].includes(x.status) ? x.status : "idea", notes: clip(x.notes, 400) } : null) }),
   inbox: d => ({ done: (Array.isArray(d.done) ? d.done : []).map(x => clip(x, 120)).filter(Boolean).slice(-3000) }),
   picks: d => ({ done: (Array.isArray(d.done) ? d.done : []).map(x => clip(x, 120)).filter(Boolean).slice(-1000) }),
+  retnotes: d => ({ items: rows(d.items, 300, x => x?.video && String(x.text || "").trim() ? { video: clip(x.video, 40), at: Math.max(0, Math.min(1, +x.at || 0)), text: clip(x.text, 300).trim(), t: +x.t || Date.now() } : null) }),
   changes: d => ({ items: rows(d.items, 600, x => x?.key && String(x.tag || "").trim() ? { id: clip(x.id, 12) || uid(), key: clip(x.key, 80), title: clip(x.title, 140), network: clip(x.network, 20),
     tag: clip(x.tag, 60).trim(), note: clip(x.note, 300), t: +x.t || Date.now() } : null) })
 };
