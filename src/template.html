@@ -1121,6 +1121,42 @@
   .wk-fold[open] > summary .ch { transform: rotate(-90deg); }
   .wk-fold #week { padding: 0 14px 14px; }
   .stats-more { margin-top: 22px; display: grid; gap: 14px; }
+  /* One panel on top, like Atomic Studio: Alfred's core, and under it Alfred today (headline, ✓ and ! lines, buttons | Do today) */
+  .core-box { position: relative; margin: 0 0 18px; padding: 12px 16px 10px; border-radius: 22px; background: linear-gradient(180deg, rgba(14, 10, 34, .82), rgba(10, 8, 26, .78));
+    border: 1px solid var(--edge); box-shadow: var(--glow); }
+  .core-box #core { margin: 0; }
+  .core-box #brief-sec { margin: 10px 0 0; padding: 10px 0 2px; border-top: 1px solid rgba(255,255,255,.09); content-visibility: visible; }
+  .core-box .p2-brief { gap: 8px; }
+  .p2-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 6px 22px; align-items: start; }
+  .p2-grid.solo { grid-template-columns: minmax(0, 1fr); }
+  .p2-left, .p2-right { display: grid; gap: 5px; min-width: 0; }
+  .core-box .p2-bhead { gap: 7px; }
+  .core-box .p2-bhead b { font: 700 10.5px var(--mono); letter-spacing: .18em; text-transform: uppercase; color: var(--cy); }
+  .core-box .p2-bhead small { margin-left: auto; font-size: 11.5px; color: var(--text-2); }
+  .p2-head { margin: 0; font-size: 14px; font-weight: 700; line-height: 1.4; color: var(--text); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .p2-line { margin: 0; display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 7px; align-items: center; font-size: 12.5px; color: var(--text-2); }
+  .p2-line span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .p2-line i { width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center; font: 900 9.5px/1 inherit; font-style: normal; }
+  .p2-line.good i { background: rgba(94, 242, 176, .16); color: var(--up); } .p2-line.bad i { background: rgba(255, 198, 92, .16); color: var(--warn); }
+  .p2-k { font: 700 10.5px var(--mono); letter-spacing: .18em; text-transform: uppercase; color: var(--mg, #ff4fd8); }
+  .p2-today { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
+  .p2-today li { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 8px; align-items: center; padding: 6px 9px; border-radius: 10px;
+    background: rgba(0, 0, 0, .28); border: 1px solid rgba(255, 255, 255, .08); font-size: 12.5px; line-height: 1.35; }
+  .p2-today li span:last-child { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .p2-today .n { width: 20px; height: 20px; border-radius: 6px; display: grid; place-items: center; font-size: 11px; font-weight: 800; background: rgba(155, 92, 255, .28); color: #fff; }
+  .core-box .p2-acts { gap: 6px; margin-top: 3px; }
+  .core-box .p2-acts .btn { padding: 4px 10px; font-size: 12px; min-height: 0; }
+  .p2-ask { font-size: 12.5px; font-weight: 700; color: var(--mg, #ff4fd8); text-decoration: none; margin-left: 4px; } .p2-ask:hover { text-decoration: underline; }
+  .core-box .p2-fix { margin-top: 4px; }
+  /* «Since your last visit» sits at the bottom of the console's left side */
+  .mx-master .since { margin-top: 12px; padding: 8px 12px; border-radius: 12px; gap: 4px 12px; }
+  .mx-master .since .k { font-size: 9.5px; }
+  .mx-master .since .it { font-size: 12.5px; }
+  @media (max-width: 760px) {
+    .core-box { padding: 10px 10px 8px; }
+    .p2-grid { grid-template-columns: minmax(0, 1fr); }
+    .p2-right { order: 2; } .p2-left .p2-acts { order: 3; }
+  }
 </style>
 </head>
 <body>
@@ -1376,14 +1412,15 @@
   </div>
 
   <div id="view-stats">
-  <div id="since"></div>
-  <div id="core"></div>
-  <div id="next-up"></div>
   <div id="alerts"></div>
+  <div class="core-box">
+    <div id="core"></div>
+    <section id="brief-sec" hidden><div class="p2-brief" id="brief"></div></section>
+  </div>
+  <div id="since"></div>
 
   <section id="mixer-sec"><h2>Channels · tap one to solo</h2><div class="card mx" id="mixer"></div></section>
   <details class="card wk-fold" id="week-sec"><summary><b>Your week</b><small id="week-range"></small><span class="ch" aria-hidden="true">›</span></summary><div id="week"></div></details>
-  <section id="brief-sec" hidden><h2>Alfred today</h2><div class="card p2-brief" id="brief"></div></section>
   <section id="hud-sec"><h2 id="hud-h">Followers per hour</h2><div class="mx-chart-h hud-ctl" id="hud-ctl"></div><p class="muted hud-note" id="hud-note"></p><div class="hudg" id="hudg"></div></section>
   <section id="videos-sec"><h2 class="ult-h"><span>Latest posts</span><button type="button" class="see-all" id="see-all">See all</button></h2><div class="card ultimos" id="videos"></div></section>
 
@@ -1929,7 +1966,7 @@ function drawMixer() {
   if (soloC) { const pg = el("button", "btn grow-0 p5-page", "📊 " + soloC.name + "'s page"); pg.type = "button"; pg.addEventListener("click", () => { STATS.ch = PREF.sch = soloC.id; savePrefs(); location.hash = "#analytics"; }); leg.append(pg); }
   else leg.append(el("span", "solo-hint", "Tap a channel to solo it"));
   deck.append(grid, leg);
-  const top = el("div", "mx-console"); top.append(left, deck);
+  const top = el("div", "mx-console"); left.append($("since")); top.append(left, deck);
   box.replaceChildren(top);
   const c = SOLO && D.channels.find(x => x.id === SOLO); if (!c) return;
   const pts = series(c.id), last = pts[pts.length - 1];
@@ -2461,26 +2498,29 @@ function drawBrief() {
   }
   const b = P2.brief;
   if (!b) return;
-  const head = el("div", "p2-bhead"), who = el("div");
-  who.append(el("strong", null, b.headline), el("div", "note", `${aiNameText()} · ${monthName(b.date.slice(0, 7), { month: "short" })} ${+b.date.slice(8)}`));
-  head.append(virusAvatar(40), who);
-  // "Do today" always shows; "Going well · Watch out" folds away on phones (remembered per device)
-  const block = (k, title, list, tag) => { const c = el("div", k), ul = el(tag); for (const x of list) ul.append(el("li", null, x)); c.append(el("h3", null, title), ul); return c; };
-  const cols = el("div", "p2-cols"), more = el("details", "p2-more"), why = el("div", "p2-cols");
-  if (b.today?.length) cols.append(block("do", "Do today", b.today, "ol"));
-  if (b.good?.length) why.append(block("good", "Going well", b.good, "ul"));
-  if (b.bad?.length) why.append(block("bad", "Watch out", b.bad, "ul"));
-  more.open = PREF.briefMore ?? !matchMedia("(max-width: 700px)").matches;
-  more.addEventListener("toggle", () => { PREF.briefMore = more.open; savePrefs(); });
-  more.append(el("summary", "note", `Going well (${b.good?.length || 0}) · Watch out (${b.bad?.length || 0})`), why);
-  const acts = el("div", "p2-acts"), err = el("div", "err"), fix = el("div", "form"); fix.hidden = true;
+  // Left: who, the headline, what goes well (✓) and what to watch (!), and the buttons. Right: Do today.
+  const head = el("div", "p2-bhead");
+  head.append(virusAvatar(22), el("b", null, aiNameText() + " today"), el("small", null, `${monthName(b.date.slice(0, 7), { month: "short" })} ${+b.date.slice(8)}`));
+  const left = el("div", "p2-left"), right = el("div", "p2-right");
+  left.append(head, el("p", "p2-head", b.headline));
+  const line = (x, k, mark) => { const p = el("p", "p2-line " + k); p.append(el("i", null, mark), el("span", null, x)); p.title = x; left.append(p); };
+  for (const x of b.good || []) line(x, "good", "✓");
+  for (const x of b.bad || []) line(x, "bad", "!");
+  if (b.today?.length) {
+    const ol = el("ol", "p2-today");
+    b.today.forEach((x, i) => { const li = el("li"); li.append(el("span", "n num", String(i + 1)), el("span", null, x)); li.title = x; ol.append(li); });
+    right.append(el("span", "p2-k", "Do today"), ol);
+  }
+  const acts = el("div", "p2-acts"), err = el("div", "err"), fix = el("div", "form p2-fix"); fix.hidden = true;
   const vote = (v, label, tip) => { const x = el("button", "btn", label); x.title = tip; x.setAttribute("aria-label", tip); x.setAttribute("aria-pressed", String(b.vote === v));
     x.addEventListener("click", () => busy(x, err, async () => { const r = await api("/brief/vote", "POST", { date: b.date, vote: b.vote === v ? null : v }); P2.brief = r.brief; P2.lessons = r.lessons; drawBrief(); drawLearned(); })); return x; };
   const corr = el("button", "btn", "Correct"), redo = el("button", "btn", "New brief");
   corr.addEventListener("click", () => { fix.hidden = !fix.hidden; if (!fix.hidden) fix.querySelector("textarea").focus(); });
   redo.title = "Write today's brief again with the latest numbers";
   redo.addEventListener("click", () => busy(redo, err, () => makeBrief(true)));
-  acts.append(vote("up", "👍", "This brief was useful"), vote("down", "👎", "This brief wasn't useful"), corr, redo);
+  const ask = Object.assign(el("a", "p2-ask", "Ask " + aiNameText() + " →"), { href: "#studio" });
+  acts.append(vote("up", "👍", "This brief was useful"), vote("down", "👎", "This brief wasn't useful"), corr, redo, ask);
+  left.append(acts);
   const ta = field("textarea", { rows: 2, placeholder: "What did he get wrong, or what should he focus on? e.g. TikTok matters most to me, talk about it first", ariaLabel: "Correction" });
   const send = el("button", "btn primary", "Teach " + aiNameText()), row = el("div", "row");
   row.append(el("div", "note", "He keeps it in “What he has learned” and uses it from now on."), send);
@@ -2490,7 +2530,8 @@ function drawBrief() {
     err.textContent = ""; acts.append(el("span", "note", "Learned ✓"));
   }));
   fix.append(ta, row);
-  box.replaceChildren(head, cols, ...(why.childElementCount ? [more] : []), acts, fix, err);
+  const grid = el("div", "p2-grid" + (right.childElementCount ? "" : " solo")); grid.append(left, ...(right.childElementCount ? [right] : []));
+  box.replaceChildren(grid, fix, err);
 }
 async function makeBrief(force) {
   const box = $("brief");
@@ -2838,7 +2879,7 @@ function projectCard(pr) {
 }
 async function loadHub() {
   try { HUB.projects = (await api("/projects")).projects; } catch (e) { HUB.projects = []; $("hn-err").textContent = e.message; }
-  drawHub(); drawNextUp();
+  drawHub();
 }
 function drawHub() {
   const act = $("hub-active"), done = $("hub-done"); act.replaceChildren(); done.replaceChildren();
@@ -2846,14 +2887,6 @@ function drawHub() {
   for (const pr of ps) (STAGES[pr.stage][0] === "done" ? done : act).append(projectCard(pr));
   if (!act.children.length) act.append(el("div", "note", "Nothing in progress. Add a video below, or turn an idea from the AI tab into a video."));
   if (!done.children.length) done.append(el("div", "note", "Nothing published yet."));
-}
-// Home: what's waiting for you
-function drawNextUp() {
-  const box = $("next-up"); box.replaceChildren();
-  const ps = (HUB.projects || []).filter(p => STAGES[p.stage][0] !== "done").slice(0, 3);
-  if (!ps.length) return;
-  box.append(el("h2", null, "Waiting for you"));
-  const list = el("div", "list"); for (const p of ps) list.append(projectCard(p)); box.append(list);
 }
 $("hn-create").addEventListener("click", () => busy($("hn-create"), $("hn-err"), async () => {
   const title = $("hn-title").value.trim(); if (!title) { $("hn-err").textContent = "Write a title first."; return; }
