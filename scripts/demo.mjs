@@ -72,6 +72,9 @@ state.comments = { updated: now - 17 * 6e4, items: [
   cm("yt:c5", "youtube", "yt-main", yt2, "DIYdad", "Tried this, the glue never dried. What did I do wrong?", 30, 3)
 ].sort((a, b) => b.t - a.t), status: { "yt-main": "ok", facebook: "ok", insta: "needs the instagram_manage_comments permission", tiktok: "TikTok doesn't share comments with outside apps" } };
 state.settings.igCompetitors = ["buildbros", "setupdaily"];
+state.questions = { updated: now - 2 * HOUR, total: 3, asked: ["yt:c1", "yt:c5", "fb:c2"], groups: [
+  { question: "How do you get the desk top flat so it doesn't wobble?", ids: ["yt:c1", "yt:c5"], idea: "Why your desk wobbles (and the 2-minute fix)" }
+] };
 const igm = (id, title, days, likes, comments) => ({ id, title, likes, comments, t: now - days * DAY, url: "https://www.instagram.com", type: "VIDEO" });
 state.igRivals = { updated: now - 17 * 6e4, error: null, list: [
   { username: "buildbros", name: "Build Bros", followers: 182000, posts: 640, hist: [{ t: now - 8 * DAY, followers: 176500 }, { t: now, followers: 182000 }],

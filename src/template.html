@@ -756,6 +756,25 @@
   .p3-post { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: baseline; font-size: 14px; } .p3-post a { text-decoration: none; } .p3-post a:hover { text-decoration: underline; }
   .p3-post .mult { font: 700 14px/1 var(--mono); } .p3-post .mult.hot { color: var(--up); }
   @media (max-width: 520px) { .p3-filters .seg { border-radius: 18px; } .p3-filters .seg button { padding: 5px 10px; font-size: 13px; } .p3-cm .p2-acts { gap: 6px; } .p3-cm .p2-acts .btn { padding: 6px 11px; font-size: 13px; } }
+  /* ───── Phase 4: What to do today, sonar, repeated questions, hit rate ───── */
+  .p4-today { display: grid; gap: 10px; }
+  .p4-pick { display: grid; grid-template-columns: 74px 1fr; gap: 12px; align-items: start; padding: 10px 12px; border-radius: 14px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); min-width: 0; }
+  .p4-pick a { color: var(--text); font-weight: 600; overflow-wrap: anywhere; text-decoration: none; } .p4-pick a:hover { text-decoration: underline; }
+  .p4-x { display: grid; gap: 6px; justify-items: start; } .p4-x b { font: 750 22px/1 var(--mono); } .p4-x b.hot, .p4-big.hot { color: var(--up); }
+  .p4-meter { display: flex; gap: 3px; } .p4-meter i { width: 9px; height: 6px; border-radius: 2px; background: rgba(255,255,255,.12); } .p4-meter i.on { background: var(--cy); } .p4-meter i.on.hot { background: var(--up); box-shadow: 0 0 6px var(--up); }
+  .p4-sonar-card { display: grid; gap: 10px; }
+  .p4-sonar { position: relative; width: 100%; max-width: 380px; aspect-ratio: 1; margin: 4px auto; border-radius: 50%; overflow: hidden; border: 1px solid rgba(216,180,254,.28); background: radial-gradient(circle, rgba(168,85,247,.16), rgba(10,6,25,.55) 72%); }
+  .p4-ring { position: absolute; border-radius: 50%; border: 1px dashed rgba(216,180,254,.22); pointer-events: none; } .p4-ring span { position: absolute; top: 2px; left: 50%; transform: translateX(-50%); font: 600 9.5px/1 var(--mono); color: var(--text-2); }
+  .p4-core { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: var(--cy); box-shadow: 0 0 10px var(--cy); }
+  .p4-sweep { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from 0deg, transparent 0deg, rgba(94,242,176,.20) 38deg, transparent 40deg); animation: p4spin 5.2s linear infinite; pointer-events: none; }
+  @keyframes p4spin { to { transform: rotate(360deg); } }
+  @media (hover: none) and (pointer: coarse), (prefers-reduced-motion: reduce) { .p4-sweep { animation: none; opacity: .55; } }
+  .p4-echo { position: absolute; width: var(--t); height: var(--t); transform: translate(-50%, -50%); border-radius: 50%; border: 0; padding: 0; cursor: pointer; background: var(--cy); opacity: .8; box-shadow: 0 0 8px var(--cy); }
+  .p4-echo.hot { background: var(--up); box-shadow: 0 0 10px var(--up); } .p4-echo:hover, .p4-echo[aria-pressed=true] { opacity: 1; outline: 2px solid #fff; outline-offset: 2px; }
+  .p4-read { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: center; min-height: 52px; } .p4-read a { color: var(--text); font-weight: 600; overflow-wrap: anywhere; }
+  .p4-big { font: 750 26px/1 var(--mono); display: grid; gap: 3px; justify-items: center; } .p4-big small { font: 500 10px/1 var(--mono); color: var(--text-2); letter-spacing: .08em; }
+  .p4-q { display: grid; gap: 6px; padding: 10px 12px; border-radius: 14px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); } .p4-q b { overflow-wrap: anywhere; }
+  .p4-hit { display: grid; grid-template-columns: 70px 1fr; gap: 12px; align-items: start; padding: 8px 0; border-top: 1px solid rgba(255,255,255,.06); } .p4-hit > b { font: 750 26px/1.1 var(--mono); color: var(--cy); }
   .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
   .kpi { padding: 12px 14px; border-radius: 16px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.09); min-width: 0; }
   .kpi small { display: block; font: 600 10px/1.2 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--text-2); }
@@ -1291,9 +1310,11 @@
 
   <div id="view-trending" hidden>
     <div class="row"><h2 class="grow-0">Trending</h2><div class="note" id="tr-note"></div></div>
+    <div id="tr-top" class="p2-stack p4-top"></div>
     <div class="filters">
       <div class="seg" id="tr-source"></div>
       <div class="seg" id="tr-format"></div>
+      <div class="seg" id="tr-sort"></div>
     </div>
     <div class="card studio-off" id="tr-setup" hidden></div>
     <div class="list" id="tr-list"></div>
@@ -3059,7 +3080,7 @@ $("hp-redo").addEventListener("click", () => advance($("hp-redo"), "redo"));
 $("hp-delete").addEventListener("click", () => { if (confirm("Delete this video from the hub?")) api("/projects/" + HUB.open.id, "DELETE").then(() => { HUB.open = null; drawProject(); loadHub(); }).catch(e => { $("hp-err").textContent = e.message; }); });
 
 // ───────── Trending ─────────
-const TR = { source: "niche", format: "all" };
+const TR = { source: "niche", format: "all", sort: "top" };
 function seg(id, options, key) {
   const box = $(id); box.replaceChildren();
   for (const [k, label] of options) { const b = el("button", null, label); b.setAttribute("aria-pressed", String(TR[key] === k)); b.addEventListener("click", () => { TR[key] = k; drawTrending(); }); box.append(b); }
@@ -3069,11 +3090,13 @@ function drawTrending() {
   seg("tr-source", [["niche", "Your niche"], ["spanish", "🇪🇸 Spanish inspo"], ["popular", "YouTube " + (t?.region || "US")], ["ig", "📸 Instagram rivals"]], "source");
   seg("tr-format", [["all", "All"], ["short", "Shorts"], ["long", "Long"]], "format");
   const setup = $("tr-setup"), list = $("tr-list"); list.replaceChildren();
-  $("tr-format").hidden = TR.source === "ig";
+  seg("tr-sort", [["top", "Top"], ["new", "Last 72 h"], ["fast", "Fastest"], ["viral", "5×+ this month"]], "sort");
+  $("tr-format").hidden = TR.source === "ig"; $("tr-sort").hidden = TR.source !== "niche";
+  drawPicks(t);
   if (TR.source === "ig") return drawIgRivals();
   $("tr-note").textContent = t ? `Measured every hour · updated ${ago(t.updated)}` : "";
   if (!t) { setup.hidden = false; setup.replaceChildren(el("strong", null, "Trending needs your YouTube key."), el("p", "note", "Save the YOUTUBE_API_KEY secret in GitHub; it is the same key your YouTube stats use.")); return; }
-  const rows = (TR.source === "niche" ? t.niche : TR.source === "spanish" ? (t.spanish || []) : t.popular).filter(v => TR.format === "all" || (TR.format === "short") === v.short);
+  const rows = trSort((TR.source === "niche" ? t.niche : TR.source === "spanish" ? (t.spanish || []) : t.popular).filter(v => TR.format === "all" || (TR.format === "short") === v.short));
   setup.hidden = !((TR.source === "niche" && !t.niche.length) || (TR.source === "spanish" && !(t.spanish || []).length));
   if (TR.source === "spanish" && !setup.hidden) { setup.replaceChildren(el("strong", null, "Spanish inspiration arrives with the next update."), el("p", "note", "It searches Spanish Shorts from the last 14 days (\u201cdatos curiosos\u201d, \u201cqué pasaría si\u201d, \u201ccómo funciona\u201d by default; change them in Settings) every 6 hours.")); }
   else
@@ -3105,7 +3128,7 @@ function drawTrending() {
 
 // ───────── Inbox: the newest comments from every network in one place ─────────
 // GitHub collects them at each update (encrypted with the rest of the page). "Answered" is saved in the Studio, for all your devices.
-const IN = { net: "all", showDone: false, replies: {}, limit: 40 };
+const IN = { net: "all", showDone: false, replies: {}, limit: 40, q: false, only: null };
 const PERM_HELP = {
   instagram_manage_comments: "Add the instagram_manage_comments permission to your Meta app, then connect Meta again (npm run connect:meta).",
   pages_read_user_content: "Add the pages_read_user_content permission to your Meta app, then connect Meta again (npm run connect:meta)."
@@ -3142,15 +3165,19 @@ async function drawInbox() {
   const showDone = el("button", "btn grow-0", IN.showDone ? "Hide answered" : `Show answered (${all.length - open.length})`);
   showDone.setAttribute("aria-pressed", String(IN.showDone));
   showDone.addEventListener("click", () => { IN.showDone = !IN.showDone; drawInbox(); });
-  filters.append(sg, showDone);
+  const onlyQ = el("button", "btn grow-0", "Only questions");
+  onlyQ.setAttribute("aria-pressed", String(IN.q));
+  onlyQ.addEventListener("click", () => { IN.q = !IN.q; drawInbox(); });
+  filters.append(sg, showDone, onlyQ);
+  if (IN.only) { const clr = el("button", "chip on", "“" + IN.only.question.slice(0, 40) + "” ✕"); clr.addEventListener("click", () => { IN.only = null; drawInbox(); }); filters.append(clr); }
   card.append(filters);
   // The comments
-  const rows = (IN.showDone ? all : open).filter(x => IN.net === "all" || x.platform === IN.net), list = el("div", "p3-list");
+  const rows = (IN.showDone ? all : open).filter(x => (IN.net === "all" || x.platform === IN.net) && (!IN.q || isQ(x.text)) && (!IN.only || IN.only.ids.includes(x.id))), list = el("div", "p3-list");
   for (const x of rows.slice(0, IN.limit)) list.append(commentRow(x, done, err));
   if (!rows.length) list.append(el("div", "note", c ? (all.length ? "Nothing left to answer here. 🎉" : "No comments on your latest posts yet.") : ""));
   if (rows.length > IN.limit) { const more = el("button", "btn grow-0", `Show ${Math.min(40, rows.length - IN.limit)} more`); more.addEventListener("click", () => { IN.limit += 40; drawInbox(); }); list.append(more); }
   card.append(list, err);
-  box.replaceChildren(card);
+  box.replaceChildren(...[questionsCard(), card].filter(Boolean));
 }
 function commentRow(x, done, err) {
   const isDone = done.has(x.id), r = el("div", "p3-cm" + (isDone ? " done" : "")), top = el("div", "p3-cmh"), dot = el("i");
@@ -3233,7 +3260,7 @@ function drawIgRivals() {
 // ───────── Settings → Alerts on this device (Web Push) ─────────
 const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 const STANDALONE = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
-const PUSH_LABELS = [["takeoff", "🚀 A post taking off", "2× your typical post in its first week"], ["milestone", "🎉 Round numbers", "1K, 2.5K, 5K, 10K… followers"], ["goal", "🏆 Goals reached", "the goals in your config"], ["comments", "💬 New comments", "once per update, with the newest one"]];
+const PUSH_LABELS = [["takeoff", "🚀 A post taking off", "2× your typical post in its first week"], ["milestone", "🎉 Round numbers", "1K, 2.5K, 5K, 10K… followers"], ["goal", "🏆 Goals reached", "the goals in your config"], ["comments", "💬 New comments", "once per update, with the newest one"], ["viral", "🔥 Viral in your niche", "a video 20× its channel's normal"], ["brief", "☀️ Morning brief", "your AI's brief for today, between 7 and 11 am"]];
 const b64uBytes = s => { const b = atob(s.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - s.length % 4) % 4)); return Uint8Array.from(b, ch => ch.charCodeAt(0)); };
 const swReady = () => Promise.race([navigator.serviceWorker.ready, new Promise(r => setTimeout(() => r(null), 4000))]);
 const deviceName = () => { const u = navigator.userAgent; return (IOS ? "iPhone/iPad" : /Android/.test(u) ? "Android" : /Mac/.test(u) ? "Mac" : /Windows/.test(u) ? "Windows" : "Device") + " · " + (/Edg\//.test(u) ? "Edge" : /Firefox\//.test(u) ? "Firefox" : /Chrome\//.test(u) ? "Chrome" : /Safari\//.test(u) ? "Safari" : "browser"); };
@@ -3288,6 +3315,169 @@ async function pushOn() {
     catch (e) { const old = await reg.pushManager.getSubscription(); if (!old) throw e; await old.unsubscribe(); sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }); }
   }
   await api("/push/subscribe", "POST", { sub: sub.toJSON(), device: deviceName() });
+}
+
+// ───────── Trending → What to do today + the rivals sonar (from Atomic Studio's Rivals) ─────────
+const isQ = t => /\?|¿/.test(t) || /^\s*(how|what|why|where|when|which|who|can|could|does|do|is|are|will|would|should|did|cómo|como|qué|que|por qué|dónde|cuándo|cuál|cuánto|se puede)\b/i.test(t);
+const LEVELS = [2, 3, 5, 10, 20];
+function meter(score) {
+  const m = el("span", "p4-meter"), lit = LEVELS.filter(x => (score || 0) >= x).length;
+  for (let i = 0; i < LEVELS.length; i++) m.append(el("i", i < lit ? "on" + (i >= 3 ? " hot" : "") : null));
+  m.setAttribute("aria-hidden", "true");
+  return m;
+}
+function trSort(rows) {
+  if (TR.source !== "niche") return rows;
+  const now = Date.now();
+  if (TR.sort === "new") return rows.filter(v => now - v.published <= 72 * HOUR).sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
+  if (TR.sort === "fast") return [...rows].sort((a, b) => (b.lastHour ?? b.perHour ?? 0) - (a.lastHour ?? a.perHour ?? 0));
+  if (TR.sort === "viral") return rows.filter(v => (v.score ?? 0) >= 5).sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
+  return rows;
+}
+async function drawPicks(t) {
+  const box = $("tr-top");
+  if (TR.source !== "niche" || !t?.niche?.length) { box.replaceChildren(); return; }
+  let doc = { done: [] };
+  if (D.studio?.url) { try { doc = (await loadDoc("picks")) || doc; } catch { /* the list still shows, without "done" */ } }
+  if (TR.source !== "niche") return;
+  const done = new Set(doc.done || []), now = Date.now(), parts = [];
+  // The 3 niche videos most worth answering today: the most times their channel's normal, newer ones first
+  const picks = t.niche.filter(v => v.score != null && v.score >= 2 && now - v.published < 7 * DAY && !done.has(v.id))
+    .map(v => ({ v, w: v.score / (1 + (now - v.published) / (3 * DAY)) })).sort((a, b) => b.w - a.w).slice(0, 3).map(x => x.v);
+  if (picks.length) {
+    const card = el("div", "card p4-today"), head = el("div", "p3-cmh");
+    head.append(el("strong", null, "What to do today"), el("span", "tag", String(picks.length)));
+    card.append(head, el("div", "note", "The videos in your niche most worth answering with your own take. Tick one off when you've used it."));
+    const err = el("div", "err");
+    for (const v of picks) {
+      const row = el("div", "p4-pick"), x = el("div", "p4-x"), body = el("div");
+      x.append(el("b", "num" + (v.score >= 5 ? " hot" : ""), (v.score >= 100 ? Math.round(v.score) : v.score) + "×"), meter(v.score));
+      x.title = v.scoreKind === "normal" ? "Views compared with this channel's typical video" : "Views compared with the channel's subscribers";
+      body.append(Object.assign(el("a", null, v.title), { href: v.url, target: "_blank", rel: "noopener noreferrer" }),
+        el("div", "note", `${v.channel} · ${compact(v.views)} views · ${ago(v.published)}`));
+      if (D.studio?.url) {
+        const acts = el("div", "p2-acts"), use = el("button", "btn grow-0", "Use as idea"), ok = el("button", "btn grow-0", "✓ Done");
+        const tick = async () => { await saveDoc("picks", { done: [...done, v.id] }); drawPicks(D.trending); };
+        use.addEventListener("click", () => busy(use, err, async () => {
+          ST.ideas = (await api("/ideas", "POST", { title: "Inspired by: " + v.title, notes: `${v.url}\n${v.channel} · ${compact(v.views)} views${v.score ? ` · ${v.score}× ${v.scoreKind === "normal" ? "their normal" : "their subscribers"}` : ""}` })).ideas;
+          await tick();
+        }));
+        ok.addEventListener("click", () => busy(ok, err, tick));
+        acts.append(use, ok); body.append(acts);
+      }
+      row.append(x, body); card.append(row);
+    }
+    card.append(err); parts.push(card);
+  }
+  const sonar = sonarCard(t.niche.filter(v => now - v.published <= 72 * HOUR));
+  if (sonar) parts.push(sonar);
+  box.replaceChildren(...parts);
+}
+// The sonar: every niche video of the last 72 h is an echo. Center = just posted, each ring one more day,
+// each channel keeps its own bearing, bigger = more times its channel's normal. Tap an echo to read it.
+let ECHO = null;
+function sonarCard(xs) {
+  if (xs.length < 2) return null;
+  const now = Date.now(), card = el("div", "card p4-sonar-card"), scr = el("div", "p4-sonar"), read = el("div", "p4-read");
+  scr.setAttribute("aria-label", "Sonar: your niche's videos of the last 72 hours");
+  scr.append(el("div", "p4-sweep"));
+  for (const [h, r] of [[24, 1 / 3], [48, 2 / 3], [72, 1]]) { const ring = el("div", "p4-ring"); ring.style.inset = ((1 - r) * 50) + "%"; ring.append(el("span", null, h + " h")); scr.append(ring); }
+  scr.append(el("div", "p4-core"));
+  const chans = [...new Set(xs.map(x => x.channel))].sort((a, b) => a.localeCompare(b));
+  const rnd = s => { let h = 2166136261; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return ((h >>> 0) % 1000) / 1000; };
+  const echoes = xs.map(x => {
+    const k = chans.indexOf(x.channel), bearing = ((k + 0.5 + (rnd(x.id) - 0.5) * 0.7) / chans.length) * 2 * Math.PI;
+    const dist = 0.06 + 0.88 * Math.min(1, (now - x.published) / (72 * HOUR));
+    return { x, bearing, dist, size: Math.round(Math.max(8, Math.min(26, 8 + Math.log2(Math.max(1, x.score || 1)) * 3))) };
+  }).sort((a, b) => a.size - b.size);
+  const btns = [];
+  const show = e => {
+    ECHO = e.x.id;
+    for (const b of btns) b.setAttribute("aria-pressed", String(b._id === ECHO));
+    const big = el("b", "p4-big num" + ((e.x.score || 0) >= 5 ? " hot" : ""), e.x.score != null ? e.x.score + "×" : "—");
+    big.append(el("small", null, e.x.scoreKind === "subs" ? "their subs" : "their normal"));
+    const info = el("div");
+    info.append(Object.assign(el("a", null, e.x.title), { href: e.x.url, target: "_blank", rel: "noopener noreferrer" }),
+      el("div", "note", `${e.x.channel} · ${compact(e.x.views)} views · ${ago(e.x.published)}${e.x.perHour ? ` · ${compact(e.x.perHour)}/h` : ""}`));
+    read.replaceChildren(big, info);
+  };
+  for (const e of echoes) {
+    const b = el("button", "p4-echo" + ((e.x.score || 0) >= 5 ? " hot" : "")); b.type = "button"; b._id = e.x.id;
+    b.style.left = (50 + Math.sin(e.bearing) * e.dist * 50) + "%"; b.style.top = (50 - Math.cos(e.bearing) * e.dist * 50) + "%";
+    b.style.setProperty("--t", e.size + "px");
+    b.setAttribute("aria-label", `${e.x.title}, ${e.x.channel}, ${e.x.score ?? "—"} times their normal`); b.title = `${e.x.title} (${e.x.channel})`;
+    b.addEventListener("click", () => show(e));
+    btns.push(b); scr.append(b);
+  }
+  const head = el("div", "p3-cmh"); head.append(el("strong", null, "Sonar"), el("span", "note", "your niche · last 72 h"));
+  card.append(head, scr, read, el("p", "note", `${xs.length} videos. The center is just posted; each ring is one more day. Bigger means more times its channel's normal; green is 5× or more.`));
+  show(echoes.find(e => e.x.id === ECHO) || [...echoes].sort((a, b) => (b.x.score || 0) - (a.x.score || 0))[0]);
+  return card;
+}
+
+// ───────── Inbox → questions people keep asking (grouped by the AI at each update) ─────────
+function questionsCard() {
+  const q = D.questions;
+  if (!q?.groups?.length) return null;
+  const card = el("div", "card form"), head = el("div", "p3-cmh"), err = el("div", "err");
+  head.append(el("strong", null, "Questions people keep asking"), el("span", "tag", `${q.total || 0} questions in 30 days`));
+  card.append(head, el("div", "note", `Grouped by ${aiNameText()} · updated ${ago(q.updated)}. Each one is a video your audience is asking for.`));
+  for (const g of q.groups) {
+    const row = el("div", "p4-q"), top = el("div", "p3-cmh");
+    top.append(el("span", "tag num", `asked ${g.ids.length}×`), el("b", null, g.question));
+    row.append(top);
+    if (g.idea) row.append(el("div", "note", "Video idea: " + g.idea));
+    const acts = el("div", "p2-acts"), see = el("button", "btn grow-0", IN.only === g ? "Show all comments" : "Show these comments");
+    see.addEventListener("click", () => { IN.only = IN.only === g ? null : g; IN.showDone = true; drawInbox(); });
+    acts.append(see);
+    if (D.studio?.url && g.idea) {
+      const use = el("button", "btn grow-0", "Use as idea");
+      use.addEventListener("click", () => busy(use, err, async () => { ST.ideas = (await api("/ideas", "POST", { title: g.idea, notes: `Viewers asked ${g.ids.length}×: ${g.question}` })).ideas; use.textContent = "Added to Ideas ✓"; }));
+      acts.append(use);
+    }
+    row.append(acts); card.append(row);
+  }
+  card.append(err);
+  return card;
+}
+
+// ───────── Stats → Do the first hours tell? (Atomic Studio's "How often is it right?") ─────────
+// If a post is above its channel's typical post at the same age early on, is it still above days later?
+const HIT_PAIRS = [[3, 72], [24, 168]];
+function hitsCard(chs) {
+  const res = HIT_PAIRS.map(([a, b]) => ({ a, b, n: 0, ok: 0, up: 0, early: [] }));
+  for (const c of chs) {
+    const vids = D.videos?.[c.id] || [], unit = vids.some(v => v.views != null) ? "views" : "likes";
+    const curves = new Map(vids.map(v => [v.id, ageCurve(v, unit)]));
+    const at = (id, h) => curves.get(id)?.find(p => p.h === h)?.v;
+    const typ = (id, h) => { const vals = vids.filter(v => v.id !== id).map(v => at(v.id, h)).filter(x => x != null); return vals.length >= 3 ? median(vals) : null; };
+    for (const r of res) for (const v of vids) {
+      const va = at(v.id, r.a), vb = at(v.id, r.b), ta = typ(v.id, r.a), tb = typ(v.id, r.b);
+      if (va == null || vb == null || ta == null || tb == null) continue;
+      const upA = va > ta, upB = vb > tb;
+      r.n++; if (upA === upB) r.ok++; if (upB) r.up++;
+      r.early.push({ v, c, upA, upB });
+    }
+  }
+  const sure = n => n >= 30 ? "sure" : n >= 10 ? "fairly sure" : "too early to trust";
+  const card = el("div", "card form");
+  card.append(el("div", "note", "If a post beats your typical post a few hours in (same age, same channel), is it still above days later? It fills itself in with every update; a post needs its history from its first hours, and 3 others at the same age to compare."));
+  for (const r of res) {
+    const row = el("div", "p4-hit"), big = el("b", "num", r.n ? Math.round(r.ok / r.n * 100) + "%" : "—"), txt = el("div");
+    txt.append(el("strong", null, `At ${ageLabel(r.a)} → at ${ageLabel(r.b)}`),
+      el("div", "note", r.n ? `Right ${r.ok} of ${r.n} times · ${sure(r.n)}` : "No cases yet: it needs posts tracked from their first hours."));
+    if (r.n) {
+      const always = r.up * 2 >= r.n ? "above" : "below", base = Math.round(Math.max(r.up, r.n - r.up) / r.n * 100), diff = Math.round(r.ok / r.n * 100) - base;
+      txt.append(el("div", "note", `Always guessing “${always}” would be right ${base}%. ${r.n < 10 ? "Too few cases to judge yet." : diff >= 5 ? `The first hours beat that by ${diff} points: they do tell.` : diff > -5 ? "About the same: the first hours don't tell much yet." : "Worse than guessing: don't judge a post this early."}`));
+    }
+    row.append(big, txt); card.append(row);
+  }
+  const last = res[0].early.filter(e => e.upA && e.v.published).sort((x, y) => y.v.published - x.v.published).slice(0, 4);
+  if (last.length) {
+    card.append(el("h3", "p2-h", `Recent posts that started above at ${ageLabel(res[0].a)}`));
+    for (const e of last) { const r = el("div", "p3-post"), a = el("button", "p2-link", e.v.title); a.addEventListener("click", () => openVideoStats({ ...e.v, channel: e.c })); r.append(a, el("span", "tag", e.upB ? "stayed above ✓" : "fell below")); card.append(r); }
+  }
+  return card;
 }
 
 // ───────── Settings ─────────
@@ -3673,6 +3863,7 @@ function drawStatsView() {
   add("sources", "🧲", "Where followers came from", srcItems.length ? "Top: " + srcItems[0].label : "Which posts brought followers", srcCard);
   add("top", "📼", "Top posts in this range", top.length ? `${top.length} post${top.length === 1 ? "" : "s"} · tap one for its stats` : "No post activity yet", statCard("Top posts in this range", "Gains inside the range, not all-time totals. Tap a post for its stats.", tw));
   add("compare", "⚖️", "Compare posts", "Up to 3 posts, lined up by hours since posting", compareCard(chs));
+  add("hits", "🎯", "Do the first hours tell?", "How often an early lead holds days later", hitsCard(chs));
   add("platforms", "📊", "Every platform", "Each account side by side, same range", statCard("Every platform", "Same range for each account.", pw));
   add("youtube", "▶️", "YouTube deep stats", "Exact numbers from YouTube Analytics", drawYA(chs));
   box.replaceChildren(filters, scope, kp, grid1, fold);

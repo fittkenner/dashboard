@@ -866,6 +866,25 @@ Answer ONLY with JSON: {"headline":"one sentence: how things are going today","g
       }
 
       // ───────── Comments inbox: a reply Alfred suggests (you copy it and reply on the platform) ─────────
+      // Questions your viewers keep asking (from the comments inbox), grouped by the AI; called by GitHub at each update
+      if (p === "/tools/questions" && m === "POST") {
+        const list = (Array.isArray(body.comments) ? body.comments : []).slice(0, 80).map(c => ({ id: clip(c.id, 120), text: clip(c.text, 300), post: clip(c.post, 120) })).filter(c => c.id && c.text);
+        if (list.length < 3) return json({ groups: [] });
+        await this.cap("questions", 8);
+        const a = await ask(this.env, [
+          { role: "system", content: SYSTEM },
+          { role: "user", content: `These are questions viewers asked in my comments (id | post | comment):
+${list.map(c => `${c.id} | ${c.post} | ${c.text}`).join("\n")}
+
+Group the ones that ask the same thing (in any language). Keep only groups with 2 or more comments, most asked first, at most 6.
+For each group: the question in plain English, the ids, and a video idea that answers it.
+Answer ONLY with JSON: {"groups":[{"question":"...","ids":["..."],"idea":"a short video title that answers it"}]}` }
+        ], { temperature: 0.3, maxTokens: 1500 });
+        const ids = new Set(list.map(c => c.id)), r = parseJSON(a.text);
+        const groups = (Array.isArray(r?.groups) ? r.groups : []).map(g => ({ question: clip(g.question, 200), idea: clip(g.idea, 160), ids: [...new Set((Array.isArray(g.ids) ? g.ids : []).map(String).filter(x => ids.has(x)))] }))
+          .filter(g => g.question && g.ids.length >= 2).sort((x, y) => y.ids.length - x.ids.length).slice(0, 6);
+        return json({ groups, model: a.model });
+      }
       if (p === "/tools/reply" && m === "POST") {
         const text = clip(body.comment, 1500).trim();
         if (!text) return json({ error: "which comment?" }, 400);
@@ -988,6 +1007,7 @@ const DOCS = {
   plan: d => ({ items: rows(d.items, 600, x => ymd(x?.date) && String(x.title || "").trim() ? { id: clip(x.id, 12) || uid(), date: x.date, title: clip(x.title, 140).trim(),
     network: clip(x.network, 20), status: ["idea", "script", "making", "ready", "posted"].includes(x.status) ? x.status : "idea", notes: clip(x.notes, 400) } : null) }),
   inbox: d => ({ done: (Array.isArray(d.done) ? d.done : []).map(x => clip(x, 120)).filter(Boolean).slice(-3000) }),
+  picks: d => ({ done: (Array.isArray(d.done) ? d.done : []).map(x => clip(x, 120)).filter(Boolean).slice(-1000) }),
   changes: d => ({ items: rows(d.items, 600, x => x?.key && String(x.tag || "").trim() ? { id: clip(x.id, 12) || uid(), key: clip(x.key, 80), title: clip(x.title, 140), network: clip(x.network, 20),
     tag: clip(x.tag, 60).trim(), note: clip(x.note, 300), t: +x.t || Date.now() } : null) })
 };
@@ -1041,7 +1061,7 @@ async function vision(env, dataUrl, b64, prompt) {
 }
 
 // ───────── Web Push (RFC 8291 encryption + RFC 8292 VAPID), with the Workers' WebCrypto only ─────────
-const PUSH_KINDS = { takeoff: true, milestone: true, goal: true, comments: true, brief: false };
+const PUSH_KINDS = { takeoff: true, milestone: true, goal: true, comments: true, viral: true, brief: true };
 const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const unb64u = s => Uint8Array.from(atob(String(s).replace(/-/g, "+").replace(/_/g, "/") + "===".slice((String(s).length + 3) % 4)), c => c.charCodeAt(0));
 const cat = (...a) => { const out = new Uint8Array(a.reduce((n, x) => n + x.length, 0)); let i = 0; for (const x of a) { out.set(x, i); i += x.length; } return out; };

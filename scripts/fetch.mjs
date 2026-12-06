@@ -10,7 +10,7 @@
 //   anything   MANUAL_STATS  JSON like {"tiktok":{"followers":12345,"views":678900}}  (overrides the API for that run)
 import { writeFileSync } from "node:fs";
 import { collectTrending } from "./trending.mjs";
-import { collectComments, collectIgRivals, computeAlerts, sendAlerts } from "./extras.mjs";
+import { collectComments, collectIgRivals, computeAlerts, sendAlerts, collectQuestions, morningBrief } from "./extras.mjs";
 import { loadConfig, requirePassword, readPublishedState, compactHistory, compactPostHistory, readVault, writeVault, studioToken, readStudio, STATE_FILE } from "./lib.mjs";
 
 const GRAPH = `https://graph.facebook.com/${process.env.GRAPH_API_VERSION || "v24.0"}`;
@@ -309,7 +309,12 @@ catch (e) { warnX("Comments", e); state.comments = prev?.comments || null; }
 try { state.igRivals = await collectIgRivals({ names: settings.igCompetitors || [], prev: prev?.igRivals, graph: GRAPH, metaToken, igId: VAULT.meta?.igId, now }); }
 catch (e) { warnX("Instagram rivals", e); state.igRivals = prev?.igRivals || null; }
 if (studio?.url) {
-  try { const r = await sendAlerts({ studioUrl: studio.url, token: studioToken(password), events: computeAlerts({ prev, state, config, now }) }); if (r?.sent) console.log(`Phone alerts sent: ${r.sent}`); }
+  const token = studioToken(password), events = computeAlerts({ prev, state, config, now });
+  try { state.questions = await collectQuestions({ prev, state, studioUrl: studio.url, token, now }); }
+  catch (e) { warnX("Repeated questions", e); state.questions = prev?.questions || null; }
+  try { const b = await morningBrief({ state, settings, timezone: config.timezone, studioUrl: studio.url, token, now }); if (b) events.push(b); }
+  catch (e) { warnX("Morning brief", e); }
+  try { const r = await sendAlerts({ studioUrl: studio.url, token, events }); if (r?.sent) console.log(`Phone alerts sent: ${r.sent}`); }
   catch (e) { warnX("Phone alerts", e); }
 }
 

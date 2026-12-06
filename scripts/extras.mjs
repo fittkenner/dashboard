@@ -115,6 +115,9 @@ export function computeAlerts({ prev, state, config, now }) {
       if (ratio >= 2 && metric(v) >= 200) out.push({ key: `takeoff:${ch.id}:${v.id}`, kind: "takeoff", title: `🚀 Taking off on ${net}`, body: `"${clip(v.title, 70)}" has ${fmt(metric(v))} ${v.views != null ? "views" : "likes"}, ${ratio.toFixed(1)}× your typical post.`, url: v.url || "./#home" });
     }
   }
+  // A video in your niche going viral: 20× (or more) its channel's normal, in its first 3 days
+  for (const v of (state.trending?.niche || []).filter(v => v.score >= 20 && now - v.published < 3 * 864e5).slice(0, 3))
+    out.push({ key: `viral:${v.id}`, kind: "viral", title: `🔥 Viral in your niche: ${v.score}×`, body: `"${clip(v.title, 70)}" (${v.channel}) has ${fmt(v.views)} views, ${v.score}× ${v.scoreKind === "subs" ? "its subscribers" : "its channel's normal"}.`, url: v.url || "./#trending" });
   // New comments since the last update (one alert for the batch)
   const before = new Set((prev?.comments?.items || []).map(c => c.id)), fresh = (state.comments?.items || []).filter(c => !before.has(c.id) && !c.mine && now - c.t < 2 * 864e5);
   if (fresh.length && prev?.comments) out.push({ key: `comments:${fresh[0].id}`, kind: "comments", title: `💬 ${fresh.length} new comment${fresh.length > 1 ? "s" : ""}`, body: `${fresh[0].author}: "${clip(fresh[0].text, 90)}"`, url: "./#studio" });
@@ -126,4 +129,53 @@ export async function sendAlerts({ studioUrl, token, events }) {
   if (!studioUrl || !events.length) return null;
   const r = await fetch(studioUrl.replace(/\/$/, "") + "/push/notify", { method: "POST", headers: { authorization: "Bearer " + token, "content-type": "application/json" }, body: JSON.stringify({ events }) });
   return r.ok ? r.json() : { error: r.status };
+}
+
+// ───────── Questions your viewers keep asking (grouped by the Studio's AI, at most every 6 hours) ─────────
+export const isQuestion = t => /\?|¿/.test(t) || /^\s*(how|what|why|where|when|which|who|can|could|does|do|is|are|will|would|should|did|cómo|como|qué|que|por qué|dónde|cuándo|cuál|cuánto|se puede)\b/i.test(t);
+export async function collectQuestions({ prev, state, studioUrl, token, now }) {
+  const qs = (state.comments?.items || []).filter(c => !c.mine && now - c.t < 30 * 864e5 && isQuestion(c.text));
+  const old = prev?.questions, oldIds = new Set(old?.asked || []), fresh = qs.some(c => !oldIds.has(c.id));
+  if (!studioUrl || qs.length < 3) return { updated: now, groups: [], asked: qs.map(c => c.id), total: qs.length };
+  if (old && (!fresh || now - old.updated < 6 * 36e5)) return { ...old, total: qs.length };
+  const r = await fetch(studioUrl.replace(/\/$/, "") + "/tools/questions", { method: "POST", headers: { authorization: "Bearer " + token, "content-type": "application/json" },
+    body: JSON.stringify({ comments: qs.slice(0, 80).map(c => ({ id: c.id, text: c.text, post: c.post?.title || "" })) }) });
+  if (!r.ok) throw new Error("Studio answered " + r.status);
+  const j = await r.json();
+  return { updated: now, groups: j.groups || [], asked: qs.map(c => c.id), total: qs.length };
+}
+
+// ───────── Morning brief on the phone: the Studio writes "today" once a day, GitHub pushes its headline in the morning ─────────
+const LABELS = { youtube: "YouTube", tiktok: "TikTok", instagram: "Instagram", facebook: "Facebook" };
+export function briefContext(state, now) {
+  const lines = [], DAY = 864e5;
+  const change = (pts, ms) => { const last = pts[pts.length - 1], base = pts.filter(p => p.t <= last.t - ms).pop(); return base ? last.followers - base.followers : null; };
+  const signed = n => n == null ? "—" : (n > 0 ? "+" : "") + n.toLocaleString("en-US");
+  for (const ch of state.channels) {
+    const pts = (state.history[ch.id] || []).filter(p => p.followers != null).sort((a, b) => a.t - b.t);
+    if (!pts.length) continue;
+    lines.push(`${LABELS[ch.platform] || ch.platform} "${ch.name}": ${pts[pts.length - 1].followers.toLocaleString("en-US")} followers; last 7 days ${signed(change(pts, 7 * DAY))}, last 30 days ${signed(change(pts, 30 * DAY))}.`);
+  }
+  const posts = state.channels.flatMap(ch => {
+    const vids = state.videos[ch.id] || [], m = v => v.views ?? v.likes, base = median(vids.map(m).filter(x => x != null));
+    return vids.map(v => ({ ...v, net: LABELS[ch.platform], ratio: base && m(v) != null ? m(v) / base : null }));
+  }).sort((a, b) => b.published - a.published).slice(0, 12);
+  if (posts.length) lines.push("Latest posts:", ...posts.map(v => `- [${v.net}] "${clip(v.title, 90)}" · ${Math.max(0, Math.round((now - v.published) / 36e5))} h ago · ${v.views != null ? v.views.toLocaleString("en-US") + " views" : (v.likes || 0).toLocaleString("en-US") + " likes"}${v.ratio != null ? ` · ${v.ratio.toFixed(1)}× the channel's typical post` : ""}`));
+  const hot = (state.trending?.niche || []).slice(0, 5);
+  if (hot.length) lines.push("Taking off in my niche right now:", ...hot.map(v => `- "${clip(v.title, 90)}" (${v.channel}) · ${v.views.toLocaleString("en-US")} views${v.score ? ` · ${v.score}× their normal` : ""}`));
+  return lines.join("\n") || "No numbers yet.";
+}
+export async function morningBrief({ state, settings, timezone, studioUrl, token, now }) {
+  if (!studioUrl) return null;
+  const hour = +new Intl.DateTimeFormat("en-US", { timeZone: timezone || "America/Los_Angeles", hour: "numeric", hourCycle: "h23" }).format(now);
+  if (hour < 7 || hour >= 11) return null;
+  const base = studioUrl.replace(/\/$/, ""), headers = { authorization: "Bearer " + token, "content-type": "application/json" };
+  let j = await (await fetch(base + "/brief", { headers })).json();
+  if (!j.brief) {
+    const r = await fetch(base + "/brief", { method: "POST", headers, body: JSON.stringify({ context: briefContext(state, now) }) });
+    if (!r.ok) throw new Error("Studio answered " + r.status);
+    j = await r.json();
+  }
+  if (!j.brief?.headline) return null;
+  return { key: `brief:${j.date}`, kind: "brief", title: `☀️ ${settings.assistantName || "Alfred"} today`, body: clip(j.brief.headline, 160) + (j.brief.today?.[0] ? ` First: ${clip(j.brief.today[0], 90)}` : ""), url: "./#home" };
 }
