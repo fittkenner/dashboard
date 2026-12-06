@@ -68,7 +68,7 @@ export async function collectTrending({ key, settings, prev, now }) {
     try {
       const chans = await channelInfo(ids, key), vidIds = [], ofChannel = new Map();
       for (const ch of chans.values()) {
-        out.channels.push({ id: ch.id, title: ch.snippet.title, subs: +ch.statistics.subscriberCount || 0, thumb: ch.snippet.thumbnails?.default?.url });
+        out.channels.push({ id: ch.id, title: ch.snippet.title, subs: ch.statistics.hiddenSubscriberCount ? null : +ch.statistics.subscriberCount || 0, views: +ch.statistics.viewCount || 0, videos: +ch.statistics.videoCount || 0, thumb: ch.snippet.thumbnails?.default?.url });
         try {
           const pl = await yt(`playlistItems?part=contentDetails&maxResults=15&playlistId=${ch.contentDetails.relatedPlaylists.uploads}`, key);
           const vs = pl.items.map(i => i.contentDetails.videoId); vidIds.push(...vs); ofChannel.set(ch.id, vs);
@@ -87,6 +87,13 @@ export async function collectTrending({ key, settings, prev, now }) {
         }
       }
     } catch (e) { warnings.push("competitors: " + e.message); }
+  }
+  // Competitors' growth: one snapshot a day per channel, 60 days (kept when this run couldn't read them)
+  out.chHist = prev?.chHist || {};
+  if (out.channels.length) {
+    const day = new Date(now).toISOString().slice(0, 10);
+    for (const c of out.channels) out.chHist[c.id] = [...(out.chHist[c.id] || []).filter(x => x.d !== day), { d: day, subs: c.subs, views: c.views, videos: c.videos }].slice(-60);
+    for (const id of Object.keys(out.chHist)) if (!ids.includes(id)) delete out.chHist[id];
   }
 
   // Keyword searches (expensive: 100 units each), every 3 hours, last 7 days

@@ -814,15 +814,25 @@ Give one entry per title, in the same order.` }
         if (!img) return json({ error: "send a JPEG, PNG or WebP picture" }, 400);
         if (img[2].length > 2e6) return json({ error: "the picture is too big (max 1.5 MB)" }, 413);
         await this.cap("thumb", 25);
-        const title = clip(body.title, 200).trim();
-        const prompt = `Rate this thumbnail for a vertical short video${title ? ` titled "${title}"` : ""}, like a viewer scrolling on a phone, where it shows about 160 px wide.
-A good one has ONE clear idea, at most 4 big words (never repeating the title), and still reads when tiny.
-Answer ONLY with JSON: {"score":0-100,"oneIdea":true,"idea":"the one idea you see, or what competes for attention","words":"the words you can read on it, or none","fewWords":true,"readableSmall":true,"notes":"two short sentences","fixes":["3 concrete fixes"]}`;
-        const a = await vision(this.env, img[0], img[2], prompt);
-        const r = parseJSON(a.text);
-        if (!r || typeof r !== "object" || r.score == null) return json({ error: "The AI couldn't read the picture this time. Try again." }, 502);
-        return json({ rating: { score: Math.max(0, Math.min(100, Math.round(+r.score || 0))), oneIdea: !!r.oneIdea, idea: clip(r.idea, 300), words: clip(r.words, 120), fewWords: !!r.fewWords,
-          readableSmall: !!r.readableSmall, notes: clip(r.notes, 500), fixes: (Array.isArray(r.fixes) ? r.fixes : []).slice(0, 4).map(x => clip(x, 200)), model: a.model } });
+        return json({ rating: await rateThumb(this.env, img[0], img[2], clip(body.title, 200).trim()) });
+      }
+      // Your published thumbnails: each YouTube video's thumbnail rated once and kept (30 new ratings a day)
+      if (p === "/tools/thumb-yt" && m === "POST") {
+        const id = String(body.id || "").match(/^[\w-]{11}$/)?.[0];
+        if (!id) return json({ error: "send a YouTube video id" }, 400);
+        const have = await this.get("thumbyt:" + id, null);
+        if (have && !body.force) return json({ rating: have });
+        await this.cap("thumbyt", 30);
+        let buf = null;
+        for (const q of ["maxresdefault", "hqdefault"]) { const r = await fetch(`https://i.ytimg.com/vi/${id}/${q}.jpg`); if (r.ok) { const b = await r.arrayBuffer(); if (b.byteLength > 4000) { buf = b; break; } } }
+        if (!buf) return json({ error: "YouTube didn't hand over this thumbnail." }, 502);
+        const b64 = toBase64(new Uint8Array(buf));
+        const rating = { ...await rateThumb(this.env, "data:image/jpeg;base64," + b64, b64, clip(body.title, 200).trim()), id, t: Date.now() };
+        await this.put("thumbyt:" + id, rating);
+        const ids = [id, ...(await this.get("thumbyts", [])).filter(x => x !== id)];
+        for (const old of ids.slice(80)) await this.ctx.storage.delete("thumbyt:" + old);
+        await this.put("thumbyts", ids.slice(0, 80));
+        return json({ rating });
       }
 
       // ───────── Alfred today: a daily brief that learns from your votes and corrections ─────────
@@ -1095,6 +1105,22 @@ async function ytSearch(key, q) {
       views: st?.statistics?.viewCount != null ? +st.statistics.viewCount : null, duration: d ? (+d[1] || 0) * 3600 + (+d[2] || 0) * 60 + (+d[3] || 0) : null,
       thumb: x.snippet?.thumbnails?.medium?.url || "", url: "https://www.youtube.com/watch?v=" + x.id.videoId };
   });
+}
+// A thumbnail rated like a viewer scrolling on a phone (about 160 px wide)
+async function rateThumb(env, dataUrl, b64, title) {
+  const prompt = `Rate this thumbnail for a vertical short video${title ? ` titled "${title}"` : ""}, like a viewer scrolling on a phone, where it shows about 160 px wide.
+A good one has ONE clear idea, at most 4 big words (never repeating the title), and still reads when tiny.
+Answer ONLY with JSON: {"score":0-100,"oneIdea":true,"idea":"the one idea you see, or what competes for attention","words":"the words you can read on it, or none","fewWords":true,"readableSmall":true,"notes":"two short sentences","fixes":["3 concrete fixes"]}`;
+  const a = await vision(env, dataUrl, b64, prompt);
+  const r = parseJSON(a.text);
+  if (!r || typeof r !== "object" || r.score == null) throw Object.assign(new Error("The AI couldn't read the picture this time. Try again."), { status: 502 });
+  return { score: Math.max(0, Math.min(100, Math.round(+r.score || 0))), oneIdea: !!r.oneIdea, idea: clip(r.idea, 300), words: clip(r.words, 120), fewWords: !!r.fewWords,
+    readableSmall: !!r.readableSmall, notes: clip(r.notes, 500), fixes: (Array.isArray(r.fixes) ? r.fixes : []).slice(0, 4).map(x => clip(x, 200)), model: a.model };
+}
+function toBase64(bytes) {
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
 }
 // Free Workers AI models that can see pictures, tried in order
 async function vision(env, dataUrl, b64, prompt) {

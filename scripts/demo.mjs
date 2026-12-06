@@ -34,7 +34,7 @@ videos["yt-main"] = titles.map((title, i) => {
   let acc = 0; const pts = [];
   for (let t = published; t <= now; t += 20 * 6e4) { acc += rate(t) / Math.sqrt(1 + (t - published) / DAY); pts.push([t, acc]); }
   for (const [t, a] of pts) if (t >= now - 30 * DAY) hist.push({ t, views: Math.round(views * a / acc), likes: Math.round(views * 0.045 * a / acc), comments: Math.round(views * 0.006 * a / acc) });
-  return { id: "demo" + i, title, published, thumb: "", url: "https://www.youtube.com", views, likes: Math.round(views * 0.045), comments: Math.round(views * 0.006), hist: compactPostHistory(hist, now) };
+  return { id: ("demoVideo" + i).padEnd(11, "x"), title, published, thumb: "", url: "https://www.youtube.com", views, likes: Math.round(views * 0.045), comments: Math.round(views * 0.006), hist: compactPostHistory(hist, now) };
 });
 videos["tiktok"] = ["Desk build in 60 seconds", "POV: your first sponsor email", "Rating my old videos"].map((title, i) => {
   const published = now - (i * 2 + 1.2) * DAY, views = [48000, 9100, 22500][i];
@@ -53,7 +53,7 @@ const state = { trending, settings: { region: "US", keywords: ["desk setup"], co
     const d = i => new Date(now - i * DAY).toISOString().slice(0, 10), daily = [];
     for (let i = 90; i >= 2; i--) { const v = Math.round(900 + rnd() * 1400 + (i < 20 ? 1500 : 0)); daily.push({ day: d(i), views: v, estimatedMinutesWatched: Math.round(v * 0.55), averageViewDuration: 33, subscribersGained: Math.round(v / 60), subscribersLost: Math.round(rnd() * 6), likes: Math.round(v * 0.045), comments: Math.round(v * 0.006), shares: Math.round(v * 0.004) }); }
     return { connected: true, fetchedAt: now - 3 * HOUR, start: d(90), end: d(0), daily,
-      videos: videos["yt-main"].map((v, i) => ({ video: v.id, title: v.title, views: v.views, estimatedMinutesWatched: Math.round(v.views * 0.5), averageViewDuration: 20 + i * 2, averageViewPercentage: 118 - i * 9, subscribersGained: Math.round(v.views / (40 + i * 12)), likes: v.likes, comments: v.comments, shares: Math.round(v.views * 0.004) })),
+      videos: videos["yt-main"].map((v, i) => ({ video: v.id, title: v.title, views: v.views, estimatedMinutesWatched: Math.round(v.views * 0.5), averageViewDuration: 20 + i * 2, averageViewPercentage: 118 - i * 9, subscribersGained: Math.round(v.views / (40 + i * 12)), likes: v.likes, comments: v.comments, shares: Math.round(v.views * 0.004), engagedViews: Math.round(v.views * (0.62 + (i % 3) * 0.08)), subscribersLost: Math.round(v.views / 900) })),
       traffic: [["SHORTS", 81000], ["YT_SEARCH", 6100], ["SUBSCRIBER", 4200], ["YT_CHANNEL", 2100], ["EXT_URL", 900], ["NO_LINK_OTHER", 400]].map(([k, v]) => ({ insightTrafficSourceType: k, views: v, estimatedMinutesWatched: v / 2 })),
       countries: [["US", 41000, 610], ["GB", 9000, 120], ["CA", 7200, 98], ["IN", 6900, 40], ["AU", 4100, 51], ["DE", 2600, 19]].map(([c, v, s]) => ({ country: c, views: v, subscribersGained: s })),
       audience: [["age13-17", "male", 9], ["age13-17", "female", 5], ["age18-24", "male", 24], ["age18-24", "female", 12], ["age25-34", "male", 22], ["age25-34", "female", 9], ["age35-44", "male", 11], ["age35-44", "female", 4], ["age45-54", "male", 3], ["age55-64", "female", 1]].map(([a, g, p]) => ({ ageGroup: a, gender: g, viewerPercentage: p })),
@@ -75,7 +75,13 @@ state.settings.igCompetitors = ["buildbros", "setupdaily"];
 // Phase 5: two keyword-search hits from a channel not watched yet, and one retention curve
 trending.niche.push(tv("n5", "Desk under $100 challenge", "Desk Nerd", 40, 95000, 8.3, true, { channelId: "UCdesknerd00000000000000", scoreKind: "subs", source: "search", keyword: "desk setup" }),
   tv("n6", "I fixed my wobbly desk", "Desk Nerd", 60, 51000, 4.1, true, { channelId: "UCdesknerd00000000000000", scoreKind: "subs", source: "search", keyword: "desk setup" }));
-state.ytAnalytics.retention = { [videos["yt-main"][0].id]: Array.from({ length: 101 }, (_, i) => { const x = i / 100; return [x, +(x < 0.06 ? 1.02 - x * 4 : 0.8 - 0.25 * x + (x > 0.92 ? (x - 0.92) * 1.5 : 0)).toFixed(3), +(0.62 - 0.1 * x).toFixed(3)]; }) };
+// Phase 6: more curves to compare, where each new video's views came from, competitors' daily history
+const curve = (k, end) => Array.from({ length: 101 }, (_, i) => { const x = i / 100; return [x, +Math.max(0.05, (x < 0.04 ? 1 - x * k : 1 - 0.04 * k - (1 - 0.04 * k - end) * x)).toFixed(3), 0.5]; });
+const vy = videos["yt-main"];
+state.ytAnalytics.sources = { [vy[0].id]: [["SHORTS", 52000], ["YT_SEARCH", 3100], ["SUBSCRIBER", 1900], ["YT_CHANNEL", 800], ["EXT_URL", 200]] };
+trending.channels = [{ id: "UCbuildbros0000000000000", title: "Build Bros", subs: 391000, views: 9.1e7, videos: 640 }, { id: "UCwoodlab000000000000000", title: "Wood Lab", subs: 48200, views: 6.2e6, videos: 210 }];
+trending.chHist = Object.fromEntries(trending.channels.map((c, k) => [c.id, Array.from({ length: 35 }, (_, i) => ({ d: new Date(now - (34 - i) * DAY).toISOString().slice(0, 10), subs: Math.round(c.subs - (34 - i) * [900, 60][k]), views: c.views, videos: c.videos - Math.floor((34 - i) / 4) }))]));
+state.ytAnalytics.retention = { [videos["yt-main"][0].id]: Array.from({ length: 101 }, (_, i) => { const x = i / 100; return [x, +(x < 0.06 ? 1.02 - x * 4 : 0.8 - 0.25 * x + (x > 0.92 ? (x - 0.92) * 1.5 : 0)).toFixed(3), +(0.62 - 0.1 * x).toFixed(3)]; }), [vy[2].id]: curve(9, 0.4), [vy[3].id]: curve(3, 0.75) };
 state.questions = { updated: now - 2 * HOUR, total: 3, asked: ["yt:c1", "yt:c5", "fb:c2"], groups: [
   { question: "How do you get the desk top flat so it doesn't wobble?", ids: ["yt:c1", "yt:c5"], idea: "Why your desk wobbles (and the 2-minute fix)" }
 ] };

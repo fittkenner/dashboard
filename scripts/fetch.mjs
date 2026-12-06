@@ -84,7 +84,9 @@ async function ytAnalytics(vault, config, prev, posts) {
   const safe = async (name, q) => { try { return await report(q); } catch (e) { console.warn(`YouTube Analytics (${name}): ${e.message}`); return null; } };
   const out = { connected: true, fetchedAt: now, start, end };
   out.daily = await safe("daily", { dimensions: "day", metrics: "views,estimatedMinutesWatched,averageViewDuration,subscribersGained,subscribersLost,likes,comments,shares", sort: "day" });
-  out.videos = await safe("videos", { dimensions: "video", metrics: "views,estimatedMinutesWatched,averageViewDuration,averageViewPercentage,subscribersGained,likes,comments,shares", sort: "-views", maxResults: "50" });
+  // engagedViews = views that didn't swipe away right at the start; if YouTube refuses it, the report goes without it
+  out.videos = await safe("videos", { dimensions: "video", metrics: "views,engagedViews,estimatedMinutesWatched,averageViewDuration,averageViewPercentage,subscribersGained,subscribersLost,likes,comments,shares", sort: "-views", maxResults: "50" })
+    || await safe("videos", { dimensions: "video", metrics: "views,estimatedMinutesWatched,averageViewDuration,averageViewPercentage,subscribersGained,likes,comments,shares", sort: "-views", maxResults: "50" });
   out.traffic = await safe("traffic", { dimensions: "insightTrafficSourceType", metrics: "views,estimatedMinutesWatched", sort: "-views" });
   out.countries = await safe("countries", { dimensions: "country", metrics: "views,subscribersGained", sort: "-views", maxResults: "12" });
   out.audience = await safe("audience", { dimensions: "ageGroup,gender", metrics: "viewerPercentage" });
@@ -99,11 +101,13 @@ async function ytAnalytics(vault, config, prev, posts) {
   for (const v of out.videos || []) v.title = titles.get(v.video) || v.video;
   // Retention curve of the 8 newest videos (60 days): share of viewers still watching at each point of the video
   // ([position 0–1, watch ratio, vs. similar videos 0–1 where 0.5 = average]); over 1 means people rewatch that part
-  out.retention = {};
+  out.retention = {}; out.sources = {};
   for (const p of posts.filter(p => p.published && now - p.published < 60 * 864e5).sort((a, b) => b.published - a.published).slice(0, 8)) {
     const rows = await safe("retention", { dimensions: "elapsedVideoTimeRatio", metrics: "audienceWatchRatio,relativeRetentionPerformance", filters: "video==" + p.id });
     if (rows?.length) out.retention[p.id] = rows.map(r => [+(+r.elapsedVideoTimeRatio).toFixed(2), +(+r.audienceWatchRatio).toFixed(3), r.relativeRetentionPerformance == null ? null : +(+r.relativeRetentionPerformance).toFixed(3)])
       .sort((a, b) => a[0] - b[0]);
+    const src = await safe("sources", { dimensions: "insightTrafficSourceType", metrics: "views", filters: "video==" + p.id, sort: "-views" });
+    if (src?.length) out.sources[p.id] = src.map(r => [r.insightTrafficSourceType, +r.views || 0]);
   }
   return out;
 }

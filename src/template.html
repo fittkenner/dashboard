@@ -794,6 +794,24 @@
   .p5-ch { display: flex; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid rgba(255,255,255,.06); min-width: 0; } .p5-ch a { color: var(--text); font-weight: 600; overflow-wrap: anywhere; } .p5-ch > div { flex: 1; min-width: 0; }
   .p5-titles { display: grid; gap: 6px; margin-top: 6px; }
   @media (max-width: 520px) { .p5-bar { grid-template-columns: 92px 1fr 30px; } .p5-gh { flex-wrap: wrap; } }
+  /* ───── Phase 6: YouTube inside, retention side by side, published thumbnails, competitors' growth ───── */
+  .p6-in { display: grid; gap: 2px; }
+  .p6-row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(90px, auto); gap: 12px; align-items: baseline; padding: 7px 0; border-top: 1px solid rgba(255,255,255,.06); }
+  .p6-row b { font: 750 17px/1.2 var(--mono); text-align: right; } .p6-row b.up { color: var(--up); } .p6-row b.down { color: var(--down); } .p6-row small { text-align: right; }
+  .p6-rlist { display: grid; gap: 2px; }
+  .p6-rrow { display: flex; gap: 10px; align-items: center; padding: 7px 0; border-top: 1px solid rgba(255,255,255,.06); min-width: 0; } .p6-rrow > div { flex: 1; min-width: 0; }
+  .p6-rrow .chip { min-width: 34px; justify-content: center; } .p6-rrow .chip.on { background: var(--c, var(--cy)); color: #0b0718; border-color: transparent; }
+  .p6-thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; }
+  .p6-cell { position: relative; display: grid; gap: 5px; padding: 0 0 6px; border: 1px solid rgba(255,255,255,.08); border-radius: 12px; background: rgba(255,255,255,.04); color: var(--text); text-align: left; cursor: pointer; overflow: hidden; font: inherit; }
+  .p6-cell:hover { border-color: rgba(255,255,255,.25); } .p6-cell img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; background: #111; }
+  .p6-t { padding: 0 8px; font-size: 12px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .p6-sc { position: absolute; top: 6px; right: 6px; min-width: 30px; padding: 2px 6px; border-radius: 8px; background: rgba(10,6,25,.85); font: 750 13px/1.3 var(--mono); text-align: center; }
+  .p6-sc.hi { color: var(--up); } .p6-sc.mid { color: #ffd166; } .p6-sc.lo { color: var(--down); }
+  .p6-grow { display: grid; gap: 10px; }
+  .p6-gt { display: grid; gap: 0; } .p6-gr { display: grid; grid-template-columns: minmax(0, 1fr) 90px 70px 70px; gap: 10px; align-items: center; padding: 7px 0; border-top: 1px solid rgba(255,255,255,.06); }
+  .p6-gr.head { color: var(--text-2); font: 600 11px var(--mono); letter-spacing: .06em; text-transform: uppercase; border-top: 0; }
+  .p6-gr > :not(:first-child) { text-align: right; } .p6-gr a { color: var(--text); font-weight: 600; overflow-wrap: anywhere; } .p6-gr .up { color: var(--up); } .p6-gr .down { color: var(--down); }
+  @media (max-width: 520px) { .p6-gr { grid-template-columns: minmax(0, 1fr) 62px 52px 52px; gap: 6px; font-size: 13px; } .p6-row { grid-template-columns: minmax(0, 1fr) auto; } .p6-row small { grid-column: 1 / -1; text-align: left; margin-top: -4px; } }
   .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
   .kpi { padding: 12px 14px; border-radius: 16px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.09); min-width: 0; }
   .kpi small { display: block; font: 600 10px/1.2 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--text-2); }
@@ -2595,7 +2613,7 @@ function drawTools() {
     const fx = el("ol"); for (const f of r.fixes) fx.append(el("li", null, f));
     tout.replaceChildren(top, ...(r.fixes.length ? [el("h3", "p2-h", "Fixes"), fx] : []));
   }));
-  $("tools-b").replaceChildren(demandCard(), th);
+  $("tools-b").replaceChildren(demandCard(), th, publishedThumbs());
 }
 // Shrinks the picture to 640 px (JPEG) and measures it on a 160 px copy
 function readThumb(f) {
@@ -3394,6 +3412,8 @@ async function drawPicks(t) {
   if (sonar) parts.push(sonar);
   const found = foundCard(t);
   if (found) parts.push(found);
+  const grow = growthCard(t);
+  if (grow) parts.push(grow);
   box.replaceChildren(...parts);
 }
 // The sonar: every niche video of the last 72 h is an echo. Center = just posted, each ring one more day,
@@ -3534,32 +3554,162 @@ function glanceCard(c) {
 }
 
 // Retention curve (YouTube Analytics): the share of viewers still watching at each point of the video
-function retentionCard(v, color) {
-  const r = v.channel?.platform === "youtube" ? ya()?.retention?.[v.id] : null;
-  if (!r?.length) return null;
+const RET_COLORS = ["var(--cy)", "var(--vi)", "var(--up)"];
+// The steepest fall between two measured points: where most people leave
+function retDrop(r) {
+  let drop = { i: 0, d: 0 };
+  for (let i = 1; i < (r?.length || 0); i++) { const d = r[i - 1][1] - r[i][1]; if (d > drop.d) drop = { i, d }; }
+  return drop.d > 0 ? { at: r[drop.i][0], d: drop.d, y: r[drop.i][1] } : null;
+}
+// One or more curves on the same chart; with one curve the x axis is in seconds when the length is known
+function retSvg(curves, duration) {
   const NS = "http://www.w3.org/2000/svg", W = 600, H = 190, L = 40, R = 10, T = 10, B = 24;
-  const top = Math.max(1.05, ...r.map(p => p[1])) * 1.05, X = x => L + x * (W - L - R), Y = y => T + (1 - y / top) * (H - T - B);
+  const top = Math.max(1.05, ...curves.flatMap(c => c.r.map(p => p[1]))) * 1.05, X = x => L + x * (W - L - R), Y = y => T + (1 - y / top) * (H - T - B);
   const mk = (tag, at) => { const n = document.createElementNS(NS, tag); for (const k in at) n.setAttribute(k, at[k]); return n; };
   const svg = mk("svg", { viewBox: `0 0 ${W} ${H}`, class: "p5-ret", role: "img" });
   for (const y of [0, 0.5, 1]) { svg.append(mk("line", { x1: L, x2: W - R, y1: Y(y), y2: Y(y), class: y === 1 ? "p5-full" : "p5-grid" })); const t = mk("text", { x: L - 6, y: Y(y) + 4, "text-anchor": "end", class: "p5-ax" }); t.textContent = y * 100 + "%"; svg.append(t); }
-  for (const x of [0, 0.25, 0.5, 0.75, 1]) { const t = mk("text", { x: X(x), y: H - 6, "text-anchor": x === 0 ? "start" : x === 1 ? "end" : "middle", class: "p5-ax" }); t.textContent = v.duration ? Math.round(x * v.duration) + " s" : x * 100 + "%"; svg.append(t); }
-  const line = r.map((p, i) => (i ? "L" : "M") + X(p[0]).toFixed(1) + " " + Y(p[1]).toFixed(1)).join(" ");
-  const area = mk("path", { d: `${line} L${X(r[r.length - 1][0]).toFixed(1)} ${Y(0)} L${X(r[0][0]).toFixed(1)} ${Y(0)} Z`, class: "p5-area" }), path = mk("path", { d: line, class: "p5-line" });
-  area.style.fill = color; path.style.stroke = color;
-  // Where most people leave: the steepest fall between two points
-  let drop = { i: 0, d: 0 };
-  for (let i = 1; i < r.length; i++) { const d = r[i - 1][1] - r[i][1]; if (d > drop.d) drop = { i, d }; }
-  svg.append(area, path);
+  for (const x of [0, 0.25, 0.5, 0.75, 1]) { const t = mk("text", { x: X(x), y: H - 6, "text-anchor": x === 0 ? "start" : x === 1 ? "end" : "middle", class: "p5-ax" }); t.textContent = duration ? Math.round(x * duration) + " s" : x * 100 + "%"; svg.append(t); }
+  for (const c of curves) {
+    const line = c.r.map((p, i) => (i ? "L" : "M") + X(p[0]).toFixed(1) + " " + Y(p[1]).toFixed(1)).join(" "), path = mk("path", { d: line, class: "p5-line" });
+    path.style.stroke = c.color;
+    if (curves.length === 1) { const area = mk("path", { d: `${line} L${X(c.r[c.r.length - 1][0]).toFixed(1)} ${Y(0)} L${X(c.r[0][0]).toFixed(1)} ${Y(0)} Z`, class: "p5-area" }); area.style.fill = c.color; svg.append(area); }
+    svg.append(path);
+    const dr = retDrop(c.r);
+    if (dr) { const dot = mk("circle", { cx: X(dr.at), cy: Y(dr.y), r: curves.length === 1 ? 5 : 4, class: "p5-drop" }); if (curves.length > 1) dot.style.fill = c.color; svg.append(dot); }
+  }
+  return svg;
+}
+function retentionCard(v, color) {
+  const r = v.channel?.platform === "youtube" ? ya()?.retention?.[v.id] : null;
+  if (!r?.length) return null;
+  const svg = retSvg([{ r, color }], v.duration), dr = retDrop(r);
   const at = p => v.duration ? `${Math.round(p * v.duration)} s` : `${Math.round(p * 100)}% of the way`;
-  if (drop.d > 0) { const p = r[drop.i]; const c = mk("circle", { cx: X(p[0]), cy: Y(p[1]), r: 5, class: "p5-drop" }); svg.append(c); }
   const end = r[r.length - 1][1], rel = r.map(p => p[2]).filter(x => x != null), relAvg = rel.length ? rel.reduce((a, b) => a + b, 0) / rel.length : null;
-  const summary = `${Math.round(end * 100)}% still watching at the end${drop.d > 0 ? `; the biggest drop is at ${at(r[drop.i][0])}` : ""}.`;
-  svg.setAttribute("aria-label", "Retention curve: " + summary);
+  svg.setAttribute("aria-label", `Retention curve: ${Math.round(end * 100)}% still watching at the end${dr ? `; the biggest drop is at ${at(dr.at)}` : ""}.`);
   const kp = el("div", "kpis");
   kp.append(kpi("At the end", Math.round(end * 100) + "%", end > 1 ? "over 100%: people rewatch" : "of viewers still watching"),
-    kpi("Biggest drop", drop.d > 0 ? at(r[drop.i][0]) : "—", drop.d > 0 ? `−${Math.round(drop.d * 100)} points there` : null),
+    kpi("Biggest drop", dr ? at(dr.at) : "—", dr ? `−${Math.round(dr.d * 100)} points there` : null),
     kpi("Vs. similar videos", relAvg == null ? "—" : relAvg >= 0.55 ? "Above" : relAvg >= 0.45 ? "Average" : "Below", relAvg == null ? null : `YouTube's score ${relAvg.toFixed(2)} (0.5 = average)`));
-  return statCard("Who keeps watching", "Exact, from YouTube Analytics. Over 100% means people watch that part again.", kp, svg, el("div", "note", drop.d > 0 && r[drop.i][0] <= 0.1 ? "Most people leave in the first seconds: the hook is where to work." : drop.d > 0 ? "Watch your video at the marked point: something there makes people swipe." : ""));
+  return statCard("Who keeps watching", "Exact, from YouTube Analytics. Over 100% means people watch that part again.", kp, svg, el("div", "note", dr && dr.at <= 0.1 ? "Most people leave in the first seconds: the hook is where to work." : dr ? "Watch your video at the marked point: something there makes people swipe." : ""));
+}
+
+// ───────── Phase 6: YouTube inside each video, retention side by side, published thumbnails, competitors' growth ─────────
+// One video's private YouTube numbers, each next to the normal of your other videos (the median)
+function ytInside(v) {
+  const yv = yaVideo(v); if (!yv) return null;
+  const others = (ya().videos || []).filter(x => x.video !== v.id && x.views >= 20);
+  const norm = f => { const xs = others.map(f).filter(x => x != null && isFinite(x)); return xs.length >= 3 ? median(xs) : null; };
+  const stayed = x => x.engagedViews != null && x.views ? x.engagedViews / x.views * 100 : null, net = x => x.subscribersLost != null ? x.subscribersGained - x.subscribersLost : x.subscribersGained;
+  const rows = [["Stayed to watch", stayed, x => x.toFixed(0) + "%", "Out of 100 views, how many didn't swipe away right at the start"],
+    ["Part of the video watched", x => x.averageViewPercentage, x => x.toFixed(0) + "%", "Over 100% means people rewatch"],
+    ["Seconds per view", x => x.averageViewDuration, x => Math.round(x) + " s", null],
+    ["Subscribers it left", net, x => signed(Math.round(x)), "Gained minus lost because of this video"],
+    ["Shares", x => x.shares, x => compact(x), null]];
+  const tbl = el("div", "p6-in");
+  for (const [label, f, fmt, tip] of rows) {
+    const val = f(yv); if (val == null || !isFinite(val)) continue;
+    const n = norm(f), row = el("div", "p6-row"), lb = el("span", null, label), b = el("b", "num", fmt(val));
+    if (tip) lb.title = tip;
+    if (n != null && n !== 0) b.classList.add(val >= n * 1.1 ? "up" : val <= n * 0.9 ? "down" : "same");
+    row.append(lb, b, el("small", "note", n != null ? "normal " + fmt(n) : ""));
+    tbl.append(row);
+  }
+  const src = ya().sources?.[v.id];
+  const card = statCard("YouTube inside", "Exact, from YouTube Analytics (90 days, 1–2 days behind). Green = 10% or more above your normal, red = 10% or more below.", tbl);
+  if (src?.length) { const tot = src.reduce((a, s) => a + s[1], 0) || 1; card.append(el("h3", "st-h st-sub", "Where its views came from"), hbars(src.slice(0, 6).map(([k, n]) => ({ label: TRAFFIC[k] || k, v: n, sub: "· " + Math.round(n / tot * 100) + "%" })), "var(--s1)")); }
+  return card;
+}
+
+// Retention side by side: every video with a curve, worst drop first; pick up to 3 to overlay
+const RC = { pick: null };
+function retCompareCard() {
+  const card = el("div", "card form"), ret = ya()?.retention || {};
+  const ch = D.channels.find(c => c.platform === "youtube"), vids = ch ? D.videos?.[ch.id] || [] : [];
+  const rows = vids.filter(v => ret[v.id]?.length).map(v => ({ v: { ...v, channel: ch }, r: ret[v.id], dr: retDrop(ret[v.id]) })).sort((a, b) => (b.dr?.d || 0) - (a.dr?.d || 0));
+  if (!rows.length) { card.append(el("div", "note", ya()?.connected ? "No retention curves yet: they arrive with the next YouTube Analytics read (every 6 hours) for your 8 newest videos." : "Connect YouTube Analytics (the card above) to see where people leave each video.")); return card; }
+  if (!RC.pick) RC.pick = rows.slice(0, Math.min(3, rows.length)).map(x => x.v.id);
+  RC.pick = RC.pick.filter(id => rows.some(x => x.v.id === id));
+  const chart = el("div"), list = el("div", "p6-rlist");
+  const draw = () => {
+    const sel = rows.filter(x => RC.pick.includes(x.v.id));
+    chart.replaceChildren(...(sel.length ? [retSvg(sel.map(x => ({ r: x.r, color: RET_COLORS[RC.pick.indexOf(x.v.id)] })), sel.length === 1 ? sel[0].v.duration : null)] : [el("div", "empty", "Pick a video below to see its curve.")]));
+    list.replaceChildren(...rows.map(x => {
+      const on = RC.pick.includes(x.v.id), row = el("div", "p6-rrow"), pick = el("button", "chip" + (on ? " on" : ""), on ? "✓" : "+");
+      pick.setAttribute("aria-pressed", String(on)); pick.title = on ? "Hide its curve" : "Show its curve";
+      if (on) pick.style.setProperty("--c", RET_COLORS[RC.pick.indexOf(x.v.id)]);
+      pick.addEventListener("click", () => { RC.pick = on ? RC.pick.filter(id => id !== x.v.id) : [...RC.pick, x.v.id].slice(-3); draw(); });
+      const body = el("div", "grow"), a = el("button", "p2-link", x.v.title); a.addEventListener("click", () => openVideoStats(x.v));
+      const at = x.dr ? (x.v.duration ? Math.round(x.dr.at * x.v.duration) + " s" : Math.round(x.dr.at * 100) + "% of the way") : null;
+      body.append(a, el("div", "note", (x.dr ? `Biggest drop at ${at} (−${Math.round(x.dr.d * 100)} points)` : "No drop between the measured points") + ` · ${Math.round(x.r[x.r.length - 1][1] * 100)}% at the end`));
+      row.append(pick, body); return row;
+    }));
+  };
+  draw();
+  card.append(el("div", "note", "Up to 3 curves at once, on the same scale (from 0 to 100% of each video). The dot is where each one loses the most people. Videos with the worst drop first."), chart, list);
+  return card;
+}
+
+// Your published thumbnails: the AI rates each YouTube thumbnail once and keeps the score
+function publishedThumbs() {
+  const card = el("div", "card form"), ch = D.channels.find(c => c.platform === "youtube");
+  card.append(el("strong", null, "Your published thumbnails"));
+  const vids = ch ? (D.videos?.[ch.id] || []).filter(v => v.published && /^[\w-]{11}$/.test(v.id)).sort((a, b) => b.published - a.published).slice(0, 12) : [];
+  if (!vids.length) { card.append(el("div", "note", "No YouTube videos yet.")); return card; }
+  card.append(el("div", "note", aiNameText() + " rates the thumbnail of each of your YouTube videos once and keeps it: the first time takes a few seconds per video. Tap one to see why."));
+  const grid = el("div", "p6-thumbs"), detail = el("div", "p2-res"), err = el("div", "err"), got = new Map();
+  const show = (v, r) => {
+    const top = el("div", "p2-name"), sc = el("div", "p2-sc num " + (r.score >= 75 ? "hi" : r.score >= 50 ? "mid" : "lo"), String(r.score)), body = el("div"), checks = el("div", "p2-checks");
+    sc.append(el("small", null, "/ 100"));
+    for (const [c, t] of [[r.oneIdea, "One idea"], [r.fewWords, "Few words"], [r.readableSmall, "Reads small"]]) checks.append(el("span", "tag" + (c ? " ok" : ""), (c ? "✓ " : "✗ ") + t));
+    body.append(el("strong", null, v.title), checks, el("p", null, r.notes));
+    if (r.words) body.append(el("p", "note", "Words it reads: " + r.words));
+    const again = el("button", "btn grow-0", "↻ Rate again");
+    again.addEventListener("click", () => busy(again, err, async () => { const x = (await api("/tools/thumb-yt", "POST", { id: v.id, title: v.title, force: true })).rating; got.set(v.id, x); paint(v, x); show(v, x); }));
+    body.append(again); top.append(sc, body);
+    const fx = el("ol"); for (const f of r.fixes || []) fx.append(el("li", null, f));
+    detail.replaceChildren(top, ...(r.fixes?.length ? [el("h3", "p2-h", "What it would change"), fx] : []));
+  };
+  const cells = new Map();
+  const paint = (v, r) => { const s = cells.get(v.id).querySelector(".p6-sc"); s.textContent = r ? String(r.score) : "—"; s.className = "p6-sc num" + (r ? r.score >= 75 ? " hi" : r.score >= 50 ? " mid" : " lo" : ""); };
+  for (const v of vids) {
+    const b = el("button", "p6-cell"), img = el("img"); b.type = "button"; img.alt = ""; img.loading = "lazy"; img.referrerPolicy = "no-referrer"; img.src = v.thumb || "icon.svg";
+    b.append(img, el("span", "p6-t", v.title), el("span", "p6-sc num", "…"));
+    b.addEventListener("click", () => { const r = got.get(v.id); if (r) show(v, r); else err.textContent = "Still rating this one…"; });
+    cells.set(v.id, b); grid.append(b);
+  }
+  card.append(grid, err, detail);
+  if (D.studio?.url) (async () => {
+    for (const v of vids) {
+      try { const r = (await api("/tools/thumb-yt", "POST", { id: v.id, title: v.title })).rating; got.set(v.id, r); paint(v, r); }
+      catch (e) { paint(v, null); cells.get(v.id).title = e.message; if (/limit/i.test(e.message)) { err.textContent = e.message; break; } }
+    }
+  })();
+  else for (const v of vids) paint(v, null);
+  return card;
+}
+
+// How your competitors grow: their subscribers with the change over 7 and 30 days (one snapshot a day)
+function growthCard(t) {
+  const hist = t.chHist || {}, chans = (t.channels || []).filter(c => hist[c.id]?.length);
+  if (!chans.length) return null;
+  const card = el("div", "card p6-grow"), first = Object.values(hist).flat().map(x => x.d).sort()[0];
+  const ago7 = (h, days) => { const want = new Date(Date.now() - days * DAY).toISOString().slice(0, 10), old = h.filter(x => x.d <= want).pop(); return old && h.length ? old : null; };
+  const rows = chans.map(c => { const h = hist[c.id], last = h[h.length - 1], d7 = ago7(h, 7), d30 = ago7(h, 30);
+    return { c, last, s7: d7 && last.subs != null && d7.subs != null ? last.subs - d7.subs : null, s30: d30 && last.subs != null && d30.subs != null ? last.subs - d30.subs : null, v7: d7 ? last.videos - d7.videos : null };
+  }).sort((a, b) => (b.s7 ?? -Infinity) - (a.s7 ?? -Infinity) || (b.last.subs || 0) - (a.last.subs || 0));
+  const days = Math.round((Date.now() - Date.parse(first + "T12:00:00Z")) / DAY);
+  card.append(el("strong", null, "How your competitors grow"), el("div", "note", `Every channel you watch, with its subscribers and how much it gained. The history is kept one day at a time since ${fmtDate(Date.parse(first + "T12:00:00Z"), { month: "short", day: "numeric" })}${days < 7 ? ": in a week you'll see who is growing." : "."}`));
+  const tbl = el("div", "p6-gt"), head = el("div", "p6-gr head");
+  for (const x of ["Channel", "Subs", "7 days", "30 days"]) head.append(el("span", null, x));
+  tbl.append(head);
+  const cell = n => el("span", "num" + (n > 0 ? " up" : n < 0 ? " down" : ""), n == null ? "—" : n === 0 ? "0" : signed(n));
+  for (const x of rows) {
+    const r = el("div", "p6-gr"), nm = Object.assign(el("a", null, x.c.title), { href: "https://www.youtube.com/channel/" + x.c.id, target: "_blank", rel: "noopener noreferrer" });
+    if (x.v7) r.title = `${x.v7} new video${x.v7 === 1 ? "" : "s"} in 7 days`;
+    r.append(nm, el("span", "num", x.last.subs == null ? "hidden" : compact(x.last.subs)), cell(x.s7), cell(x.s30)); tbl.append(r);
+  }
+  card.append(tbl, el("div", "note", "YouTube rounds big channels' subscribers (e.g. 391K), so for them the change moves in jumps."));
+  return card;
 }
 
 // How much it's searched: up to 3 phrases side by side
@@ -4034,6 +4184,7 @@ function drawStatsView() {
   add("top", "📼", "Top posts in this range", top.length ? `${top.length} post${top.length === 1 ? "" : "s"} · tap one for its stats` : "No post activity yet", statCard("Top posts in this range", "Gains inside the range, not all-time totals. Tap a post for its stats.", tw));
   add("compare", "⚖️", "Compare posts", "Up to 3 posts, lined up by hours since posting", compareCard(chs));
   add("hits", "🎯", "Do the first hours tell?", "How often an early lead holds days later", hitsCard(chs));
+  add("retention", "📉", "Where people leave", "YouTube retention curves side by side, worst drop first", retCompareCard());
   add("platforms", "📊", "Every platform", "Each account side by side, same range", statCard("Every platform", "Same range for each account.", pw));
   add("youtube", "▶️", "YouTube deep stats", "Exact numbers from YouTube Analytics", drawYA(chs));
   box.replaceChildren(...[filters, chs.length === 1 ? glanceCard(chs[0]) : null, scope, kp, grid1, fold].filter(Boolean));
@@ -4139,7 +4290,7 @@ function openVideoStats(v) {
   const acts = el("div", "row");
   if (D.studio?.url) { const an = el("button", "btn primary", `🔍 ${aiNameText()}'s analysis`); an.type = "button"; an.addEventListener("click", () => { dlg.close(); openAnalysis(row); }); acts.append(an); }
   acts.append(Object.assign(el("a", "btn", "Open the post ↗"), { href: v.url, target: "_blank", rel: "noopener noreferrer" }));
-  body.replaceChildren(head, kp, ageCard({ ...v, channel: c }, vPts.length ? "views" : "likes", color), ...[retentionCard({ ...v, channel: c }, color)].filter(Boolean), g1, g2, el("div", "note", "Followers are estimated from which posts were getting views when they arrived" + (yv ? "; the YouTube number is exact." : ". Connect YouTube Analytics (Stats page) for exact numbers.")), acts);
+  body.replaceChildren(head, kp, ageCard({ ...v, channel: c }, vPts.length ? "views" : "likes", color), ...[retentionCard({ ...v, channel: c }, color), ytInside({ ...v, channel: c })].filter(Boolean), g1, g2, el("div", "note", "Followers are estimated from which posts were getting views when they arrived" + (yv ? "; the YouTube number is exact." : ". Connect YouTube Analytics (Stats page) for exact numbers.")), acts);
   if (!dlg.open) dlg.showModal();
 }
 $("vs-dlg").addEventListener("click", e => { if (e.target === $("vs-dlg")) $("vs-dlg").close(); });
