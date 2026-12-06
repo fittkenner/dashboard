@@ -233,21 +233,24 @@ export class Store extends DurableObject {
   // Fills startsAt / readyAt on the videos not done yet: each look has its own line (Pixel on GitHub, 3D on your Mac),
   // one video at a time, oldest first. A fresh number from the runner wins over the estimate.
   async etas(list) {
-    const stats = await this.get("rstats", {}), now = Date.now(), mac = await this.macOnline();
+    const stats = await this.get("rstats", {}), now = Date.now(), mac = await this.macOnline(), g0 = await this.get("gpu", null), macAll = mac && !!g0?.any;
+    const laneOf = look => macAll ? "3d" : look;
     const est = v => { const look = lookOf(v.look), g = RENDER_GUESS[look]; return (g.fixed + (stats[look]?.perSec || g.perSec) * (v.seconds || 45)) * 1000; };
     const lane = { pixel: now, "3d": now }, open = [...list].reverse().filter(v => ["working", "queued", "planning"].includes(v.status));
     for (const v of open.filter(v => v.status === "working")) {
       const look = lookOf(v.look), live = v.eta && now - (v.etaAt || 0) < 3 * 60e3;
       v.readyAt = live ? v.eta : Math.max(now + 60e3, (v.startedAt || v.claimedAt || now) + est(v));
-      v.etaLive = !!live; lane[look] = Math.max(lane[look], v.readyAt);
+      v.etaLive = !!live; lane[laneOf(look)] = Math.max(lane[laneOf(look)], v.readyAt);
     }
-    for (const v of open.filter(v => v.status !== "working")) {
+    const waiting = open.filter(v => v.status !== "working");
+    if (macAll) waiting.sort((a, b) => (lookOf(b.look) === "3d") - (lookOf(a.look) === "3d"));
+    for (const v of waiting) {
       const look = lookOf(v.look);
       // 3D and Claude's planning both need your Mac: while it's off nobody can say when
       if ((look === "3d" || v.status === "planning") && !mac) { v.startsAt = v.readyAt = null; continue; }
-      const ready = now + (v.status === "planning" ? CLAUDE_PLAN_MS : 0) + START_WAIT[look];
-      v.startsAt = Math.max(lane[look], ready); v.readyAt = v.startsAt + est(v); v.etaLive = false;
-      lane[look] = v.readyAt;
+      const ready = now + (v.status === "planning" ? CLAUDE_PLAN_MS : 0) + START_WAIT[laneOf(look)];
+      v.startsAt = Math.max(lane[laneOf(look)], ready); v.readyAt = v.startsAt + est(v); v.etaLive = false; v.onMac = laneOf(look) === "3d";
+      lane[laneOf(look)] = v.readyAt;
     }
   }
   async macOnline() { const g = await this.get("gpu", null); return !!g && Date.now() - g.at < 3 * 60e3; }
@@ -681,12 +684,15 @@ ${TITLE_GUIDE}`, { seconds: b.seconds });
       if (p === "/jobs/next" && m === "POST") {
         const ids = await this.get("videos", []), all = await this.ctx.storage.get(ids.map(id => "video:" + id));
         const list = ids.map(id => all.get("video:" + id)).filter(Boolean).reverse();
-        // 3D videos are made by the helper on your computer (your GPU); everything else by GitHub Actions
-        const gpu = body.look === "3d", fits = x => (x.look === "3d") === gpu, stale = gpu ? 90 * 60e3 : 40 * 60e3;
-        if (gpu) await this.put("gpu", { at: Date.now(), device: String(body.device || "").slice(0, 80), busy: false });
-        const v = list.find(x => fits(x) && x.status === "queued") || list.find(x => fits(x) && x.status === "working" && Date.now() - (x.claimedAt || 0) > stale);
+        // 3D videos are made by the helper on your computer (your GPU). Pixel ones too when the helper says it can (any: true),
+        // 3D first: GitHub only starts its "every 5 minutes" runner every few hours, so it's the backup for when the Mac is off.
+        const gpu = body.look === "3d", any = gpu && body.any === true;
+        const fits = x => any || (x.look === "3d") === gpu, stale = x => x.look === "3d" ? 90 * 60e3 : 40 * 60e3;
+        if (gpu) await this.put("gpu", { at: Date.now(), device: String(body.device || "").slice(0, 80), busy: false, any });
+        const order = any ? [...list.filter(x => x.look === "3d"), ...list.filter(x => x.look !== "3d")] : list;
+        const v = order.find(x => fits(x) && x.status === "queued") || order.find(x => fits(x) && x.status === "working" && Date.now() - (x.claimedAt || 0) > stale(x));
         if (!v) return json({ job: null });
-        if (gpu) await this.put("gpu", { at: Date.now(), device: String(body.device || "").slice(0, 80), busy: true });
+        if (gpu) await this.put("gpu", { at: Date.now(), device: String(body.device || "").slice(0, 80), busy: true, any });
         Object.assign(v, { status: "working", claimedAt: Date.now(), startedAt: Date.now(), step: "Starting", pct: 2, eta: null, updated: Date.now() });
         await this.put("video:" + v.id, v);
         return json({ job: v });

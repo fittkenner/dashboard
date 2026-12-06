@@ -335,12 +335,12 @@ function helperOutdated() {
   } catch (e) { return e.status === 1; }   // 1 = scripts/ differs; anything else (no git, offline) = keep going
 }
 // --gpu: keep running on your computer: Claude tasks first, then 3D orders (checks every 20 s; the app shows it as online)
-if (GPU) console.log(`Helper on (${hostname()}): Claude Code for scripts and shot plans (in ${BRAIN_DIR}), Blender for 3D. Keep this Mac awake and plugged in.`);
+if (GPU) console.log(`Helper on (${hostname()}): Claude Code for scripts and shot plans (in ${BRAIN_DIR}), Blender for 3D and Pixel. Keep this Mac awake and plugged in.`);
 let made = 0;
 for (let i = 0; GPU || i < MAX_JOBS; i++) {
   let job;
   if (GPU && await brainTurn()) { i--; continue; }
-  try { ({ job } = await api("/jobs/next", { method: "POST", body: GPU ? { look: "3d", device: hostname() } : {} })); }
+  try { ({ job } = await api("/jobs/next", { method: "POST", body: GPU ? { look: "3d", any: true, device: hostname() } : {} })); }
   catch (e) { if (!GPU) throw e; console.log(`Studio unreachable (${String(e.message).slice(0, 80)}), retrying…`); }
   if (!job) { if (GPU) { if (helperOutdated()) { console.log("New helper code on GitHub: restarting to load it."); process.exit(0); } await new Promise(r => setTimeout(r, 20000)); continue; } break; }
   console.log(`Order ${job.id}`);

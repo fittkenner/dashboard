@@ -2007,7 +2007,7 @@
               <select id="av-tone" aria-label="Tone"><option>Curious and surprising</option><option>Funny</option><option>Dark mystery</option><option>Calm and clear</option><option>Hype, fast</option><option>Scary story</option></select>
             </div>
             <div class="avseg" id="av-look" role="radiogroup" aria-label="Look">
-              <button class="avopt on" data-v="pixel" role="radio"><b>👾 Pixel Pro</b><span>Rendered in the cloud</span></button>
+              <button class="avopt on" data-v="pixel" role="radio"><b>👾 Pixel Pro</b><span>On your Mac, the cloud as backup</span></button>
               <button class="avopt" data-v="3d" role="radio"><b>🧊 3D Pro · Blender</b><span>Rendered on your Mac's GPU</span></button>
             </div>
             <textarea id="av-notes" rows="2" placeholder="Notes for the script (optional): facts to include, who it's for, ending…" aria-label="Notes"></textarea>
@@ -3642,7 +3642,7 @@ function vhRunCard(v) {
   const status = el("div", "status");
   status.append(el("span", "dot"), failed ? "Didn't work: " + (v.error || "unknown error")
     : planning ? (macOn ? `Shots: ${v.step || "Claude is planning the shots on your Mac"}` : "Shots: waiting for your Mac, Claude plans them as soon as it's on")
-    : v.status === "queued" ? `Render: in line since ${ago(v.t)}, ${v.look === "3d" ? "your Mac renders it next" : "the cloud checks for new orders every few minutes"}` : `Render: ${v.step || "working"}`);
+    : v.status === "queued" ? `Render: in line since ${ago(v.t)}, ${v.look === "3d" || v.onMac ? "your Mac renders it next" : "the cloud backup takes it (GitHub can be hours late): turn on your Mac to make it now"}` : `Render: ${v.step || "working"}`);
   it.append(top, bar, status);
   if (!failed) {
     const pb = el("div", "bar vh-pbar"), f = el("span"); f.style.width = (v.status === "queued" ? 0 : Math.max(3, pct)) + "%"; pb.append(f);
@@ -3668,7 +3668,7 @@ function drawHubHead() {
   const r3d = list.find(v => v.look === "3d" && v.status === "working");
   const who = el("div"), pill = el("span", "vh-gpu " + (on ? (gpu.busy || r3d ? "busy" : "on") : "off"),
     on ? (r3d ? `● GPU · RENDERING ${Math.round(r3d.pct || 0)} %` : gpu.busy ? "● GPU · BUSY" : "● GPU · ONLINE") : "○ GPU · OFFLINE");
-  who.append(el("strong", null, `${aiNameText()}'s studio`), el("div", "note", "Claude Opus 5.5 (high) writes every step on your Mac and Fable 5.2 (high) builds the shot plans; 👾 Pixel renders in the cloud and 🧊 3D on your Mac's GPU."));
+  who.append(el("strong", null, `${aiNameText()}'s studio`), el("div", "note", "Claude Opus 5.5 (high) writes every step on your Mac and Fable 5.2 (high) builds the shot plans; 🧊 3D and 👾 Pixel render on your Mac (3D first), with the cloud as Pixel's backup when the Mac is off."));
   const ring = el("span", "vh-ring" + (r3d || gpu?.busy || list.some(v => v.status === "planning") || (HUB.projects || []).some(p => p.working) ? " live" : "")); ring.append(virusAvatar(40));
   $("av-head").replaceChildren(ring, who, pill);
   const mac = $("vh-mac"), test = el("button", "btn grow-0 vh-test", "Test");
@@ -3775,7 +3775,7 @@ function videoCard(v) {
     const bar = el("div", "bar"), fill = el("span"); fill.style.width = Math.max(3, v.pct || 0) + "%"; bar.append(fill);
     const macOn = !!CORE?.gpu?.online;
     info.append(el("div", "note", v.status === "planning" ? (macOn ? `🧠 ${v.step || "Claude is planning the shots on your Mac"}` : "💤 Waiting for your Mac: Claude plans the shots as soon as it's on")
-      : v.status === "queued" ? `In line since ${ago(v.t)}: ${v.look === "3d" ? "your Mac renders it next" : "the cloud checks for new orders every few minutes"}` : v.step || "Working"), bar);
+      : v.status === "queued" ? `In line since ${ago(v.t)}: ${v.look === "3d" || v.onMac ? "your Mac renders it next" : "the cloud backup takes it (GitHub can be hours late): turn on your Mac to make it now"}` : v.step || "Working"), bar);
     if (v.status === "queued" || v.status === "planning") { const del = el("button", "btn grow-0", "Cancel"); del.addEventListener("click", () => busy(del, null, async () => { await api("/videos/" + v.id, "DELETE"); await loadVideos(); })); const row = el("div", "row"); row.append(del); info.append(row); }
   }
   it.append(th, info);
