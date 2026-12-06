@@ -777,6 +777,44 @@
   .mx-tk { cursor: pointer; font: inherit; text-align: left; }
   .mx-tk .th img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
   @media (prefers-reduced-motion: reduce) { .mx-ch, .mx-fold summary .ch { transition: none; } }
+
+  /* Since your last visit: one line of what changed while you were away */
+  #since:empty { display: none; }
+  #since { margin: 0 0 16px; }
+  .since { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 11px 14px 12px; border-radius: 18px;
+    background: linear-gradient(120deg, rgba(94,231,255,.11), rgba(155,107,255,.08)); border: 1px solid rgba(94,231,255,.28); }
+  .since .hd { flex: 1 0 100%; display: flex; align-items: center; gap: 8px; }
+  .since .k { flex: 1; font: 700 10.5px/1.3 var(--mono); letter-spacing: .2em; text-transform: uppercase; color: var(--cy); }
+  .since .x { border: 0; background: none; color: var(--text-2); font-size: 18px; line-height: 1; padding: 2px 4px; cursor: pointer; }
+  .since .it { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; color: var(--text); min-width: 0; }
+  .since .it b { font-weight: 700; } .since .up { color: var(--up); } .since .dn { color: var(--down); }
+  .since .swatch { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+  .since button.it { border: 0; background: none; padding: 0; font: inherit; cursor: pointer; text-align: left; }
+  .since button.it span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 46vw; }
+
+  /* Stats: the headline numbers and the views/likes charts stay open; the rest folds away */
+  .st-fold { margin-top: 2px; }
+  .st-fold .fb { display: grid; gap: 14px; padding: 0 12px 12px; min-width: 0; }
+  .st-fold .fb.one > .card > .st-h:first-child { display: none; }
+
+  /* Phones: the first screen shows numbers, not just the header and the reactor */
+  @media (max-width: 520px) {
+    header.top { margin-bottom: 12px; }
+    .brand-kicker { display: none; }
+    header.top h1#title { font-size: clamp(19px, 6vw, 25px); }
+    .emblem { width: 40px; height: 40px; } .emblem > * { transform: scale(.72); }
+    .tools { gap: 5px; } .btn.ibtn { width: 34px; height: 34px; }
+    .brand-status { margin-top: 5px; }
+    #core { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; margin: 0 0 16px; }
+    #core .core-side { display: contents; }
+    .core-ring { width: min(210px, 56vw); margin-bottom: 6px; }
+    .readout { padding: 7px 9px; border-radius: 12px; }
+    .readout small { font-size: 8.5px; letter-spacing: .1em; line-height: 1.25; }
+    .readout b { font-size: 13.5px; }
+    .readout .dot { width: 7px; height: 7px; margin-right: 4px; }
+    .wave { display: none; }
+    .core-say { font-size: 13px; min-height: 0; }
+  }
 </style>
 </head>
 <body>
@@ -1017,6 +1055,7 @@
   </div>
 
   <div id="view-stats">
+  <div id="since"></div>
   <div id="core"></div>
   <div id="next-up"></div>
   <div id="alerts"></div>
@@ -1287,6 +1326,47 @@ function drawAlerts() {
 }
 
 
+
+// ───────── Since your last visit: what changed while you were away ─────────
+// Each device remembers when it last opened the page. The line stays until the next data update or until you close it.
+let SINCE = null;
+function sinceStart() {
+  const keep = PREF.since && PREF.since.gen === D.generatedAt ? PREF.since.from : null, seen = +PREF.seenAt || 0;
+  SINCE = keep || (seen && Date.now() - seen > HOUR && seen < D.generatedAt ? seen : null);
+  PREF.since = SINCE ? { from: SINCE, gen: D.generatedAt } : null;
+  PREF.seenAt = Date.now(); savePrefs();
+}
+function drawSince() {
+  const box = $("since"); box.replaceChildren();
+  if (!SINCE || PREF.sinceHidden === SINCE) return;
+  const per = []; let tot = 0, any = false;
+  for (const c of D.channels) {
+    const pts = series(c.id), then = valueAt(pts, SINCE), now = pts[pts.length - 1];
+    if (!then || !now || now.t <= then.t) continue;
+    const d = now.followers - then.followers; any = true; tot += d; if (d) per.push([c, d]);
+  }
+  const rows = videoRows(), fresh = rows.filter(v => v.published > SINCE);
+  const star = rows.filter(v => v.ratio >= 1.5 && v.last24 > 0).sort((a, b) => b.ratio - a.ratio)[0];
+  const items = [];
+  const it = (...kids) => { const s = el("span", "it"); s.append(...kids); return s; };
+  if (any) items.push(it(el("b", tot >= 0 ? "up" : "dn", signed(Math.round(tot))), Math.abs(Math.round(tot)) === 1 ? "follower" : "followers"));
+  for (const [c, d] of per.sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 3)) {
+    const sw = el("span", "swatch"); sw.style.background = colorOf(c.id);
+    items.push(it(sw, plat(c.platform).label, el("b", d >= 0 ? "up" : "dn", signed(Math.round(d)))));
+  }
+  if (fresh.length) items.push(it(el("b", null, String(fresh.length)), fresh.length === 1 ? "new post" : "new posts"));
+  if (star) {
+    const b = el("button", "it"); b.type = "button"; b.title = "Full stats for this post";
+    b.append(el("b", "up", "▲ " + star.ratio.toFixed(1) + "×"), el("span", null, star.title));
+    b.addEventListener("click", () => openVideoStats(star)); items.push(b);
+  }
+  if (!items.length) return;
+  const card = el("div", "since"), hd = el("div", "hd"), x = el("button", "x", "×");
+  x.type = "button"; x.title = "Hide until next time"; x.setAttribute("aria-label", "Hide");
+  x.addEventListener("click", () => { PREF.sinceHidden = SINCE; savePrefs(); drawSince(); });
+  hd.append(el("span", "k", "Since your last visit · " + ago(SINCE)), x);
+  card.append(hd, ...items); box.append(card);
+}
 
 // ───────── Home: the channel mixer. Tap a channel to solo it: the chart, posts and goals follow ─────────
 let SOLO = null;   // the soloed channel id (not kept between visits)
@@ -2449,10 +2529,25 @@ function drawStatsView() {
   const grid1 = el("div", "st-grid"); grid1.append(statCard("Views gained", hourly ? "Per hour" : "Per day", vChart), statCard("Likes gained", hourly ? "Per hour" : "Per day", lChart));
   const grid2 = el("div", "st-grid"); grid2.append(statCard("New followers", hourly ? "Per hour (net: new minus unfollows)" : "Per day (net: new minus unfollows)", fChart), statCard("Followers", chs.length === 1 ? chs[0].name : "All channels added up", lineChart(fl, color, "followers")));
   const grid3 = el("div", "st-grid"); grid3.append(heatCard, profCard);
-  box.replaceChildren(filters, scope, kp, grid1, grid2, grid3, srcCard,
-    statCard("Top posts in this range", "Gains inside the range, not all-time totals. Tap a post for its stats.", tw),
-    statCard("Every platform", "Same range for each account.", pw),
-    drawYA(chs));
+  // The extras fold away; each device remembers which ones it left open
+  const fold = el("div", "mx-fold st-fold"), sf = PREF.sfold || {};
+  const add = (key, ic, title, sub, ...kids) => {
+    kids = kids.filter(Boolean); if (!kids.length) return;
+    const d = el("details"), s = el("summary"), tx = el("span", "tx"), i = el("span", "ic", ic), ch = el("span", "ch", "›");
+    const fb = el("div", "fb" + (kids.length === 1 && kids[0].classList.contains("card") ? " one" : ""));
+    i.setAttribute("aria-hidden", "true"); ch.setAttribute("aria-hidden", "true");
+    tx.append(el("b", null, title), el("small", null, sub)); s.append(i, tx, ch); fb.append(...kids); d.append(s, fb);
+    d.dataset.sfold = key; d.open = !!sf[key];
+    d.addEventListener("toggle", () => { PREF.sfold = { ...(PREF.sfold || {}), [key]: d.open }; savePrefs(); });
+    fold.append(d);
+  };
+  add("followers", "👥", "Followers", "New per day and the running total", grid2);
+  add("peak", "🕓", "Peak hours", `When your ${METRIC[hm][1]} come in, by day and hour`, grid3);
+  add("sources", "🧲", "Where followers came from", srcItems.length ? "Top: " + srcItems[0].label : "Which posts brought followers", srcCard);
+  add("top", "📼", "Top posts in this range", top.length ? `${top.length} post${top.length === 1 ? "" : "s"} · tap one for its stats` : "No post activity yet", statCard("Top posts in this range", "Gains inside the range, not all-time totals. Tap a post for its stats.", tw));
+  add("platforms", "📊", "Every platform", "Each account side by side, same range", statCard("Every platform", "Same range for each account.", pw));
+  add("youtube", "▶️", "YouTube deep stats", "Exact numbers from YouTube Analytics", drawYA(chs));
+  box.replaceChildren(filters, scope, kp, grid1, fold);
 }
 
 // ───────── YouTube Analytics (exact numbers, after one sign-in) ─────────
@@ -3054,7 +3149,7 @@ function drawCoach() {
 
 function drawAll() {
   $("exact").setAttribute("aria-pressed", String(PREF.exact));
-  drawUpdated(); drawCore(); drawHud(); drawAlerts(); drawCoach(); drawAutopsy(); drawWhen(); drawHome();
+  drawUpdated(); drawSince(); drawCore(); drawHud(); drawAlerts(); drawCoach(); drawAutopsy(); drawWhen(); drawHome();
   if (location.hash === "#analytics") drawStatsView();
 }
 $("exact").addEventListener("click", () => { PREF.exact = !PREF.exact; savePrefs(); drawAll(); });
@@ -3064,7 +3159,7 @@ function start(data) {
   document.title = data.title || document.title; $("title").textContent = data.title || "Creator Dashboard"; $("title").dataset.text = $("title").textContent;
   $("emblem").replaceChildren(virusAvatar(40));
   $("booting").hidden = true; $("lock").hidden = true; $("app").hidden = false;
-  drawAll(); aiName(); route();
+  sinceStart(); drawAll(); aiName(); route();
   let scrollT; addEventListener("scroll", () => { document.documentElement.classList.add("scrolling"); clearTimeout(scrollT); scrollT = setTimeout(() => document.documentElement.classList.remove("scrolling"), 250); }, { passive: true });
   if ("IntersectionObserver" in window) new IntersectionObserver(([e]) => $("core").classList.toggle("asleep", !e.isIntersecting)).observe($("core"));
   if (data.studio?.url) { loadHub(); loadVideos().then(() => { drawCore(); drawHud(); drawCoach(); drawFold(); }); loadAnalyses(); loadChannelAnalysis(); }
