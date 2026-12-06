@@ -280,6 +280,29 @@ Add at the end 3 title options and a thumbnail idea.` }
     return sc;
   }
 
+  // Daily caps on the AI and YouTube tools, so nothing runs away with the free quotas
+  async cap(kind, max) {
+    const day = new Date().toISOString().slice(0, 10), key = `cap:${kind}:${day}`, n = (await this.get(key, 0)) + 1;
+    if (n > max) throw Object.assign(new Error(`Daily limit reached: ${max} a day for this tool. It resets at midnight UTC.`), { status: 429 });
+    await this.put(key, n);
+    if (n === 1) for (const k of (await this.ctx.storage.list({ prefix: "cap:" })).keys()) if (!k.endsWith(day)) await this.ctx.storage.delete(k);
+  }
+  async today() {
+    const tz = (await this.get("settings", {})).timezone || "America/Los_Angeles";
+    try { return new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()); }
+    catch { return new Date().toISOString().slice(0, 10); }
+  }
+  async addLesson(text, kind) {
+    const lessons = (await this.get("lessons", [])).filter(l => l.text !== text);
+    lessons.unshift({ id: uid(), text: String(text).slice(0, 500), kind, t: Date.now() });
+    await this.put("lessons", lessons.slice(0, 60));
+  }
+  // What the creator taught Alfred, for every prompt that speaks for him
+  async lessonsText() {
+    const l = (await this.get("lessons", [])).slice(0, 25);
+    return l.length ? "\n\nWhat the creator has taught you (follow it, newest first):\n" + l.map(x => "- " + x.text).join("\n") : "";
+  }
+
   async fetch(req) {
     const url = new URL(req.url), p = url.pathname.replace(/\/+$/, ""), m = req.method;
     const binary = /^\/jobs\/[\w-]+\/(file|thumb)\/\d+$/.test(p);
@@ -293,7 +316,7 @@ Add at the end 3 title options and a thumbnail idea.` }
         if (!text) return json({ error: "empty message" }, 400);
         chat.push({ role: "user", content: text, t: Date.now() });
         const recent = chat.slice(-16).map(({ role, content }) => ({ role, content }));
-        const a = await ask(this.env, [{ role: "system", content: SYSTEM + context(body.context) }, ...recent]);
+        const a = await ask(this.env, [{ role: "system", content: SYSTEM + context(body.context) + await this.lessonsText() }, ...recent]);
         chat.push({ role: "assistant", content: a.text, t: Date.now(), model: a.model });
         await this.put("chat", chat.slice(-60));
         return json({ messages: chat.slice(-60) });
@@ -700,6 +723,123 @@ ${SCENE3D_GUIDE}`;
         return json({ project: pr });
       }
 
+      // ───────── Money, plan and changes: plain documents shared between your devices ─────────
+      mm = p.match(/^\/doc\/([\w-]+)$/);
+      if (mm && DOCS[mm[1]] && (m === "GET" || m === "PUT")) {
+        const key = "doc:" + mm[1];
+        if (m === "GET") return json({ doc: await this.get(key, null) });
+        const doc = { ...DOCS[mm[1]](body.doc && typeof body.doc === "object" ? body.doc : {}), updated: Date.now() };
+        if (JSON.stringify(doc).length > 120000) return json({ error: "That is too much to save in one place. Delete some old rows first." }, 413);
+        await this.put(key, doc);
+        return json({ doc });
+      }
+
+      // ───────── Tools: already made? · name it · thumbnail check ─────────
+      if (p === "/tools/suggest" && m === "GET") {
+        const q = clip(url.searchParams.get("q"), 120).trim();
+        if (!q) return json({ suggest: [] });
+        await this.cap("suggest", 300);
+        return json({ suggest: await ytSuggest(q) });
+      }
+      if (p === "/tools/names" && m === "POST") {
+        const names = (Array.isArray(body.names) ? body.names : []).map(x => clip(x, 140).trim()).filter(Boolean).slice(0, 3);
+        if (!names.length) return json({ error: "write at least one name" }, 400);
+        const topic = clip(body.topic, 300).trim(), platform = clip(body.platform || "YouTube", 30);
+        await this.cap("names", 40);
+        const suggest = await ytSuggest(topic || names[0]).catch(() => []);
+        const a = await ask(this.env, [
+          { role: "system", content: SYSTEM + context(body.context) + await this.lessonsText() },
+          { role: "user", content: `Score these ${platform} titles for one short video${topic ? ` about: ${topic}` : ""}, from 0 to 100 (100 = people stop scrolling and click, without clickbait).
+${names.map((x, i) => `${i + 1}. "${x}"`).join("\n")}
+What people type in YouTube search about it right now: ${suggest.join(" | ") || "no data"}
+${TITLE_GUIDE}
+Answer ONLY with JSON: {"names":[{"score":0-100,"why":"one or two sentences: what works and what doesn't","fix":"a stronger version of this title"}],"best":"the best title: one of them or a better one"}
+Give one entry per title, in the same order.` }
+        ], { temperature: 0.4, maxTokens: 1400 });
+        const r = parseJSON(a.text);
+        if (!r || !Array.isArray(r.names)) return json({ error: "The AI answered in an unexpected format, try again." }, 502);
+        const low = suggest.join(" ").toLowerCase();
+        return json({
+          names: names.map((name, i) => {
+            const x = r.names[i] || {}, words = name.toLowerCase().match(/[a-z0-9']{3,}/g) || [];
+            return { name, score: Math.max(0, Math.min(100, Math.round(+x.score || 0))), why: clip(x.why, 400), fix: clip(x.fix, 160), searched: words.filter(w => low.includes(w)) };
+          }),
+          best: clip(r.best, 160), suggest, model: a.model
+        });
+      }
+      if (p === "/tools/youtube" && m === "POST") {
+        const q = clip(body.q, 150).trim();
+        if (!q) return json({ error: "write what to look for" }, 400);
+        if (!this.env.YOUTUBE_API_KEY) return json({ error: "Searching all of YouTube needs the YOUTUBE_API_KEY secret in the Studio. GitHub adds it by itself on the next update." }, 400);
+        await this.cap("youtube", 20);
+        return json({ results: await ytSearch(this.env.YOUTUBE_API_KEY, q) });
+      }
+      if (p === "/tools/thumb" && m === "POST") {
+        const img = String(body.image || "").match(/^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/);
+        if (!img) return json({ error: "send a JPEG, PNG or WebP picture" }, 400);
+        if (img[2].length > 2e6) return json({ error: "the picture is too big (max 1.5 MB)" }, 413);
+        await this.cap("thumb", 25);
+        const title = clip(body.title, 200).trim();
+        const prompt = `Rate this thumbnail for a vertical short video${title ? ` titled "${title}"` : ""}, like a viewer scrolling on a phone, where it shows about 160 px wide.
+A good one has ONE clear idea, at most 4 big words (never repeating the title), and still reads when tiny.
+Answer ONLY with JSON: {"score":0-100,"oneIdea":true,"idea":"the one idea you see, or what competes for attention","words":"the words you can read on it, or none","fewWords":true,"readableSmall":true,"notes":"two short sentences","fixes":["3 concrete fixes"]}`;
+        const a = await vision(this.env, img[0], img[2], prompt);
+        const r = parseJSON(a.text);
+        if (!r || typeof r !== "object" || r.score == null) return json({ error: "The AI couldn't read the picture this time. Try again." }, 502);
+        return json({ rating: { score: Math.max(0, Math.min(100, Math.round(+r.score || 0))), oneIdea: !!r.oneIdea, idea: clip(r.idea, 300), words: clip(r.words, 120), fewWords: !!r.fewWords,
+          readableSmall: !!r.readableSmall, notes: clip(r.notes, 500), fixes: (Array.isArray(r.fixes) ? r.fixes : []).slice(0, 4).map(x => clip(x, 200)), model: a.model } });
+      }
+
+      // ───────── Alfred today: a daily brief that learns from your votes and corrections ─────────
+      if (p === "/brief" && m === "GET") {
+        const day = await this.today();
+        return json({ brief: await this.get("brief:" + day, null), date: day });
+      }
+      if (p === "/brief" && m === "POST") {
+        const day = await this.today(), have = await this.get("brief:" + day, null);
+        if (have && !body.force) return json({ brief: have, date: day });
+        await this.cap("brief", 6);
+        const a = await ask(this.env, [
+          { role: "system", content: SYSTEM + await this.lessonsText() },
+          { role: "user", content: `Today is ${day}. My channels right now (from my dashboard):
+${clip(body.context, 6000) || "No numbers yet."}
+
+Write my brief for today, like a sharp studio partner who read every number. Use the real numbers. No generic advice.
+Answer ONLY with JSON: {"headline":"one sentence: how things are going today","good":["2-3 things going well, with numbers"],"bad":["1-3 things going badly or at risk, with numbers"],"today":["3 concrete things to do today, most important first"]}` }
+        ], { temperature: 0.5, maxTokens: 1200 });
+        const r = parseJSON(a.text);
+        if (!r || !r.headline) return json({ error: "The brief came back empty. Try again." }, 502);
+        const list = x => (Array.isArray(x) ? x : []).slice(0, 4).map(y => clip(y, 300)).filter(Boolean);
+        const brief = { date: day, headline: clip(r.headline, 300), good: list(r.good), bad: list(r.bad), today: list(r.today), vote: null, t: Date.now(), model: a.model };
+        await this.put("brief:" + day, brief);
+        const days = [day, ...(await this.get("briefs", [])).filter(d => d !== day)];
+        for (const old of days.slice(14)) await this.ctx.storage.delete("brief:" + old);
+        await this.put("briefs", days.slice(0, 14));
+        return json({ brief, date: day });
+      }
+      if (p === "/brief/vote" && m === "POST") {
+        const day = clip(body.date, 10), brief = await this.get("brief:" + day, null);
+        if (!brief) return json({ error: "not found" }, 404);
+        const vote = ["up", "down"].includes(body.vote) ? body.vote : null, note = clip(body.note, 500).trim();
+        if (vote && vote !== brief.vote) await this.addLesson(vote === "up" ? `Useful brief (keep doing this): "${brief.headline}"` : `Not useful (avoid this kind of brief): "${brief.headline}"`, vote === "up" ? "liked" : "disliked");
+        if (note) await this.addLesson(note, "correction");
+        if (body.vote !== undefined) brief.vote = vote;
+        await this.put("brief:" + day, brief);
+        return json({ brief, lessons: await this.get("lessons", []) });
+      }
+      if (p === "/lessons" && m === "GET") return json({ lessons: await this.get("lessons", []) });
+      if (p === "/lessons" && m === "POST") {
+        const text = clip(body.text, 500).trim();
+        if (!text) return json({ error: "write what Alfred should learn" }, 400);
+        await this.addLesson(text, "rule");
+        return json({ lessons: await this.get("lessons", []) });
+      }
+      mm = p.match(/^\/lessons\/([\w-]+)$/);
+      if (mm && m === "DELETE") {
+        await this.put("lessons", (await this.get("lessons", [])).filter(l => l.id !== mm[1]));
+        return json({ lessons: await this.get("lessons", []) });
+      }
+
       // Title check
       if (p === "/titles/check" && m === "POST") {
         const title = String(body.title || "").trim().slice(0, 200);
@@ -716,7 +856,7 @@ Answer ONLY with JSON: {"score": 7, "why": "one or two sentences", "better": ["3
 
       return json({ error: "not found" }, 404);
     } catch (e) {
-      return json({ error: e.message || String(e) }, 500);
+      return json({ error: e.message || String(e) }, e.status || 500);
     }
   }
 }
@@ -758,3 +898,64 @@ async function toBytes(x) {
 const STAGES = ["idea", "script", "record", "edit", "thumbnail", "publish", "done"];
 const pick = (o, keys) => Object.fromEntries(keys.filter(k => o[k] !== undefined).map(k => [k, String(o[k]).slice(0, 2000)]));
 const words = t => (t || "").split(/\s+/).filter(Boolean).length;
+const clip = (x, n) => String(x ?? "").slice(0, n);
+
+// Documents the dashboard saves whole (money, plan, changes): cleaned so only known fields are stored
+const rows = (x, n, f) => (Array.isArray(x) ? x : []).slice(0, n).map(f).filter(Boolean);
+const ymd = x => /^\d{4}-\d{2}-\d{2}$/.test(x) ? x : null, ym = x => /^\d{4}-\d{2}$/.test(x) ? x : null;
+const DOCS = {
+  money: d => ({ entries: rows(d.entries, 800, e => ym(e?.month) && Number.isFinite(+e.amount) ? { id: clip(e.id, 12) || uid(), month: e.month, kind: e.kind === "out" ? "out" : "in",
+    network: clip(e.network, 20), label: clip(e.label, 80), amount: Math.round(+e.amount * 100) / 100, monthly: !!e.monthly, until: ym(e.until) || null } : null), currency: clip(d.currency || "USD", 3) }),
+  plan: d => ({ items: rows(d.items, 600, x => ymd(x?.date) && String(x.title || "").trim() ? { id: clip(x.id, 12) || uid(), date: x.date, title: clip(x.title, 140).trim(),
+    network: clip(x.network, 20), status: ["idea", "script", "making", "ready", "posted"].includes(x.status) ? x.status : "idea", notes: clip(x.notes, 400) } : null) }),
+  changes: d => ({ items: rows(d.items, 600, x => x?.key && String(x.tag || "").trim() ? { id: clip(x.id, 12) || uid(), key: clip(x.key, 80), title: clip(x.title, 140), network: clip(x.network, 20),
+    tag: clip(x.tag, 60).trim(), note: clip(x.note, 300), t: +x.t || Date.now() } : null) })
+};
+
+// What people type in YouTube search (the public autocomplete, no key needed)
+async function ytSuggest(q) {
+  const r = await fetch("https://suggestqueries.google.com/complete/search?client=firefox&ds=yt&hl=en&q=" + encodeURIComponent(q));
+  if (!r.ok) return [];
+  const cs = (r.headers.get("content-type") || "").match(/charset=([\w-]+)/i)?.[1] || "utf-8";
+  let j; try { j = JSON.parse(new TextDecoder(cs).decode(await r.arrayBuffer())); } catch { return []; }
+  return (Array.isArray(j?.[1]) ? j[1] : []).slice(0, 10).map(x => String(x).slice(0, 120));
+}
+// YouTube search with the channel's API key: 100 units of the 10,000 a day per search
+async function ytSearch(key, q) {
+  const s = await fetch(`https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=15&q=${encodeURIComponent(q)}&key=${key}`);
+  const sj = await s.json().catch(() => ({}));
+  if (!s.ok) throw Object.assign(new Error("YouTube said: " + clip(sj.error?.message || s.status, 160)), { status: 502 });
+  const ids = (sj.items || []).map(x => x.id?.videoId).filter(Boolean);
+  if (!ids.length) return [];
+  const v = await fetch(`https://www.googleapis.com/youtube/v3/videos?part=statistics,contentDetails&id=${ids.join(",")}&key=${key}`);
+  const stats = new Map(((await v.json().catch(() => ({}))).items || []).map(x => [x.id, x]));
+  return (sj.items || []).filter(x => x.id?.videoId).map(x => {
+    const st = stats.get(x.id.videoId), d = st?.contentDetails?.duration?.match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/);
+    return { id: x.id.videoId, title: clip(x.snippet?.title, 200), channel: clip(x.snippet?.channelTitle, 100), published: Date.parse(x.snippet?.publishedAt) || null,
+      views: st?.statistics?.viewCount != null ? +st.statistics.viewCount : null, duration: d ? (+d[1] || 0) * 3600 + (+d[2] || 0) * 60 + (+d[3] || 0) : null,
+      thumb: x.snippet?.thumbnails?.medium?.url || "", url: "https://www.youtube.com/watch?v=" + x.id.videoId };
+  });
+}
+// Free Workers AI models that can see pictures, tried in order
+async function vision(env, dataUrl, b64, prompt) {
+  const models = String(env.VISION_MODELS || "@cf/meta/llama-4-scout-17b-16e-instruct,@cf/meta/llama-3.2-11b-vision-instruct,@cf/llava-hf/llava-1.5-7b-hf").split(",").map(x => x.trim()).filter(Boolean);
+  let last;
+  for (const model of models) {
+    const input = model.includes("llava") ? { image: [...await toBytes(b64)], prompt, max_tokens: 700 }
+      : { messages: [{ role: "user", content: [{ type: "text", text: prompt }, { type: "image_url", image_url: { url: dataUrl } }] }], max_tokens: 900, temperature: 0.3 };
+    for (let tries = 0; tries < 2; tries++) {
+      try {
+        const r = await env.AI.run(model, input);
+        const text = String(r?.response ?? r?.description ?? r?.choices?.[0]?.message?.content ?? "").trim();
+        if (text) return { text, model };
+        last = new Error("empty answer"); break;
+      } catch (e) {
+        last = e;
+        // Meta's vision model asks once per account to accept its license
+        if (tries === 0 && /agree/i.test(String(e?.message))) { await env.AI.run(model, { prompt: "agree" }).catch(() => {}); continue; }
+        break;
+      }
+    }
+  }
+  throw Object.assign(new Error("The free AI couldn't look at the picture right now. Try again later. (" + clip(last?.message || last, 120) + ")"), { status: 502 });
+}

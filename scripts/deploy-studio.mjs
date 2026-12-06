@@ -21,6 +21,8 @@ for (const f of files(dir).sort()) hash.update(f + "\0" + readFileSync(f));
 hash.update(createHash("sha256").update(token).digest("hex"));   // a new password means a new token: redeploy
 const xiKey = process.env.ELEVENLABS_API_KEY || "";
 hash.update(createHash("sha256").update("xi:" + xiKey).digest("hex"));   // adding/changing the ElevenLabs key: redeploy
+const ytKey = process.env.YOUTUBE_API_KEY || "";
+hash.update(createHash("sha256").update("yt:" + ytKey).digest("hex"));   // the YouTube key for "Search all of YouTube" in Tools
 const digest = hash.digest("hex").slice(0, 16);
 const prev = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
 if (prev.url && prev.hash === digest) { console.log(`Studio: up to date (${prev.url})`); process.exit(0); }
@@ -45,6 +47,10 @@ if (s.status !== 0) { warn("Studio: could not set its access token: " + ((s.stde
 if (xiKey) {
   const c = run(["secret", "put", "ELEVENLABS_API_KEY"], xiKey + "\n");
   if (c.status !== 0) warn("Studio: could not save the ElevenLabs key for the voice lab.");
+}
+if (ytKey) {
+  const y = run(["secret", "put", "YOUTUBE_API_KEY"], ytKey + "\n");
+  if (y.status !== 0) warn("Studio: could not save the YouTube key for Tools.");
 }
 writeFileSync(file, JSON.stringify({ url, hash: digest, deployed: new Date().toISOString() }, null, 2) + "\n");
 console.log(`Studio deployed: ${url}`);
