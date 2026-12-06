@@ -100,12 +100,8 @@
 
   select { background: var(--surface-2); border: 1px solid var(--axis); border-radius: 9px; padding: 6px 10px; }
 
-  .goal { display: grid; gap: 6px; }
-  .goal + .goal { margin-top: 16px; }
-  .goal-top { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 14px; }
   .track { height: 10px; background: var(--sunken); border-radius: 999px; overflow: hidden; box-shadow: inset 0 0 0 1px var(--ring); }
   .fill { height: 100%; border-radius: 999px; }
-  .goal-note { color: var(--text-2); font-size: 13px; }
 
   .videos { overflow-x: auto; padding: 4px 0; }
   .videos table { width: 100%; border-collapse: collapse; min-width: 760px; }
@@ -836,12 +832,6 @@
   .age-legend i { width: 16px; height: 0; border-top: 2px solid var(--c); flex: none; } .age-legend i.dash { border-top-style: dashed; }
   .age-legend b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .cmp-pick { display: grid; gap: 8px; } .cmp-sel { border-left: 4px solid var(--c) !important; min-width: 0; width: 100%; }
-  /* Goals: YouTube Partner Program and the what-if slider */
-  .goal.mon .goal-top strong::before { content: "▶ "; color: var(--mg); }
-  .goal .sub-row { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; color: var(--text-2); margin-top: 8px; }
-  .sim { display: grid; gap: 4px; margin-top: 8px; font-size: 12.5px; color: var(--text-2); }
-  .sim input { width: 100%; accent-color: var(--c, var(--s1)); }
-  .sim b { color: var(--text); }
   /* This week vs. the week before */
   .wk-best { display: flex; align-items: center; gap: 8px; width: 100%; margin-top: 10px; padding: 10px 12px; border-radius: 14px; border: 1px solid rgba(255,255,255,.09);
     background: rgba(255,255,255,.04); color: inherit; font: inherit; text-align: left; cursor: pointer; }
@@ -956,17 +946,17 @@
   #hud-sec > h2 { margin-bottom: 8px; }
   .hud-ctl { margin: 0 0 6px; }
   .hud-note { font-size: 12.5px; margin: 0 0 10px; }
-  .hudg { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 12px; }
-  .hudc { padding: 14px 14px 8px; display: grid; gap: 10px; align-content: start; background: linear-gradient(180deg, rgba(8, 9, 26, .9), rgba(14, 12, 36, .86)); }
+  .hudg { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 14px; }
+  .hudc { padding: 12px 14px 8px; display: grid; gap: 8px; align-content: start; background: linear-gradient(180deg, rgba(8, 9, 26, .9), rgba(14, 12, 36, .86)); }
   .hudc::before { content: ""; position: absolute; left: 18px; right: 18px; top: 0; height: 1px; background: linear-gradient(90deg, transparent, var(--c), transparent); opacity: .8; z-index: 1; }
   .hudc-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-  .hudc-h .tab { padding: 2px 9px; border-radius: 7px; background: var(--cg, var(--c)); color: #fff; font: 800 12px/1.5 var(--mono); }
+  .hudc-h .tab { padding: 2px 8px; border-radius: 4px; background: var(--cg, var(--c)); color: #fff; font-weight: 700; font-size: 12px; line-height: 1.5; font-family: inherit; letter-spacing: 0; }
   .hudc-sum { font-size: 13px; color: var(--text-2); } .hudc-sum b { color: var(--warn); margin-right: 3px; }
   .hud-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-  .hud-stat { display: grid; gap: 1px; min-width: 0; padding: 7px 9px; border-radius: 4px 10px 10px 4px; background: rgba(0,0,0,.35); border: 1px solid rgba(255,255,255,.07); border-left: 2px solid var(--c); }
-  .hud-stat small { font: 600 9.5px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--text-2); }
+  .hud-stat { display: grid; gap: 1px; min-width: 0; text-align: left; padding: 7px 9px; border-radius: 4px 10px 10px 4px; background: rgba(0,0,0,.35); border: 1px solid rgba(255,255,255,.07); border-left: 2px solid var(--c); }
+  .hud-stat small { font-size: 11px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--text-2); }
   .hud-stat b { font-size: 17px; line-height: 1.15; } .hud-stat.lo b { color: var(--down); } .hud-stat.md b { color: var(--warn); } .hud-stat.hi b { color: var(--up); }
-  .hud-stat .w { font-size: 11px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hud-stat .w { font-size: 11px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .hud-bar { position: relative; display: block; height: 4px; margin: 4px 0 2px; border-radius: 2px; background: rgba(255,255,255,.07); }
   .hud-bar::after { content: ""; position: absolute; inset: 0 auto 0 0; width: calc(var(--p) * 100%); border-radius: 2px; background: currentColor; box-shadow: 0 0 6px currentColor; }
   .hud-bar::before { content: ""; position: absolute; z-index: 1; top: 50%; left: calc(var(--p) * 100%); width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: #fff; box-shadow: 0 0 6px currentColor; }
@@ -1001,7 +991,7 @@
   [data-brand=tt].hudc, [data-brand=tt].mx-dial[aria-pressed=true] { box-shadow: -1px 0 0 rgba(37, 244, 238, .45), 1px 0 0 rgba(254, 44, 85, .45); }
   /* Latest posts: same layout and proportions as Atomic Studio's «Últimas publicaciones» */
   .ult-h { display: flex; align-items: center; gap: 0 6px; } .ult-h .see-all { margin-left: auto; }
-  .see-all { font: 600 12.5px/1.2 inherit; font-family: inherit; letter-spacing: .04em; text-transform: none; color: var(--cy, #5ee7ff); padding: 5px 12px; border-radius: 999px; border: 1px solid var(--edge); background: rgba(255, 255, 255, .05); cursor: pointer; text-shadow: none; }
+  .see-all { font-weight: 600; font-size: 12.5px; line-height: 1.2; font-family: inherit; letter-spacing: .04em; text-transform: none; color: var(--cy, #5ee7ff); padding: 5px 12px; border-radius: 999px; border: 1px solid var(--edge); background: rgba(255, 255, 255, .05); cursor: pointer; text-shadow: none; }
   .see-all:hover { border-color: var(--edge-hi); }
   .card.ultimos { padding: 6px 18px; border-radius: 22px; }
   .ult-cab, .ult-fila { display: grid; grid-template-columns: minmax(0, 1fr) 96px 84px 92px 74px 96px 92px; gap: 12px; align-items: center; }
@@ -1186,7 +1176,6 @@
     <h2>Stats</h2>
     <div id="stats-body"></div>
     <div class="stats-more">
-  <section id="goals-sec"><h2>Goals</h2><div class="card" id="goals"></div></section>
   <div class="mx-fold" id="fold">
     <details data-fold="trophies"><summary><span class="ic" aria-hidden="true">🏆</span><span class="tx"><b id="fold-trophies">Trophy case</b><small id="fold-trophies-sub"></small></span><span class="ch" aria-hidden="true">›</span></summary><div id="hud"></div></details>
     <details data-fold="growth"><summary><span class="ic" aria-hidden="true">📈</span><span class="tx"><b>Followers growth</b><small>All your followers over time, or new per day</small></span><span class="ch" aria-hidden="true">›</span></summary><section id="growth-sec"><h2 id="growth-h">Growth</h2><div class="card" id="growth"></div></section></details>
@@ -1683,43 +1672,6 @@ function compareCard(chs) {
   card.append(pick, out); draw(); return card;
 }
 
-// ───────── Goals: the YouTube Partner Program (Shorts path) ─────────
-function monetizeCard() {
-  const yt = homeChannels().find(c => c.platform === "youtube"); if (!yt) return null;
-  const subs = series(yt.id).slice(-1)[0]?.followers; if (subs == null) return null;
-  const A = ya(), v90 = A?.connected && A.daily?.length ? A.daily.reduce((s, r) => s + (+r.views || 0), 0) : null;
-  const row = el("div", "goal mon"), top = el("div", "goal-top"), left = el("span");
-  const ok = subs >= 1000 && v90 != null && v90 >= 1e7;
-  left.append(el("strong", null, "YouTube Partner Program"), el("span", "muted", " · " + yt.name));
-  top.append(left, el("span", null, ok ? "🎉 Ready to apply" : "Shorts path"));
-  brandVars(row, yt.id); row.append(top);
-  const bar = (label, now, target) => {
-    const r = el("div", "sub-row"); r.append(el("span", null, label), el("span", "num", `${compact(now)} / ${compact(target)} · ${Math.floor(Math.min(1, now / target) * 100)}%`));
-    const track = el("div", "track"), fill = el("div", "fill"); fill.style.width = (Math.min(1, now / target) * 100).toFixed(1) + "%"; fill.style.background = gradOf(yt.id);
-    track.setAttribute("role", "progressbar"); track.setAttribute("aria-valuemin", 0); track.setAttribute("aria-valuemax", target); track.setAttribute("aria-valuenow", Math.round(now)); track.setAttribute("aria-label", label);
-    track.append(fill); row.append(r, track);
-  };
-  bar("Subscribers", subs, 1000);
-  if (v90 != null) bar("Views in the last 90 days", v90, 1e7);
-  row.append(el("div", "goal-note", v90 != null
-    ? "YouTube asks for 1,000 subscribers and 10M Shorts feed views in 90 days. The 90-day number here counts every view, so the Shorts feed number can be lower."
-    : "YouTube asks for 1,000 subscribers and 10M Shorts feed views in 90 days. Connect YouTube Analytics (Stats page) to track the 90-day views."));
-  return row;
-}
-// What if you gained N a day? The slider moves the date live
-function goalSim(c, pts, now, target) {
-  const d30 = change(pts, 30 * DAY) ?? change(pts, 7 * DAY), span = change(pts, 30 * DAY) != null ? 30 : 7, perDay = d30 > 0 ? d30 / span : 0;
-  const up = x => { const p = 10 ** Math.floor(Math.log10(x)); return Math.ceil(x / p) * p; };
-  const max = up(Math.max(10, perDay * 4, (target - now) / 14)), step = Math.max(1, Math.round(max / 100));
-  const lab = el("label", "sim"), txt = el("span"), n = el("b", "num"), when = el("b"), inp = el("input");
-  Object.assign(inp, { type: "range", min: 0, max, step, value: Math.min(max, Math.max(step, Math.round(perDay / step) * step)) });
-  inp.setAttribute("aria-label", "Followers a day for " + c.name);
-  const show = () => { const v = +inp.value; n.textContent = exactFmt(v); when.textContent = v > 0 ? fmtDate(Date.now() + (target - now) / v * DAY, { month: "short", day: "numeric", year: "numeric" }) : "never"; };
-  inp.addEventListener("input", show); show();
-  txt.append("What if you gain ", n, " a day? You'd get there around ", when, ".");
-  brandVars(lab, c.id); lab.append(txt, inp); return lab;
-}
-
 // ───────── This week vs. the week before ─────────
 function drawWeek() {
   const chs = homeChannels(), gen = D.generatedAt, w = 7 * DAY;
@@ -1819,7 +1771,7 @@ function drawSince() {
   card.append(hd, ...items); box.append(card);
 }
 
-// ───────── Home: the channel mixer. Tap a channel to solo it: the chart, posts and goals follow ─────────
+// ───────── Home: the channel mixer. Tap a channel to solo it: the charts and posts follow ─────────
 let SOLO = null;   // the soloed channel id (not kept between visits)
 const homeChannels = () => SOLO ? D.channels.filter(c => c.id === SOLO) : D.channels;
 function setSolo(id) { SOLO = SOLO === id ? null : id; drawHome(); }
@@ -1959,7 +1911,7 @@ function hudCols(c, key, range) {
 }
 let HUD_ID = 0;
 function hudSvg(W, cols, color, unit) {
-  const caps = cols.length <= 14, H = caps ? 186 : 176, m = { l: 42, r: 10, t: caps ? 28 : 24, b: 22 };
+  const caps = cols.length <= 14, H = caps ? 178 : 168, m = { l: 40, r: 10, t: caps ? 26 : 22, b: 22 };
   const plotH = H - m.t - m.b, n = cols.length, band = (W - m.l - m.r) / n, id = "hud" + (++HUD_ID);
   const vals = cols.filter(c => c.v != null).map(c => c.v), vmax = Math.max(1, ...vals), vmin = Math.min(0, ...vals);
   const Y = v => m.t + plotH * (1 - (v - vmin) / (vmax - vmin || 1)), y0 = Y(0), X = i => m.l + band * (i + 0.5);
@@ -1969,7 +1921,7 @@ function hudSvg(W, cols, color, unit) {
   for (const [o, op] of [[0, caps ? .95 : .55], [1, caps ? .22 : 0]]) { const st = sv("stop", { offset: o }); st.style.stopColor = color; st.style.stopOpacity = op; gr.append(st); }
   defs.append(gr); s.append(defs);
   const ticks = vmin < 0 ? [vmax, 0, vmin] : [vmax, vmax / 2, 0];
-  for (const v of ticks) { s.append(sv("line", { x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v), class: "hud-g" + (v === 0 ? " base" : "") })); const tx = sv("text", { x: m.l - 8, y: Y(v) + 4, "text-anchor": "end", class: "hud-ax" }); tx.textContent = compact(Math.round(v)); s.append(tx); }
+  for (const v of ticks.filter((v, i, a) => a.findIndex(w => compact(Math.round(w)) === compact(Math.round(v))) === i)) { s.append(sv("line", { x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v), class: "hud-g" + (v === 0 ? " base" : "") })); const tx = sv("text", { x: m.l - 8, y: Y(v) + 4, "text-anchor": "end", class: "hud-ax" }); tx.textContent = compact(Math.round(v)); s.append(tx); }
   const step = Math.max(1, Math.round(n / 8));
   for (let i = 0; i <= n; i += step) s.append(sv("line", { x1: m.l + band * i, x2: m.l + band * i, y1: m.t, y2: m.t + plotH, class: "hud-g v" }));
   const e = 8, x1 = m.l - 4, x2 = W - m.r + 4, ya = m.t - 8, yb = m.t + plotH + 4;
@@ -2082,34 +2034,7 @@ function drawFold() {
     if (!d.dataset.wired) { d.dataset.wired = "1"; d.addEventListener("toggle", () => { PREF.fold = { ...(PREF.fold || {}), [d.dataset.fold]: d.open }; savePrefs(); }); }
   }
 }
-function drawHome() { drawBrief(); drawMixer(); drawWeek(); drawHudCharts(); drawVideos(); drawGoals(); drawGrowth(); drawFold(); }
-
-function drawGoals() {
-  const goals = (D.goals || []).filter(g => homeChannels().some(c => c.id === g.channel)), mon = monetizeCard();
-  $("goals-sec").hidden = !goals.length && !mon;
-  const box = $("goals"); box.replaceChildren(...(mon ? [mon] : []));
-  for (const g of goals) {
-    const c = D.channels.find(x => x.id === g.channel), pts = series(c.id), now = pts[pts.length - 1]?.followers ?? 0, pct = Math.min(1, now / g.target);
-    const row = el("div", "goal"), top = el("div", "goal-top"), left = el("span");
-    left.append(el("strong", null, c.name), el("span", "muted", ` · ${compact(g.target)} ${plat(c.platform).unit}`));
-    top.append(left, el("span", "num", `${exactFmt(now)} / ${exactFmt(g.target)} · ${Math.floor(pct * 100)}%`));
-    const track = el("div", "track"), fill = el("div", "fill");
-    fill.style.width = (pct * 100).toFixed(1) + "%"; fill.style.background = gradOf(c.id);
-    track.setAttribute("role", "progressbar"); track.setAttribute("aria-valuemin", 0); track.setAttribute("aria-valuemax", g.target); track.setAttribute("aria-valuenow", now); track.setAttribute("aria-label", c.name + " goal");
-    track.append(fill);
-    let note;
-    if (now >= g.target) note = "🎉 Goal reached!";
-    else {
-      const d30 = change(pts, 30 * DAY) ?? change(pts, 7 * DAY), span = change(pts, 30 * DAY) != null ? 30 : 7;
-      if (d30 == null) note = "Not enough history yet to estimate a date.";
-      else if (d30 <= 0) note = `No growth over the last ${span} days — no estimate.`;
-      else { const perDay = d30 / span, eta = Date.now() + (g.target - now) / perDay * DAY; note = `At the current pace (${signed(Math.round(perDay))}/day over ${span} days): around ${fmtDate(eta, { month: "short", day: "numeric", year: "numeric" })}.`; }
-    }
-    row.append(top, track, el("div", "goal-note", note));
-    if (now < g.target) row.append(goalSim(c, pts, now, g.target));
-    box.append(row);
-  }
-}
+function drawHome() { drawBrief(); drawMixer(); drawWeek(); drawHudCharts(); drawVideos(); drawGrowth(); drawFold(); }
 
 // ───────── Videos ─────────
 const VSORT = { key: "published", dir: -1 };
