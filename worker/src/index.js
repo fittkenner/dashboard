@@ -784,13 +784,23 @@ Give one entry per title, in the same order.` }
         const r = parseJSON(a.text);
         if (!r || !Array.isArray(r.names)) return json({ error: "The AI answered in an unexpected format, try again." }, 502);
         const low = suggest.join(" ").toLowerCase();
-        return json({
-          names: names.map((name, i) => {
-            const x = r.names[i] || {}, words = name.toLowerCase().match(/[a-z0-9']{3,}/g) || [];
-            return { name, score: Math.max(0, Math.min(100, Math.round(+x.score || 0))), why: clip(x.why, 400), fix: clip(x.fix, 160), searched: words.filter(w => low.includes(w)) };
-          }),
-          best: clip(r.best, 160), suggest, model: a.model
+        const scored = names.map((name, i) => {
+          const x = r.names[i] || {}, words = name.toLowerCase().match(/[a-z0-9']{3,}/g) || [];
+          return { name, score: Math.max(0, Math.min(100, Math.round(+x.score || 0))), why: clip(x.why, 400), fix: clip(x.fix, 160), searched: words.filter(w => low.includes(w)) };
         });
+        // Title hit rate: every scored title is kept (300 at most) so the page can see later how the posted ones did
+        const t = Date.now(), log = (await this.get("titlelog", [])).filter(o => !scored.some(n => n.name.toLowerCase() === o.name.toLowerCase()));
+        await this.put("titlelog", [...scored.map(n => ({ name: n.name, score: n.score, t })), ...log].slice(0, 300));
+        return json({ names: scored, best: clip(r.best, 160), suggest, model: a.model });
+      }
+      if (p === "/tools/titles" && m === "GET") return json({ titles: await this.get("titlelog", []) });
+      // How much it's searched: YouTube autocomplete + the most watched Shorts of 90 days (15 phrases a day)
+      if (p === "/tools/demand" && m === "POST") {
+        const lang = body.lang === "es" ? "es" : "en";
+        const phrases = [...new Set((Array.isArray(body.phrases) ? body.phrases : []).map(x => clip(x, 60).trim().toLowerCase()).filter(x => x.length >= 3))].slice(0, 3);
+        if (!phrases.length) return json({ error: "write at least one word or phrase (3 letters or more)" }, 400);
+        for (const _ of phrases) await this.cap("demand", 15);
+        return json({ lang, results: await demand(this.env.YOUTUBE_API_KEY, phrases, lang) });
       }
       if (p === "/tools/youtube" && m === "POST") {
         const q = clip(body.q, 150).trim();
@@ -1019,6 +1029,56 @@ async function ytSuggest(q) {
   const cs = (r.headers.get("content-type") || "").match(/charset=([\w-]+)/i)?.[1] || "utf-8";
   let j; try { j = JSON.parse(new TextDecoder(cs).decode(await r.arrayBuffer())); } catch { return []; }
   return (Array.isArray(j?.[1]) ? j[1] : []).slice(0, 10).map(x => String(x).slice(0, 120));
+}
+// "How much it's searched": two estimates from 0 to 100 for up to 3 phrases, and their average.
+//  - searched: how early YouTube's autocomplete offers the whole phrase. What many people type shows up after
+//    3 letters (≈ 100); what few people type only shows up when written in full (≈ 30); never shown = 0.
+//  - demand: the median views of the 10 most watched Shorts on it from the last 90 days
+//    (10K ≈ 26, 100K ≈ 52, 1M ≈ 78, 10M = 100).
+const norm = s => String(s).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+async function suggestIn(q, lang) {
+  const r = await fetch("https://suggestqueries.google.com/complete/search?" + new URLSearchParams({ client: "firefox", ds: "yt", hl: lang, gl: lang === "es" ? "MX" : "US", q }));
+  if (!r.ok) throw new Error("autocomplete " + r.status);
+  const cs = (r.headers.get("content-type") || "").match(/charset=([\w-]+)/i)?.[1] || "utf-8";
+  const j = JSON.parse(new TextDecoder(cs).decode(await r.arrayBuffer()));
+  return (Array.isArray(j?.[1]) ? j[1] : []).slice(0, 10).map(x => String(x).slice(0, 120));
+}
+async function demand(key, phrases, lang) {
+  const median = a => { const x = a.slice().sort((p, q) => p - q), n = x.length; return n ? (n % 2 ? x[(n - 1) / 2] : (x[n / 2 - 1] + x[n / 2]) / 2) : 0; };
+  const out = [];
+  for (const f of phrases) {
+    const r = { phrase: f, suggest: [], shows: false, letters: null, searched: null, median: null, top: null, over100k: null, videos: [] };
+    const inList = l => l.some(x => norm(x) === norm(f) || norm(x).startsWith(norm(f) + " "));
+    try {
+      r.suggest = await suggestIn(f, lang);
+      r.shows = inList(r.suggest);
+      if (r.shows) {   // binary search for the fewest letters that already bring it up: about 4 more lookups
+        let a = Math.min(3, f.length), b = f.length;
+        while (a < b) { const mid = Math.floor((a + b) / 2); if (inList(await suggestIn(f.slice(0, mid), lang))) b = mid; else a = mid + 1; }
+        r.letters = b;
+        r.searched = Math.round(100 - 70 * (f.length > 3 ? (b - 3) / (f.length - 3) : 0));
+      } else r.searched = 0;
+    } catch { r.suggest = null; }
+    if (!key) r.error = "The Shorts half needs the YOUTUBE_API_KEY secret in the Studio. GitHub adds it by itself on the next update.";
+    else try {
+      const after = new Date(Date.now() - 90 * 864e5).toISOString();
+      const s = await fetch("https://www.googleapis.com/youtube/v3/search?" + new URLSearchParams({ part: "id", type: "video", q: f, videoDuration: "short", order: "viewCount", maxResults: "25", relevanceLanguage: lang, publishedAfter: after, key }));
+      const sj = await s.json().catch(() => ({}));
+      if (!s.ok) throw new Error("YouTube said: " + clip(sj.error?.message || s.status, 160));
+      const ids = (sj.items || []).map(x => x.id?.videoId).filter(Boolean);
+      if (ids.length) {
+        const v = await fetch(`https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics&id=${ids.join(",")}&key=${key}`);
+        const list = ((await v.json().catch(() => ({}))).items || []).map(x => ({ id: x.id, title: clip(x.snippet?.title, 200), channel: clip(x.snippet?.channelTitle, 100), views: +x.statistics?.viewCount || 0, url: "https://www.youtube.com/shorts/" + x.id }))
+          .sort((p, q) => q.views - p.views);
+        const top = list.slice(0, 10).map(x => x.views);
+        r.median = Math.round(median(top)); r.top = top[0] || 0; r.over100k = list.filter(x => x.views >= 1e5).length; r.videos = list.slice(0, 3);
+      } else { r.median = 0; r.top = 0; r.over100k = 0; }
+    } catch (e) { r.error = clip(e.message, 200); }
+    r.demand = r.median == null ? null : r.median ? Math.round(Math.max(0, Math.min(100, (Math.log10(r.median) - 3) * 26))) : 0;
+    r.score = r.searched == null ? (r.demand ?? 0) : r.demand == null ? r.searched : Math.round((r.searched + r.demand) / 2);
+    out.push(r);
+  }
+  return out;
 }
 // YouTube search with the channel's API key: 100 units of the 10,000 a day per search
 async function ytSearch(key, q) {

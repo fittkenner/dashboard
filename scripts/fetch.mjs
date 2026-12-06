@@ -97,6 +97,14 @@ async function ytAnalytics(vault, config, prev, posts) {
     try { for (const it of (await getJSON(`${YT}/videos?part=snippet&id=${missing.join(",")}&key=${process.env.YOUTUBE_API_KEY}`)).items || []) titles.set(it.id, it.snippet.title); } catch {}
   }
   for (const v of out.videos || []) v.title = titles.get(v.video) || v.video;
+  // Retention curve of the 8 newest videos (60 days): share of viewers still watching at each point of the video
+  // ([position 0–1, watch ratio, vs. similar videos 0–1 where 0.5 = average]); over 1 means people rewatch that part
+  out.retention = {};
+  for (const p of posts.filter(p => p.published && now - p.published < 60 * 864e5).sort((a, b) => b.published - a.published).slice(0, 8)) {
+    const rows = await safe("retention", { dimensions: "elapsedVideoTimeRatio", metrics: "audienceWatchRatio,relativeRetentionPerformance", filters: "video==" + p.id });
+    if (rows?.length) out.retention[p.id] = rows.map(r => [+(+r.elapsedVideoTimeRatio).toFixed(2), +(+r.audienceWatchRatio).toFixed(3), r.relativeRetentionPerformance == null ? null : +(+r.relativeRetentionPerformance).toFixed(3)])
+      .sort((a, b) => a[0] - b[0]);
+  }
   return out;
 }
 

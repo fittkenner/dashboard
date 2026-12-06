@@ -72,6 +72,10 @@ state.comments = { updated: now - 17 * 6e4, items: [
   cm("yt:c5", "youtube", "yt-main", yt2, "DIYdad", "Tried this, the glue never dried. What did I do wrong?", 30, 3)
 ].sort((a, b) => b.t - a.t), status: { "yt-main": "ok", facebook: "ok", insta: "needs the instagram_manage_comments permission", tiktok: "TikTok doesn't share comments with outside apps" } };
 state.settings.igCompetitors = ["buildbros", "setupdaily"];
+// Phase 5: two keyword-search hits from a channel not watched yet, and one retention curve
+trending.niche.push(tv("n5", "Desk under $100 challenge", "Desk Nerd", 40, 95000, 8.3, true, { channelId: "UCdesknerd00000000000000", scoreKind: "subs", source: "search", keyword: "desk setup" }),
+  tv("n6", "I fixed my wobbly desk", "Desk Nerd", 60, 51000, 4.1, true, { channelId: "UCdesknerd00000000000000", scoreKind: "subs", source: "search", keyword: "desk setup" }));
+state.ytAnalytics.retention = { [videos["yt-main"][0].id]: Array.from({ length: 101 }, (_, i) => { const x = i / 100; return [x, +(x < 0.06 ? 1.02 - x * 4 : 0.8 - 0.25 * x + (x > 0.92 ? (x - 0.92) * 1.5 : 0)).toFixed(3), +(0.62 - 0.1 * x).toFixed(3)]; }) };
 state.questions = { updated: now - 2 * HOUR, total: 3, asked: ["yt:c1", "yt:c5", "fb:c2"], groups: [
   { question: "How do you get the desk top flat so it doesn't wobble?", ids: ["yt:c1", "yt:c5"], idea: "Why your desk wobbles (and the 2-minute fix)" }
 ] };
