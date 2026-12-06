@@ -63,8 +63,8 @@ jobs:
           DASHBOARD_PASSWORD: ${{ secrets.DASHBOARD_PASSWORD }}
       - name: Publish
         run: |
-          git config user.name "dashboard-bot"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.name "fittkenner"
+          git config user.email "241826945+fittkenner@users.noreply.github.com"
           git add docs
           for f in vault.enc.json studio.json callback.html privacy.html terms.html connect-tiktok.html yt-callback.html connect-youtube.html; do if [ -f $f ]; then git add $f; fi; done
           git diff --cached --quiet || git commit -m "Dashboard $(date -u +%Y-%m-%dT%H:%MZ)"
