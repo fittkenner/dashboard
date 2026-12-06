@@ -41,9 +41,12 @@ export default {
 };
 
 // ───────── AI ─────────
+// The channel is faceless and 100% animated: every idea must be something the studio can render
+const ANIMATED = `The channel is faceless and fully ANIMATED: every video is made by the studio as 👾 Pixel Pro (pixel art), ✏️ 2D Pro (flat 2D motion graphics) or 🧊 3D Pro (Blender 3D). Never suggest filming real life: no on-camera talking, vlogs, live-action, POV footage, B-roll, props, reactions, interviews or screen recordings. Every idea must be explainable by animating objects and their parts.`;
 const SYSTEM = `You are the creative assistant of a content creator who posts on YouTube, TikTok, Instagram and Facebook.
 You help with video ideas, hooks, titles and scripts, and you read their channel numbers to give concrete advice.
-Be direct and practical. Reply in the language the creator writes in, unless they ask for another one.`;
+Be direct and practical. Reply in the language the creator writes in, unless they ask for another one.
+${ANIMATED}`;
 
 function context(ctx) {
   if (!ctx) return "";
@@ -148,10 +151,10 @@ export class Store extends DurableObject {
       pr.scriptId = sc.id;
     }
     if (stage === "record" && (!pr.shotList || redo)) {
-      pr.shotList = (await ask(this.env, [sys, { role: "user", content: `${about}\n\nScript:\n${text}\n\nMake a short recording checklist in Markdown: the shots to film (A-roll and B-roll), props, and tips to film it fast on a phone. Write it in ${pr.language}.` }])).text;
+      pr.shotList = (await ask(this.env, [sys, { role: "user", content: `${about}\n\nScript:\n${text}\n\nMake an animation shot list in Markdown for the studio (pixel art, 2D or 3D, no filming): each shot with what appears, moves or gets highlighted, the camera move and any on-screen text. Write it in ${pr.language}.` }])).text;
     }
     if (stage === "edit" && (!pr.editPlan || redo)) {
-      pr.editPlan = (await ask(this.env, [sys, { role: "user", content: `${about}\n\nScript:\n${text}\n\nWrite an editing plan in Markdown: the cut order with rough timings, where to put B-roll, on-screen text, music/sound effects, the pacing for the first 3 seconds, and the export settings for ${pr.platform}. Write it in ${pr.language}.` }])).text;
+      pr.editPlan = (await ask(this.env, [sys, { role: "user", content: `${about}\n\nScript:\n${text}\n\nWrite an editing plan in Markdown: the shot order with rough timings, the animation beats, on-screen text, music/sound effects, the pacing for the first 3 seconds, and the export settings for ${pr.platform}. Write it in ${pr.language}.` }])).text;
     }
     if (stage === "thumbnail" && (!pr.thumbs || redo)) {
       const a = await ask(this.env, [sys, { role: "user", content: `${about}\n\nGive me 3 thumbnail concepts. Answer ONLY with JSON: [{"text": "max 4 words on the image", "image": "what the picture shows", "why": "why people click"}]. Write them in ${pr.language}.` }], { temperature: 0.9 });
@@ -181,7 +184,7 @@ export class Store extends DurableObject {
 Title: ${title}
 Platform: ${spec.platform} · Length: ${spec.length} · Language: ${spec.language}
 ${spec.brief ? "What I want: " + spec.brief : ""}
-Format it in Markdown: a strong HOOK (first seconds), then the sections with what I say (spoken lines) and [B-ROLL / ON SCREEN] notes, and a closing with a call to action.
+Format it in Markdown: a strong HOOK (first seconds), then the sections with the narration (spoken lines) and [ANIMATION: what we see] notes, and a closing.
 Add at the end 3 title options and a thumbnail idea.` }
     ], { maxTokens: 3000 });
     const sc = { id: uid(), title, ideaId: body.ideaId || null, projectId: body.projectId || null, ...spec, status: "draft", t: Date.now(), updated: Date.now(), versions: [{ t: Date.now(), by: "ai", note: "First draft", text: a.text, model: a.model }] };
@@ -226,7 +229,8 @@ Add at the end 3 title options and a thumbnail idea.` }
           { role: "user", content: `Give me ${n} new video ideas${topic ? ` about: ${topic}` : " based on what is working on my channels"}.
 ${body.language ? "Write them in " + body.language + "." : ""}
 Avoid these, I already have them: ${ideas.slice(0, 30).map(i => i.title).join(" | ") || "none"}.
-Answer ONLY with a JSON array: [{"title": "...", "hook": "first 3 seconds", "why": "why it should work", "platform": "youtube|tiktok|instagram|facebook|any"}]` }
+Every idea must be an animated video (pixel art, 2D or 3D), never filmed.
+Answer ONLY with a JSON array: [{"title": "...", "hook": "first 3 seconds", "why": "why it should work", "look": "pixel|2d|3d", "platform": "youtube|tiktok|instagram|facebook|any"}]` }
         ], { temperature: 0.9 });
         const list = parseJSON(a.text);
         if (!Array.isArray(list)) return json({ error: "The AI answered in an unexpected format, try again." }, 502);
@@ -297,7 +301,7 @@ Answer ONLY with a JSON array: [{"title": "...", "hook": "first 3 seconds", "why
         const scenes = Math.max(3, Math.min(14, Math.round(seconds / 6)));
         const prompt = `Write a vertical short-video script about: ${topic}
 Length: about ${seconds} seconds of narration, so about ${words} words in total (count them).
-Split it into ${scenes} scenes (give or take 1). Each scene has one or two spoken sentences and one shot of an animated explainer (built from code, ${body.look === "3d" ? "3D" : "pixel art"}): the object is built in front of the viewer, part by part.
+Split it into ${scenes} scenes (give or take 1). Each scene has one or two spoken sentences and one shot of an animated explainer (built from code, ${body.look === "3d" ? "3D" : body.look === "2d" ? "flat 2D motion graphics" : "pixel art"}): the object is built in front of the viewer, part by part.
 ${body.tone ? "Tone: " + String(body.tone).slice(0, 200) + "\n" : ""}${body.context ? "Notes from the creator: " + String(body.context).slice(0, 3000) + "\n" : ""}
 ${CHANNEL_RULES}
 
@@ -319,7 +323,7 @@ ${TITLE_GUIDE}`;
         const mode = ["video+voice", "video", "voice"].includes(body.mode) ? body.mode : "video+voice";
         const v = { id: uid(), topic, language: body.language || "English", length: body.length || "", seconds: clampSec(body.seconds), style: String(body.style || "").slice(0, 300),
           tone: String(body.tone || "").slice(0, 200), context: String(body.context || "").slice(0, 4000), mode, voice: body.voice === "free" ? "free" : "mark",
-          captions: body.captions !== false, music: !!body.music, look: body.look === "3d" ? "3d" : "pixel", title: body.title ? String(body.title).slice(0, 200) : undefined, caption: body.caption ? String(body.caption).slice(0, 2200) : undefined,
+          captions: body.captions !== false, music: !!body.music, look: ["3d", "2d"].includes(body.look) ? body.look : "pixel", title: body.title ? String(body.title).slice(0, 200) : undefined, caption: body.caption ? String(body.caption).slice(0, 2200) : undefined,
           scenes: scenes.length ? scenes : undefined, status: "queued", step: "In line", pct: 0, t: Date.now(), updated: Date.now() };
         await this.put("video:" + v.id, v);
         await this.put("videos", [v.id, ...(await this.get("videos", []))].slice(0, 100));
@@ -440,10 +444,11 @@ Be specific and honest, never generic. Reply with JSON only:
  "factors":[{"name":"Topic","grade":"A-F","note":"..."},{"name":"Title","grade":"A-F","note":"score it with the 6 title questions"},{"name":"Hook (first 3 s)","grade":"A-F","note":"inferred"},{"name":"Length","grade":"A-F","note":"..."},{"name":"Timing","grade":"A-F","note":"..."},{"name":"Engagement","grade":"A-F","note":"like/comment rate vs normal for Shorts"}],
  "why":["3-5 concrete reasons it did or didn't take off"],
  "vsViral":[{"viral":"title of a viral from the list","lesson":"what it does that mine didn't"}],
- "fix":["3-5 specific changes for next time"],
+ "fix":["3-5 specific changes for next time (animation, script, title, timing: never 'film it')"],
  "betterTitles":["3 rewritten titles that pass the title guide"],
  "remake":{"title":"...","hook":"first line, 9-10 words","idea":"one sentence: the remake that could actually go viral"},
- "viralBets":[{"title":"...","hook":"first line, 9-10 words","idea":"one or two sentences: what the video shows","why":"why it can go viral: which viral(s) above it borrows from and which topic-filter questions it passes","seconds":15-60,"look":"pixel|3d","odds":"High|Medium"}]}
+ "viralBets":[{"title":"...","hook":"first line, 9-10 words","idea":"one or two sentences: what the video shows","why":"why it can go viral: which viral(s) above it borrows from and which topic-filter questions it passes","seconds":15-60,"look":"pixel|2d|3d","odds":"High|Medium"}]}
+${ANIMATED} Pick the look that explains it best: 3d for machines and parts inside objects, 2d for diagrams, maps, flows and comparisons, pixel for quick, playful or game-like stories.
 Give 3 viralBets: NEW videos (not remakes) built on what is working in the niche right now, each passing the topic filter. Never copy a viral: borrow the shape, change the object or the part.`;
         try {
           const a = await ask(this.env, [{ role: "system", content: "You are a senior YouTube Shorts / TikTok strategist who has studied thousands of viral explainer shorts. You answer with valid JSON only." }, { role: "user", content: prompt }], { maxTokens: 3500 });
@@ -472,8 +477,9 @@ ${TITLE_GUIDE}
 Reply with JSON only:
 {"verdict":"one punchy sentence","patterns":["what my best posts share"],"problems":["what keeps my posts from going viral, most important first"],
  "viralFormula":["what the niche virals share (topics, title shapes, length)"],"plan":["7-day plan: specific actions, one per line"],
- "viralBets":[{"title":"...","hook":"first line, 9-10 words","idea":"one or two sentences: what the video shows","why":"which viral(s) it borrows from and why it can take off","seconds":15-60,"look":"pixel|3d","odds":"High|Medium"}],
+ "viralBets":[{"title":"...","hook":"first line, 9-10 words","idea":"one or two sentences: what the video shows","why":"which viral(s) it borrows from and why it can take off","seconds":15-60,"look":"pixel|2d|3d","odds":"High|Medium"}],
  "avoid":["topics, title shapes or habits to stop"]}
+${ANIMATED} Pick the look that explains it best: 3d for machines and parts inside objects, 2d for diagrams, maps, flows and comparisons, pixel for quick, playful or game-like stories.
 Give 6 viralBets, best odds first: original videos built on the viral formula, each passing the topic filter (people hold it or see it often, a visible part people wondered about, it tricks you / plays with your money / disproves what you did, something visible happens in the first 3 seconds). Never copy a viral: borrow its shape, change the object or the part.`;
         try {
           const a = await ask(this.env, [{ role: "system", content: "You are a senior YouTube Shorts / TikTok strategist. You answer with valid JSON only." }, { role: "user", content: prompt }], { maxTokens: 4000 });

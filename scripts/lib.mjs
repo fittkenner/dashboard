@@ -69,6 +69,18 @@ export async function readPublishedState(password) {
 export const sha256 = s => "sha256-" + createHash("sha256").update(s, "utf8").digest("base64");
 
 // Keep every snapshot for the last 14 days, then one per day (the last of each day)
+// A post's own history: every snapshot for 2 days, then one per 2 hours to 14 days, then one per day to 30 days.
+// Enough for "views per hour" and peak hours, small enough to keep the page light.
+export function compactPostHistory(points, now = Date.now()) {
+  const keep = new Map();
+  for (const p of [...points].sort((a, b) => a.t - b.t)) {
+    const age = now - p.t;
+    if (age > 30 * 864e5) continue;
+    const k = age <= 2 * 864e5 ? "a" + p.t : age <= 14 * 864e5 ? "h" + Math.floor(p.t / 72e5) : "d" + new Date(p.t).toISOString().slice(0, 10);
+    keep.set(k, p);
+  }
+  return [...keep.values()];
+}
 export function compactHistory(points, now = Date.now()) {
   const recent = now - 14 * 864e5, byDay = new Map(), out = [];
   for (const p of [...points].sort((a, b) => a.t - b.t)) {

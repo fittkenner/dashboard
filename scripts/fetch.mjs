@@ -10,7 +10,7 @@
 //   anything   MANUAL_STATS  JSON like {"tiktok":{"followers":12345,"views":678900}}  (overrides the API for that run)
 import { writeFileSync } from "node:fs";
 import { collectTrending } from "./trending.mjs";
-import { loadConfig, requirePassword, readPublishedState, compactHistory, readVault, writeVault, studioToken, readStudio, STATE_FILE } from "./lib.mjs";
+import { loadConfig, requirePassword, readPublishedState, compactHistory, compactPostHistory, readVault, writeVault, studioToken, readStudio, STATE_FILE } from "./lib.mjs";
 
 const GRAPH = `https://graph.facebook.com/${process.env.GRAPH_API_VERSION || "v24.0"}`;
 const YT = "https://www.googleapis.com/youtube/v3";
@@ -51,6 +51,53 @@ async function youtube(ch) {
 
 // "PT1M5S" → 65
 function isoSecs(d) { const m = /PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/.exec(d || ""); return m ? (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0) : null; }
+
+
+// ───────── YouTube Analytics (OAuth, read-only) ─────────
+// Exact numbers the public API doesn't have: subscribers gained per video, watch time, retention, traffic sources,
+// countries, age/gender, devices. Needs GOOGLE_CLIENT_ID + GOOGLE_CLIENT_SECRET, then one sign-in:
+// open connect-youtube.html, allow, and save the address you land on as the YOUTUBE_AUTH_CODE secret.
+const YTA = "https://youtubeanalytics.googleapis.com/v2/reports";
+async function ytAnalytics(vault, config, prev, posts) {
+  const { GOOGLE_CLIENT_ID: id, GOOGLE_CLIENT_SECRET: secret, YOUTUBE_AUTH_CODE: codeIn } = process.env;
+  if (!id || !secret) return null;
+  let code = (codeIn || "").trim();
+  if (/^https?:/.test(code)) code = new URL(code).searchParams.get("code") || "";
+  const tokenReq = body => getJSON("https://oauth2.googleapis.com/token", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ client_id: id, client_secret: secret, ...body }) });
+  if (code && vault.yt?.code !== code) {
+    const t = await tokenReq({ code, grant_type: "authorization_code", redirect_uri: new URL("yt-callback.html", config.siteUrl).href });
+    if (!t.refresh_token) throw new Error("Google didn't accept the sign-in code (it may have expired): sign in again and update YOUTUBE_AUTH_CODE");
+    vault.yt = { code, refresh: t.refresh_token };
+  }
+  if (!vault.yt?.refresh) return { connected: false };
+  // Analytics data lags 1-2 days: once every 6 hours is plenty
+  if (prev?.connected && prev.fetchedAt && now - prev.fetchedAt < 6 * 36e5 - 6e5) return prev;
+  const t = await tokenReq({ refresh_token: vault.yt.refresh, grant_type: "refresh_token" });
+  if (!t.access_token) throw new Error("the YouTube Analytics sign-in stopped working: sign in again (connect-youtube.html)");
+  const day = d => new Date(d).toISOString().slice(0, 10), start = day(now - 90 * 864e5), end = day(now);
+  const report = async q => {
+    const r = await getJSON(`${YTA}?${new URLSearchParams({ ids: "channel==MINE", startDate: start, endDate: end, ...q })}`, { headers: { authorization: `Bearer ${t.access_token}` } });
+    const cols = (r.columnHeaders || []).map(c => c.name);
+    return (r.rows || []).map(row => Object.fromEntries(row.map((v, i) => [cols[i], v])));
+  };
+  const safe = async (name, q) => { try { return await report(q); } catch (e) { console.warn(`YouTube Analytics (${name}): ${e.message}`); return null; } };
+  const out = { connected: true, fetchedAt: now, start, end };
+  out.daily = await safe("daily", { dimensions: "day", metrics: "views,estimatedMinutesWatched,averageViewDuration,subscribersGained,subscribersLost,likes,comments,shares", sort: "day" });
+  out.videos = await safe("videos", { dimensions: "video", metrics: "views,estimatedMinutesWatched,averageViewDuration,averageViewPercentage,subscribersGained,likes,comments,shares", sort: "-views", maxResults: "50" });
+  out.traffic = await safe("traffic", { dimensions: "insightTrafficSourceType", metrics: "views,estimatedMinutesWatched", sort: "-views" });
+  out.countries = await safe("countries", { dimensions: "country", metrics: "views,subscribersGained", sort: "-views", maxResults: "12" });
+  out.audience = await safe("audience", { dimensions: "ageGroup,gender", metrics: "viewerPercentage" });
+  out.devices = await safe("devices", { dimensions: "deviceType", metrics: "views", sort: "-views" });
+  out.subscribed = await safe("subscribed", { dimensions: "subscribedStatus", metrics: "views,estimatedMinutesWatched" });
+  // Titles for the videos the report names
+  const titles = new Map(posts.map(p => [p.id, p.title]));
+  const missing = (out.videos || []).map(v => v.video).filter(v => !titles.has(v)).slice(0, 50);
+  if (missing.length && process.env.YOUTUBE_API_KEY) {
+    try { for (const it of (await getJSON(`${YT}/videos?part=snippet&id=${missing.join(",")}&key=${process.env.YOUTUBE_API_KEY}`)).items || []) titles.set(it.id, it.snippet.title); } catch {}
+  }
+  for (const v of out.videos || []) v.title = titles.get(v.video) || v.video;
+  return out;
+}
 
 // ───────── TikTok (Display API, OAuth) ─────────
 // The access token lasts about a day, so every run trades the refresh token for a new one; TikTok can hand
@@ -208,8 +255,11 @@ for (const ch of config.channels) {
         // Each post keeps its own view history (last 30 days), for "views in the last 24 h"
         const old = new Map((state.videos[ch.id] || []).map(v => [v.id, v]));
         state.videos[ch.id] = got.posts.map(v => {
-          const h = v.views == null ? [] : [...(old.get(v.id)?.hist || []), { t: now, views: v.views }].filter(p => p.t > now - 30 * 864e5);
-          return { ...v, hist: compactHistory(h, now) };
+          const snap = { t: now, views: v.views };
+          if (v.likes != null) snap.likes = v.likes;
+          if (v.comments != null) snap.comments = v.comments;
+          const h = v.views == null && v.likes == null ? [] : [...(old.get(v.id)?.hist || []), snap];
+          return { ...v, hist: compactPostHistory(h, now) };
         });
       }
       console.log(`✓ ${ch.name}: ${got.snapshot.followers?.toLocaleString("en-US")} followers`);
@@ -221,6 +271,11 @@ for (const ch of config.channels) {
   state.history[ch.id] = compactHistory(hist, now);
   state.channels.push(entry);
 }
+// YouTube Analytics (exact subscribers per video, watch time, traffic sources…)
+try {
+  const ytCh = config.channels.find(c => c.platform === "youtube");
+  state.ytAnalytics = await ytAnalytics(vault, config, prev?.ytAnalytics, ytCh ? state.videos[ytCh.id] || [] : []);
+} catch (e) { console.warn((process.env.GITHUB_ACTIONS ? "::warning::" : "") + "YouTube Analytics: " + e.message); state.ytAnalytics = prev?.ytAnalytics || { connected: false, error: e.message }; }
 // Trending (needs only the YouTube key)
 if (process.env.YOUTUBE_API_KEY) {
   try {
