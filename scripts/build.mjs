@@ -25,14 +25,15 @@ const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
 const style = html.match(/<style>([\s\S]*?)<\/style>/)[1];
 const csp = [
   "default-src 'none'", `script-src '${sha256(script)}'`, `style-src '${sha256(style)}'`,
-  "img-src 'self' data: blob: https://i.ytimg.com https://*.tiktokcdn.com https://*.tiktokcdn-us.com https://*.tiktokcdn-eu.com https://*.cdninstagram.com https://*.fbcdn.net", `connect-src 'self'${state.studio?.url ? " " + new URL(state.studio.url).origin : ""}`, "media-src blob:", "manifest-src 'self'", "worker-src 'self'",
+  "img-src 'self' data: blob: https://i.ytimg.com https://*.tiktokcdn.com https://*.tiktokcdn-us.com https://*.tiktokcdn-eu.com https://*.cdninstagram.com https://*.fbcdn.net", `connect-src 'self'${state.studio?.url ? " " + new URL(state.studio.url).origin : ""}`, "media-src blob:", "manifest-src 'self'", "worker-src 'self'", "font-src 'self'",
   "base-uri 'none'", "form-action 'none'", "object-src 'none'"
 ].join("; ");
 html = html.replace("__CSP__", csp);
 
 mkdirSync(SITE, { recursive: true });
 writeFileSync(path.join(SITE, "index.html"), html);
-for (const f of ["sw.js", "manifest.webmanifest", "icon.svg", "callback.html", "privacy.html", "terms.html"]) copyFileSync(path.join(ROOT, "src", f), path.join(SITE, f));
+// The Atomic Studio letters (Chakra Petch and Nunito, OFL license with its text) go next to the page
+for (const f of ["sw.js", "manifest.webmanifest", "icon.svg", "callback.html", "privacy.html", "terms.html", "Nunito.ttf", "ChakraPetch-Medium.ttf", "ChakraPetch-SemiBold.ttf", "ChakraPetch-Bold.ttf", "OFL-nunito.txt", "OFL-chakrapetch.txt"]) copyFileSync(path.join(ROOT, "src", f), path.join(SITE, f));
 writeFileSync(path.join(SITE, ".nojekyll"), "");
 
 // A public status file with no numbers in it: which channels updated and why the others didn't

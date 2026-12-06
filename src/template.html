@@ -1264,6 +1264,126 @@
   .opt[aria-pressed="true"] .sw::after { transform: translateX(16px); background: #fff; }
   .opt[aria-current="page"] b { color: var(--mg); }
   @media (max-width: 760px) { .tools { display: flex !important; } }
+
+  /* ═════════ The Atomic Studio look, in this dashboard's colors ═════════
+     Same letters (Chakra Petch for titles, numbers and buttons; Nunito for what you read), the bar with the
+     little screen, four tabs at the bottom on a phone, a big title with a grey line under it, and plain cards. */
+  @font-face { font-family: "Nunito"; src: url("Nunito.ttf") format("truetype"); font-weight: 200 1000; font-display: swap; }
+  @font-face { font-family: "Chakra Petch"; src: url("ChakraPetch-Medium.ttf") format("truetype"); font-weight: 400 500; font-display: swap; }
+  @font-face { font-family: "Chakra Petch"; src: url("ChakraPetch-SemiBold.ttf") format("truetype"); font-weight: 600; font-display: swap; }
+  @font-face { font-family: "Chakra Petch"; src: url("ChakraPetch-Bold.ttf") format("truetype"); font-weight: 700 1000; font-display: swap; }
+  :root {
+    --ui: "Chakra Petch", "Nunito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --read: "Nunito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --acc: var(--mg);                                   /* the brand color (orange in Atomic Studio) */
+    --panel: #150f24; --panel-2: #1d1531; --ink: #07040e; --line: rgba(255,255,255,.10);
+    --mono: var(--ui);
+  }
+  html { font-family: var(--ui); }
+  body { font: 500 15px/1.5 var(--ui); }
+  button, input, select, textarea { font-family: inherit; }
+  p, .note, .muted, .md, .say, textarea, .view-sub, .p2-brief p, li { font-family: var(--read); }
+  /* A calm background: the same purples, standing still */
+  body::before { animation: none !important; filter: none; opacity: .55; }
+  #fx { display: none; }
+
+  /* The bar on top */
+  header.top.topbar { position: sticky; top: 0; z-index: 10; margin: 0 calc(50% - 50vw) 18px; display: flex; flex-wrap: nowrap; align-items: center; justify-content: flex-start; gap: 10px;
+    padding: calc(9px + env(safe-area-inset-top)) max(14px, calc((100vw - 1080px) / 2 + 16px)) 9px;
+    background: linear-gradient(180deg, #1e1533 0%, #150f24 100%); border-bottom: 1px solid #000; box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 4px 14px rgba(0,0,0,.35); }
+  .topbar .logo-link { display: block; flex: none; border-radius: 9px; -webkit-tap-highlight-color: transparent; }
+  .topbar .logo-link:active { transform: scale(.92); }
+  .topbar .emblem { width: 34px; height: 34px; border-radius: 9px; background: #0e0a1a; box-shadow: none; overflow: hidden; }
+  .topbar .emblem::before, .topbar .emblem::after { display: none; }
+  .topbar .emblem > * { transform: scale(.62); }
+  header.top.topbar h1#title { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 19px/1 var(--ui); letter-spacing: .01em; text-transform: none;
+    color: var(--text); background: none; -webkit-text-fill-color: currentColor; text-shadow: none; animation: none; }
+  header.top.topbar h1#title::after { display: none; }
+  .topbar .short-name .first { color: var(--acc); }
+  .lcd { margin-left: auto; flex: none; display: grid; grid-template-columns: auto auto; grid-template-areas: "led time" "led bars"; align-items: center; column-gap: 8px; row-gap: 3px;
+    padding: 5px 10px 5px 9px; border-radius: 7px; background: var(--ink); border: 1px solid #000; box-shadow: inset 0 2px 5px rgba(0,0,0,.7), 0 1px 0 rgba(255,255,255,.06); }
+  .lcd-led { grid-area: led; width: 9px; height: 9px; border-radius: 50%; background: var(--up); box-shadow: 0 0 7px var(--up); }
+  .lcd.late .lcd-led { background: var(--warn); box-shadow: 0 0 7px var(--warn); }
+  .lcd.stopped .lcd-led { background: var(--down); box-shadow: 0 0 7px var(--down); }
+  .lcd-times { grid-area: time; display: flex; align-items: baseline; gap: 6px; line-height: 1; }
+  #lcd-et { color: var(--text-2); font-size: 10px; font-weight: 600; white-space: nowrap; }
+  #lcd-t { color: var(--acc); font-weight: 700; font-size: 17px; letter-spacing: .03em; text-shadow: 0 0 8px color-mix(in srgb, var(--acc) 55%, transparent); }
+  .lcd-bars { grid-area: bars; display: flex; gap: 2px; }
+  .lcd-bars i { width: 8px; height: 3px; border-radius: 1px; background: #241a3a; }
+  .lcd-bars i.on { background: var(--acc); box-shadow: 0 0 4px color-mix(in srgb, var(--acc) 60%, transparent); }
+  .topbar .tools { flex: none; flex-direction: row; gap: 8px; }
+  .topbar .btn.ibtn { width: 36px; height: 36px; padding: 0; border-radius: 8px; display: grid; place-items: center; color: var(--text-2);
+    background: linear-gradient(180deg, #2a2042, #1c1530); border: 1px solid #000; box-shadow: inset 0 1px 0 rgba(255,255,255,.1), 0 1px 2px rgba(0,0,0,.5); }
+  .topbar .btn.ibtn[aria-expanded="true"] { color: var(--acc); }
+  .topbar .btn.ibtn svg { width: 19px; height: 19px; }
+  .oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; margin: -1px; padding: 0; border: 0; }
+  @media (max-width: 699px) { .lcd-times { flex-direction: column; align-items: flex-start; gap: 2px; } .lcd { grid-template-areas: "led time"; } .lcd-bars { display: none; } }
+  @media (max-width: 420px) { header.top.topbar h1#title { font-size: 17px; } header.top.topbar { gap: 8px; } .lcd { padding: 5px 8px; column-gap: 7px; } }
+  @media (min-width: 700px) { header.top.topbar { padding-top: calc(12px + env(safe-area-inset-top)); padding-bottom: 12px; gap: 14px; } header.top.topbar h1#title { font-size: 24px; }
+    .topbar .emblem { width: 40px; height: 40px; } .topbar .btn.ibtn { width: 40px; height: 40px; } #lcd-et { font-size: 11px; } }
+
+  /* Four tabs: at the bottom on a phone, under the bar on a computer */
+  nav.views.tabs4 { position: fixed; left: 0; right: 0; bottom: 0; top: auto; z-index: 20; display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; width: auto; max-width: none; margin: 0;
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); border: 0; border-top: 1px solid var(--line); border-radius: 0; background: var(--ink); box-shadow: none; transform: none;
+    backdrop-filter: none; -webkit-backdrop-filter: none; }
+  nav.views.tabs4::before, nav.views.tabs4::after { display: none; }
+  nav.views.tabs4 a { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px 0 5px; border: 0; border-radius: 12px; color: var(--text-2);
+    background: none; box-shadow: none; text-decoration: none; font: 800 11.5px/1.2 var(--ui); -webkit-tap-highlight-color: transparent; }
+  nav.views.tabs4 a svg { width: 22px; height: 22px; filter: none; transform: none; }
+  nav.views.tabs4 a:hover { background: none; color: var(--text); }
+  nav.views.tabs4 a:hover svg { transform: none; }
+  nav.views.tabs4 a[aria-current="page"] { color: var(--acc); background: none; box-shadow: none; }
+  nav.views.tabs4 a[aria-current="page"]::before { content: ""; position: absolute; top: 1px; left: 50%; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: var(--acc); box-shadow: 0 0 8px var(--acc); }
+  nav.views.tabs4 a[aria-current="page"]::after { display: none; }
+  nav.views.tabs4 a[aria-current="page"] svg { filter: none; }
+  main#app { padding-top: 0; padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+  @media (min-width: 700px) {
+    nav.views.tabs4 { position: static; display: flex; gap: 4px; width: fit-content; margin: 0 0 22px; padding: 5px; border: 1px solid var(--line); border-radius: 12px; background: var(--ink); box-shadow: inset 0 2px 5px rgba(0,0,0,.5); }
+    nav.views.tabs4 a { flex-direction: row; gap: 7px; padding: 8px 16px; border-radius: 8px; font-size: 14px; }
+    nav.views.tabs4 a svg { width: 18px; height: 18px; }
+    nav.views.tabs4 a[aria-current="page"] { background: var(--panel-2); box-shadow: inset 0 1px 0 rgba(255,255,255,.06); }
+    nav.views.tabs4 a[aria-current="page"]::before { position: static; display: inline-block; margin: 0; flex: none; }
+    main#app { padding-bottom: 40px; }
+  }
+
+  /* A big title and a grey line under it, on every screen */
+  .view-title, #view-hub h2.vh-title { margin: 6px 0 0; font: 900 clamp(28px, 7.5vw, 40px)/1.05 var(--ui); letter-spacing: -.01em; text-transform: none; color: var(--text);
+    background: none; -webkit-text-fill-color: currentColor; text-shadow: 0 1px 0 rgba(0,0,0,.55); }
+  .view-title::before, .view-title::after { display: none; }
+  .view-sub, #view-hub .vh-sub { margin: 6px 0 18px; color: var(--text-2); font-size: 13.5px; font-weight: 500; max-width: 64ch; letter-spacing: 0; text-transform: none; }
+  #view-hub .vh-top { display: block; margin: 0; padding: 0; text-align: left; }
+  /* Section titles: plain and bold, not small capitals */
+  section > h2, .row > h2, .vista-h { font: 800 19px/1.25 var(--ui); letter-spacing: 0; text-transform: none; color: var(--text); text-shadow: none; }
+  section > h2::before { content: none; }
+
+  /* Plain cards: a solid panel with a thin edge (no glass, no corner marks, no shine) */
+  .card, .item, .tr { background: var(--panel); background-image: none; border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 6px 18px rgba(0,0,0,.35);
+    backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .card::before, .card::after, .item::before, .item::after, .tr::before, .tr::after { display: none; }
+  @media (hover: hover) { .card:hover, .item:hover, .tr:hover { transform: none; box-shadow: 0 6px 18px rgba(0,0,0,.35); border-color: var(--line); } }
+
+  /* More */
+  #view-more { display: grid; gap: 12px; }
+  #view-more .view-title { margin-bottom: 0; }
+  #view-more .view-sub { margin: -4px 0 6px; }
+  .more-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 16px; text-decoration: none; color: var(--text);
+    background: var(--panel); border: 1px solid var(--line); box-shadow: 0 6px 18px rgba(0,0,0,.3); -webkit-tap-highlight-color: transparent; }
+  .more-card:hover { border-color: rgba(255,255,255,.2); }
+  .more-card:active { transform: scale(.99); }
+  .more-card.more-ai { padding: 18px; border-radius: 18px; background: radial-gradient(120% 140% at 0% 0%, #2c1450 0%, #120c20 60%); border-color: #3a2160; }
+  .more-card.waiting { border-color: color-mix(in srgb, var(--acc) 45%, transparent); background: linear-gradient(180deg, color-mix(in srgb, var(--acc) 10%, var(--panel)), var(--panel)); }
+  .more-card .knob { width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; color: var(--acc); overflow: hidden;
+    background: radial-gradient(circle at 35% 30%, #34274f, #1a1230 70%); border: 1px solid #000; box-shadow: 0 2px 4px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.12); }
+  .more-card .knob svg { width: 24px; height: 24px; }
+  .more-card.more-ai .knob { width: 56px; height: 56px; background: #120c20; }
+  .more-card.more-ai .knob > * { transform: scale(.9); }
+  .more-txt { display: grid; gap: 3px; min-width: 0; }
+  .more-txt b { font-size: 16.5px; font-weight: 900; } .more-ai .more-txt b { font-size: 20px; }
+  .more-txt small { color: var(--text-2); font: 600 13px/1.4 var(--read); }
+  .more-card .go { color: var(--text-2); font-size: 24px; line-height: 1; }
+  .more-count { display: grid; justify-items: center; line-height: 1; }
+  .more-count b { font-size: 26px; font-weight: 900; color: var(--acc); } .more-count small { font-size: 11px; color: var(--text-2); font-weight: 700; margin-top: 3px; }
+  .more-note a { color: var(--acc); }
 </style>
 </head>
 <body>
@@ -1284,14 +1404,15 @@
 </div>
 
 <main id="app" hidden>
-  <header class="top">
-    <div class="brand">
-      <span class="emblem" id="emblem" aria-hidden="true"></span>
-      <div class="brand-txt">
-        <div class="brand-kicker">Creator command center</div>
-        <h1 id="title" data-text=""></h1>
-        <div class="brand-status"><span class="live-dot"></span><span id="updated"></span></div>
-      </div>
+  <header class="top topbar" id="bar">
+    <a class="logo-link" href="./" title="Reload" aria-label="Reload the dashboard"><span class="emblem" id="emblem" aria-hidden="true"></span></a>
+    <h1 id="title" class="short-name" data-text=""></h1>
+    <!-- The little screen: status light (green up to date, amber late, red stopped), the clock to the next update and 10 bars that run out -->
+    <div class="lcd" id="lcd">
+      <span class="lcd-led" aria-hidden="true"></span>
+      <span class="lcd-bars" id="lcd-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+      <span class="lcd-times num"><span id="lcd-et">Next update</span><span id="lcd-t">–:––</span></span>
+      <span class="oculto" id="updated" role="status"></span>
     </div>
     <div class="tools">
       <button class="btn ibtn opts-btn" id="opts" aria-haspopup="true" aria-expanded="false" aria-controls="opts-menu" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
@@ -1311,15 +1432,19 @@
     </div>
   </header>
 
-  <nav class="views" aria-label="Sections">
-    <a href="#home" id="nav-home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Home</a>
-    <a href="#analytics" id="nav-analytics"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Stats</a>
-    <a href="#hub" id="nav-hub"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="m3 7 3-4h4l-3 4m6 0 3-4h4l-3 4"/></svg>Video Hub</a>
-    <a href="#trending" id="nav-trending"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg>Trending</a>
-    <a href="#studio" id="nav-studio"><span id="nav-ai-icon"></span><span id="nav-ai-label">AI</span></a>
+  <!-- The four sections. On a phone the bar sits at the bottom, like an app -->
+  <nav class="views tabs4" aria-label="Sections">
+    <a href="#home" id="nav-home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 9.5V20h5v-6h4v6h5V9.5"/></svg><span>Home</span></a>
+    <a href="#hub" id="nav-hub"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h16v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M4 10l-.6-3.2a1 1 0 0 1 .8-1.2l13.8-2.5a1 1 0 0 1 1.2.8L19.6 7"/><path d="M8.5 5.2l2.2 3.4M13.2 4.4l2.2 3.4"/></svg><span>Video Hub</span></a>
+    <a href="#rivals" id="nav-rivals"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M15.5 4.8a3.2 3.2 0 0 1 0 6.4"/><path d="M17.5 14.3c2 .8 3.5 2.9 3.5 5.7"/></svg><span>Rivals</span></a>
+    <a href="#more" id="nav-more"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/></svg><span>More</span></a>
   </nav>
 
+  <div id="view-more" hidden></div>
+
   <div id="view-studio" hidden>
+    <h2 class="view-title" id="studio-title">Alfred</h2>
+    <p class="view-sub">Your AI for ideas, scripts, comments and advice.</p>
     <div class="card studio-off" id="studio-off" hidden></div>
     <div id="studio-on" hidden>
       <div class="ai-head" id="ai-head"></div>
@@ -1400,7 +1525,8 @@
   </div>
 
   <div id="view-analytics" hidden>
-    <h2>Stats</h2>
+    <h2 class="view-title">Stats</h2>
+    <p class="view-sub">Every number from your channels: growth, posts, trophies and when to post.</p>
     <div id="stats-body"></div>
     <div class="stats-more">
   <div class="mx-fold" id="fold">
@@ -1417,7 +1543,7 @@
     <div class="card studio-off needs-studio" hidden></div>
     <div class="has-studio">
       <div id="hub-list-view">
-        <header class="vh-top"><h1 class="vh-title">Video Hub</h1><p class="vh-sub">Your videos, from the idea to publishing. Pink is waiting for your OK; blue is Claude or your Mac working.</p></header>
+        <header class="vh-top"><h2 class="vh-title view-title">Video Hub</h2><p class="vh-sub view-sub">Your videos, from the idea to publishing. Pink is waiting for your OK; blue is Claude or your Mac working.</p></header>
         <section class="card vh-mando" id="vh-mando">
           <div class="vh-who" id="av-head"></div>
           <div class="vh-mac" id="vh-mac"></div>
@@ -1501,7 +1627,8 @@
   </div>
 
   <div id="view-trending" hidden>
-    <div class="row"><h2 class="grow-0">Trending</h2><div class="note" id="tr-note"></div></div>
+    <h2 class="view-title">Rivals</h2>
+    <p class="view-sub">What's taking off in your niche and how the channels you watch are doing. <span id="tr-note"></span></p>
     <div id="tr-top" class="p2-stack p4-top"></div>
     <div class="filters">
       <div class="seg" id="tr-source"></div>
@@ -1513,7 +1640,8 @@
   </div>
 
   <div id="view-settings" hidden>
-    <h2>Settings</h2>
+    <h2 class="view-title">Settings</h2>
+    <p class="view-sub">Your channels, your niche, the rivals you watch and your AI.</p>
     <div class="card studio-off needs-studio" hidden></div>
     <div class="card form has-studio">
       <label class="field">Your YouTube channel<input type="text" id="se-handle" placeholder="@yourhandle"><span class="note">Used for your stats (needs the YOUTUBE_API_KEY secret).</span></label>
@@ -4287,7 +4415,7 @@ $("se-save").addEventListener("click", () => busy($("se-save"), $("se-err"), asy
   $("se-save").textContent = "Saved ✓"; setTimeout(() => { $("se-save").textContent = "Save"; }, 1800);
 }));
 function aiNameText() { return (typeof D !== "undefined" && D?.settings?.assistantName) || "Alfred"; }
-const aiName = () => { $("nav-ai-label").textContent = aiNameText(); $("nav-ai-icon").replaceChildren(virusAvatar(24)); drawBuddy(); };
+const aiName = () => { $("studio-title").textContent = aiNameText(); if (!$("view-more").hidden) drawMore(); drawBuddy(); };
 
 // Your own picture for the AI: shrunk to 320 px and kept in this browser only
 $("se-pic").addEventListener("change", async e => {
@@ -4341,7 +4469,7 @@ function buddyLines() {
 }
 function drawBuddy() {
   const b = document.getElementById("buddy"); if (!b || !D) return;
-  b.hidden = !D.studio?.url || location.hash === "#studio" || ["", "#", "#home"].includes(location.hash);   // on Home, the reactor core is Alfred
+  b.hidden = true;   // like Ultron in Atomic Studio, Alfred is the first card in More (and the core on Home)
   $("buddy-who").replaceChildren(virusAvatar(72));
   $("buddy-who").title = "Talk to " + aiNameText();
 }
@@ -4744,17 +4872,61 @@ function openVideoStats(v) {
 $("vs-dlg").addEventListener("click", e => { if (e.target === $("vs-dlg")) $("vs-dlg").close(); });
 $("vs-dlg").addEventListener("close", hideTip);
 
+// ───────── More: everything else, one tap away (like "Herramientas" in Atomic Studio) ─────────
+const MORE_ICO = {
+  inbox: ["M4 5h16v11H8l-4 4z"],
+  stats: ["M4 20V10", "M10 20V4", "M16 20v-7", "M22 20H2"],
+  ideas: ["M9 18h6", "M10 21h4", "M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"],
+  tools: ["M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.5-.5-.5-2.5z"],
+  plan: ["M4 6h16v14H4z", "M4 10h16", "M9 3v5", "M15 3v5"],
+  money: ["M12 3v18", "M16.5 7.5c0-1.7-2-3-4.5-3s-4.5 1.3-4.5 3s2 2.6 4.5 3s4.5 1.4 4.5 3.2s-2 3.3-4.5 3.3s-4.5-1.4-4.5-3"],
+  settings: ["M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6z", "M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"]
+};
+function moreIcon(k) {
+  const s = sv("svg", { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": 2.2, "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" });
+  for (const d of MORE_ICO[k]) s.append(sv("path", { d }));
+  return s;
+}
+function drawMore() {
+  const f = $("view-more"), studio = !!D.studio?.url;
+  const card = (href, cls, knob, title, sub, end, tab) => {
+    const a = el("a", "more-card" + (cls ? " " + cls : "")), k = el("span", "knob"), t = el("span", "more-txt");
+    a.href = href; k.append(knob); t.append(el("b", null, title), el("small", null, sub));
+    if (tab) a.addEventListener("click", () => { ST.tab = tab; if (location.hash === "#studio") drawStudio(); });
+    a.append(k, t, end || el("span", "go", "›"));
+    return a;
+  };
+  // Comments waiting for an answer (what you marked answered is kept in the Studio)
+  const done = new Set(P2.docs.inbox?.done || []), open = (D.comments?.items || []).filter(x => !x.mine && !done.has(x.id)).length;
+  if (studio && !("inbox" in P2.docs)) loadDoc("inbox").then(() => { if (!$("view-more").hidden) drawMore(); }).catch(() => {});
+  const count = open ? (() => { const c = el("span", "more-count"); c.append(el("b", "num", String(open)), el("small", null, "to answer")); return c; })() : null;
+  f.replaceChildren(el("h2", "view-title", "Tools"), el("p", "view-sub", "Everything else, one tap away."),
+    card("#studio", "more-ai", virusAvatar(40), aiNameText(), studio ? "Ask anything, get ideas and scripts, and read today's brief" : "Connect Studio to talk to your AI", null, "chat"),
+    card("#studio", "more-inbox" + (open ? " waiting" : ""), moreIcon("inbox"), "Comments", open ? "Answers ready for you to send" : "All answered. Here you see what your audience says", count, "inbox"),
+    card("#analytics", null, moreIcon("stats"), "Stats", "Growth, trophies, retention, your audience and when to post"),
+    card("#studio", null, moreIcon("ideas"), "Ideas and scripts", "Saved ideas and the scripts you wrote with " + aiNameText(), null, "ideas"),
+    card("#studio", null, moreIcon("tools"), "Tools", "Already made?, name it, the 4-question filter, how much it's searched, thumbnails", null, "tools"),
+    card("#studio", null, moreIcon("plan"), "Plan", "Your posting calendar", null, "plan"),
+    card("#studio", null, moreIcon("money"), "Money", "What you earn, what you spend and whether you're ahead", null, "money"),
+    card("#settings", null, moreIcon("settings"), "Settings", "Channels, niche, rivals and your AI"),
+    (() => { const p = el("p", "note more-note"), a = el("a", null, "Rivals"); a.href = "#rivals"; p.append("Trending is now in ", a, ", and Stats, " + aiNameText() + " and Settings are here."); return p; })());
+}
+
 // ───────── Navigation ─────────
-const VIEWS = ["home", "analytics", "hub", "trending", "studio", "settings"];
+const VIEWS = ["home", "analytics", "hub", "trending", "studio", "settings", "more"];
+// Which of the four tabs lights up for each screen
+const TAB_OF = { home: "home", hub: "hub", trending: "rivals", analytics: "more", studio: "more", settings: "more", more: "more" };
 function route() {
-  const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : location.hash === "#stats" ? "home" : "home";
+  const h = location.hash.slice(1) === "rivals" ? "trending" : location.hash.slice(1);
+  const v = VIEWS.includes(h) ? h : "home";
   $("view-stats").hidden = v !== "home";
   for (const k of VIEWS.slice(1)) $("view-" + k).hidden = v !== k;
-  for (const k of VIEWS) { const a = $("nav-" + k); if (!a) continue; if (k === v) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); }
+  for (const k of ["home", "hub", "rivals", "more"]) { const a = $("nav-" + k); if (TAB_OF[v] === k) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); }
   const on = !!D.studio?.url;
   for (const e of document.querySelectorAll(".needs-studio")) { e.hidden = on; if (!on) e.replaceChildren(el("strong", null, "Connect Studio first."), el("p", "note", "This part runs on your free Cloudflare account: save the CLOUDFLARE_API_TOKEN secret in GitHub and it sets itself up.")); }
   for (const e of document.querySelectorAll(".has-studio")) e.hidden = !on;
   if (v === "studio") drawStudio();
+  if (v === "more") drawMore();
   if (v === "analytics") drawStatsView();
   if (v === "trending") drawTrending();
   if (v === "settings" && on) drawSettings();
@@ -4769,7 +4941,28 @@ addEventListener("hashchange", () => { if (D) route(); });
 function drawUpdated() {
   const next = D.generatedAt + (D.updateEveryMinutes || 60) * 6e4, mins = Math.round((next - Date.now()) / 6e4);
   $("updated").textContent = `Live · updated ${ago(D.generatedAt)} · ${mins > 0 ? "next in ~" + mins + " min" : "next any minute"}`;
-  $("updated").title = dateTime(D.generatedAt);
+  $("lcd").title = "Updated " + dateTime(D.generatedAt);
+  drawLcd();
+}
+// The little screen: the time of the next update and a countdown; the light goes amber when it's late and red when it stopped
+function drawLcd() {
+  if (!D) return;
+  const every = (D.updateEveryMinutes || 60) * 6e4, next = D.generatedAt + every, left = next - Date.now(), lcd = $("lcd");
+  lcd.classList.toggle("late", left < -10 * 6e4 && left > -3 * every); lcd.classList.toggle("stopped", left <= -3 * every);
+  if (left <= 0) { $("lcd-et").textContent = left > -3 * every ? "Updating soon" : "Last update " + ago(D.generatedAt); $("lcd-t").textContent = left > -3 * every ? "…" : "—"; }
+  else {
+    const s = Math.floor(left / 1000), m = Math.floor(s / 60);
+    $("lcd-et").textContent = "Next, " + new Intl.DateTimeFormat("en-US", { timeZone: TZ, hour: "numeric", minute: "2-digit" }).format(next);
+    $("lcd-t").textContent = m >= 60 ? Math.floor(m / 60) + ":" + String(m % 60).padStart(2, "0") + " h" : m + ":" + String(s % 60).padStart(2, "0");
+  }
+  const on = Math.max(0, Math.min(10, Math.ceil(left / every * 10)));
+  [...$("lcd-bars").children].forEach((b, i) => b.classList.toggle("on", i < on));
+}
+setInterval(() => { if (D && !document.hidden) drawLcd(); }, 1000);
+// The short name in the bar: the first word in the accent color, like "Atomic Studio"
+function drawTitle(text) {
+  const t = $("title"), [first, ...rest] = String(text).split(" ");
+  t.dataset.text = text; t.replaceChildren(el("span", "first", first), rest.length ? " " + rest.join(" ") : "");
 }
 // ───────── Spanish inspiration → an original English video ─────────
 function avInspire(v) {
@@ -5295,7 +5488,7 @@ $("opt-push").addEventListener("click", async () => {
 
 function start(data) {
   D = data; TZ = data.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
-  document.title = data.title || document.title; $("title").textContent = data.title || "Creator Dashboard"; $("title").dataset.text = $("title").textContent;
+  document.title = data.title || document.title; drawTitle(data.title || "Creator Dashboard");
   $("emblem").replaceChildren(virusAvatar(40));
   $("booting").hidden = true; $("lock").hidden = true; $("app").hidden = false;
   sinceStart(); drawAll(); aiName(); route();
