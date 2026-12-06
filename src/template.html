@@ -588,7 +588,12 @@
   /* The reactor rests while it is off screen (its rings, wave and glow repaint on every frame) */
   #core.asleep *, #core.asleep *::before, #core.asleep *::after { animation-play-state: paused !important; }
   /* Alfred's little SVG faces re-lay out on every frame: they hold still while the page scrolls */
-  html.scrolling .phantom * { animation-play-state: paused !important; }
+  html.scrolling .phantom *, html.scrolling #core *, html.scrolling #core *::before, html.scrolling #core *::after { animation-play-state: paused !important; }
+  /* Phones: the background, card borders and title hold still so scrolling stays smooth; Alfred and the reactor keep moving */
+  @media (hover: none) and (pointer: coarse) {
+    #fx, #fx *, body::before, .card::after, .item::after, .tr::after, header.top h1#title::after, .emblem, .emblem::before, .emblem::after, .live-dot { animation: none !important; }
+    .prism { transform: rotateX(-24deg) rotateY(38deg) rotateZ(8deg); }
+  }
   @media (max-width: 760px) { #core { grid-template-columns: 1fr 1fr; } .core-ring { grid-column: 1 / -1; grid-row: 1; width: min(300px, 82vw); justify-self: center; }
     .readout::before { display: none; } }
   @media (prefers-reduced-motion: reduce) { .core-ring .r, .core-sweep, .core-orb, .wave i, .prism, .card::after, .item::after, .tr::after { animation: none !important; } }
@@ -2139,7 +2144,7 @@ function drawVoiceLab() {
 }
 // ───────── Life: sparks, light that follows the pointer, Alfred in the corner ─────────
 (function sparks() {
-  const fx = document.getElementById("fx"); if (!fx || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const fx = document.getElementById("fx"); if (!fx || matchMedia("(prefers-reduced-motion: reduce), (hover: none) and (pointer: coarse)").matches) return;
   for (let i = 0; i < 22; i++) {
     const d = document.createElement("i"); d.className = "spark";
     d.style.left = Math.random() * 100 + "vw"; d.style.animationDuration = 9 + Math.random() * 14 + "s"; d.style.animationDelay = -Math.random() * 20 + "s";
