@@ -1731,6 +1731,102 @@
     .more-card { backdrop-filter: blur(14px) saturate(140%); -webkit-backdrop-filter: blur(14px) saturate(140%); }
     .card:hover, .item:hover, .more-card:hover { border-color: var(--edge-hi) !important; }
   }
+
+  /* ═════════ RADIANT (6-dic-2026) · crystal menus, colored networks, centered strategies, letters that glow ═════════ */
+  :root { --text: #f7f0ff; --text-2: #b8a7d8;
+    --crystal: linear-gradient(180deg, rgba(255,255,255,.16) 0%, rgba(255,255,255,.04) 46%, rgba(255,255,255,0) 54%, rgba(255,140,225,.06) 100%), rgba(36, 14, 66, .38);
+    --crystal-edge: 0 0 0 1px rgba(255,255,255,.07) inset, 0 1px 0 rgba(255,255,255,.32) inset, 0 -1px 0 rgba(255,120,220,.18) inset, 0 18px 40px -18px rgba(0,0,0,.8); }
+
+  /* ── Crystal menus: the top bar, the tabs, the gear menu and the More cards ── */
+  header.top.topbar { background: var(--crystal) !important; border-bottom: 1px solid rgba(255,255,255,.14) !important; box-shadow: var(--crystal-edge) !important;
+    backdrop-filter: blur(16px) saturate(170%) !important; -webkit-backdrop-filter: blur(16px) saturate(170%) !important; }
+  header.top.topbar::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px; pointer-events: none;
+    background: linear-gradient(90deg, transparent, rgba(190, 130, 255, .9) 25%, rgba(255, 110, 215, .9) 75%, transparent); }
+  nav.views, nav.views.tabs4 { background: var(--crystal) !important; border: 1px solid rgba(255,255,255,.16) !important; box-shadow: var(--crystal-edge), 0 0 30px -10px rgba(190, 120, 255, .45) !important;
+    backdrop-filter: blur(16px) saturate(170%) !important; -webkit-backdrop-filter: blur(16px) saturate(170%) !important; }
+  @media (hover: none), (max-width: 700px) {
+    header.top.topbar, nav.views, nav.views.tabs4 { backdrop-filter: blur(12px) !important; -webkit-backdrop-filter: blur(12px) !important; }
+    nav.views a[aria-current="page"] { box-shadow: 0 0 0 1px rgba(255,255,255,.28) inset, 0 6px 18px -6px rgba(255, 95, 210, .9) !important; }
+  }
+  nav.views a { color: #d9cbef !important; }
+  nav.views a:hover { color: #fff !important; text-shadow: 0 0 12px rgba(255, 150, 230, .7); }
+  nav.views a[aria-current="page"] { background: linear-gradient(180deg, rgba(255,255,255,.28), rgba(255,255,255,0) 55%), linear-gradient(135deg, #a45cff, #ff5fd2) !important; color: #fff !important;
+    text-shadow: 0 0 10px rgba(255,255,255,.55); box-shadow: 0 0 0 1px rgba(255,255,255,.28) inset, 0 6px 22px -6px rgba(255, 95, 210, .9), 0 0 26px -6px rgba(170, 90, 255, .8) !important; }
+  .topbar .btn.ibtn, .topbar .emblem { background: var(--crystal) !important; border: 1px solid rgba(255,255,255,.18) !important; box-shadow: var(--crystal-edge) !important; }
+  /* the gear menu sits inside the top bar's glass, where a second blur can't see the page: solid crystal instead (sharper text, lighter) */
+  .opts-menu { background: linear-gradient(180deg, rgba(255,255,255,.12), rgba(255,255,255,.02) 40%), rgba(22, 8, 40, .96) !important; border: 1px solid rgba(255,255,255,.16) !important;
+    box-shadow: var(--crystal-edge), 0 30px 70px -20px rgba(0,0,0,.85), 0 0 40px -14px rgba(190, 120, 255, .5) !important;
+    backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+  .opt:hover, .opt:focus-visible { background: linear-gradient(90deg, rgba(190, 120, 255, .18), rgba(255, 95, 210, .10)) !important; }
+  .more-card, .more-card.more-ai, .more-card.waiting { background: var(--crystal) !important; box-shadow: var(--crystal-edge) !important; border: 1px solid rgba(255,255,255,.14) !important; }
+  .more-card.more-ai { background: radial-gradient(120% 140% at 0% 0%, rgba(170, 90, 255, .34), transparent 60%), var(--crystal) !important; }
+  .more-card.waiting { border-color: var(--edge-hi) !important; }
+  .more-card .knob { background: var(--crystal) !important; box-shadow: var(--crystal-edge) !important; }
+
+  /* ── Alfred's panel: every network in its own color ── */
+  .readout { background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.01) 55%), rgba(40, 16, 70, .32) !important; border: 1px solid rgba(255,255,255,.12) !important;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.14) !important; }
+  .core-side.l .readout { border-left: 3px solid rgba(190, 130, 255, .85) !important; }
+  .core-side.l .readout small { color: #cdb2ff !important; }
+  .readout.ch, .readout.ch:hover { --cc: color-mix(in srgb, var(--c) 82%, #fff);
+    background: radial-gradient(130% 120% at 100% 0%, color-mix(in srgb, var(--c) 34%, transparent), transparent 70%), linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.01) 55%), rgba(30, 12, 52, .4) !important;
+    border: 1px solid color-mix(in srgb, var(--c) 55%, transparent) !important; border-right: 3px solid var(--c) !important;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.16), 0 0 22px -8px var(--c) !important; }
+  .readout.ch small { color: var(--cc) !important; text-shadow: 0 0 10px color-mix(in srgb, var(--c) 70%, transparent); }
+  .readout.ch b { color: #fff; text-shadow: 0 0 14px color-mix(in srgb, var(--c) 85%, transparent); }
+  .readout.ch em { color: color-mix(in srgb, var(--c) 45%, #e9dcff) !important; }
+  a.readout.ch:hover { box-shadow: inset 0 1px 0 rgba(255,255,255,.2), 0 0 30px -6px var(--c) !important; }
+
+  /* ── The strategies (Alfred today and Do today): centered, each side its own glass ── */
+  .core-box #brief-sec { border-top: 0 !important; padding-top: 4px; }
+  .p2-grid { gap: 12px; }
+  .p2-left, .p2-right { padding: 14px 16px; border-radius: 18px; justify-items: center; text-align: center; align-content: start;
+    background: linear-gradient(180deg, rgba(255,255,255,.10), rgba(255,255,255,.02) 50%, rgba(255,120,220,.04)), rgba(34, 12, 60, .40); border: 1px solid rgba(255,255,255,.13);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.2), 0 16px 34px -20px rgba(0,0,0,.8); }
+  .p2-right { background: linear-gradient(180deg, rgba(255,255,255,.10), rgba(255,255,255,.02) 50%), radial-gradient(120% 100% at 50% 0%, rgba(255, 95, 210, .14), transparent 70%), rgba(34, 12, 60, .40); }
+  .core-box .p2-bhead { justify-content: center; }
+  .core-box .p2-bhead small { margin-left: 6px; }
+  .p2-head { text-align: center; max-width: 60ch; }
+  .p2-line { grid-template-columns: 16px auto; justify-content: center; max-width: 100%; }
+  .p2-k { display: block; text-align: center; }
+  .p2-today { width: 100%; }
+  .p2-today li { grid-template-columns: 22px minmax(0, 1fr) 22px; text-align: center; justify-items: center;
+    background: linear-gradient(180deg, rgba(255,255,255,.09), rgba(255,255,255,.01)), rgba(20, 8, 36, .4) !important; border: 1px solid rgba(255,255,255,.12) !important;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.14); }
+  .p2-today li::after { content: ""; }
+  .p2-today .n { background: linear-gradient(135deg, #a45cff, #ff5fd2); box-shadow: 0 0 12px -2px rgba(255, 95, 210, .8); }
+  .core-box .p2-acts { justify-content: center; }
+  @media (hover: hover) and (pointer: fine) and (min-width: 900px) {
+    .p2-left, .p2-right { backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+  }
+
+  /* ── Letters that glow: titles and big numbers shine in white, lavender and pink, like light from far away ── */
+  body { color: var(--text); }
+  .view-title, #view-hub h2.vh-title, section > h2, .row > h2, .vista-h, .p2-head, .wk-fold > summary b, .more-txt b {
+    background: linear-gradient(180deg, #ffffff 0%, #f3e4ff 45%, #e3b8ff 75%, #ff9be6 100%); -webkit-background-clip: text; background-clip: text;
+    color: transparent !important; -webkit-text-fill-color: transparent !important; filter: drop-shadow(0 0 14px rgba(200, 130, 255, .38)); text-shadow: none !important; }
+  .p2-head, .wk-fold > summary b, .more-txt b { background: linear-gradient(180deg, #ffffff, #eedcff); -webkit-background-clip: text; background-clip: text; filter: drop-shadow(0 0 9px rgba(200, 130, 255, .3)); }
+  header.top.topbar h1#title { text-shadow: 0 0 18px rgba(210, 140, 255, .55), 0 0 2px rgba(255,255,255,.5) !important; }
+  .topbar .short-name .first { color: #ff7ad9 !important; text-shadow: 0 0 16px rgba(255, 95, 210, .85), 0 0 2px rgba(255,255,255,.6) !important; }
+  .num, .readout b, .mx-ch .v, .vh-pct, .tr-n, .core-box .p2-bhead b { text-shadow: 0 0 14px rgba(210, 150, 255, .45); }
+  .p2-k, .core-box .p2-bhead b { color: #ff8fe0 !important; text-shadow: 0 0 12px rgba(255, 95, 210, .7); }
+  .note, .muted, .view-sub, small { color: var(--text-2); }
+  a { text-shadow: 0 0 10px rgba(255, 110, 215, .25); }
+  @media (hover: none), (max-width: 700px) {
+    .view-title, #view-hub h2.vh-title, section > h2, .row > h2, .vista-h, .p2-head, .wk-fold > summary b, .more-txt b { filter: none; text-shadow: none !important; }
+    .view-title, #view-hub h2.vh-title { filter: drop-shadow(0 0 10px rgba(200, 130, 255, .35)); }
+  }
+  /* Smoothness first: on a phone the glows become plain color (shadows of light are redrawn on every scroll step there).
+     The networks keep their color tint and edge; the letters keep their gradient. */
+  @media (hover: none), (max-width: 700px) {
+    .num, .readout b, .mx-ch .v, .vh-pct, .tr-n, .core-box .p2-bhead b, .p2-k, a, .readout.ch small, .readout.ch b, nav.views a[aria-current="page"],
+    header.top.topbar h1#title, .topbar .short-name .first { text-shadow: none !important; }
+    .readout.ch, .readout.ch:hover { box-shadow: inset 0 1px 0 rgba(255,255,255,.16) !important; }
+    .p2-today .n { box-shadow: none; }
+    .p2-left, .p2-right, .p2-today li { box-shadow: inset 0 1px 0 rgba(255,255,255,.16) !important; }
+    .view-title, #view-hub h2.vh-title { filter: none !important; }
+    nav.views, nav.views.tabs4 { box-shadow: inset 0 1px 0 rgba(255,255,255,.3) !important; }
+  }
 </style>
 </head>
 <body>
