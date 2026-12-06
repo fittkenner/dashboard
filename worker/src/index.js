@@ -402,6 +402,93 @@ Give 6 titles, sorted best first. Never invent facts that aren't in the script.`
         const a = await ask(this.env, (body.messages || []).slice(-20), { maxTokens: Math.min(+body.maxTokens || 1800, 3500), temperature: body.temperature ?? 0.8 });
         return json({ text: a.text, model: a.model });
       }
+      // Video autopsy: why a post did (or didn't) take off, compared with what is going viral in the niche
+      mm = p.match(/^\/analyze\/([\w:-]{1,80})$/);
+      if (mm && m === "GET") return json({ analysis: await this.get("analysis:" + mm[1], null) });
+      if (p === "/analyze" && m === "POST") {
+        const v = body.video || {}, key = String(v.key || "").replace(/[^\w:-]/g, "").slice(0, 80);
+        if (!key) return json({ error: "which video?" }, 400);
+        const clip = (x, n) => String(x ?? "").replace(/\s+/g, " ").slice(0, n);
+        const virals = (Array.isArray(body.virals) ? body.virals : []).slice(0, 10)
+          .map((x, i) => `${i + 1}. "${clip(x.title, 140)}" · ${x.views} views · ${x.score ?? "?"}× its channel's normal · ${x.duration ? x.duration + " s" : "?"} · ${x.age}`).join("\n");
+        const peers = (Array.isArray(body.peers) ? body.peers : []).slice(0, 12)
+          .map(x => `- "${clip(x.title, 120)}" · ${x.views ?? "?"} views · ${x.ratio ?? "?"}× typical · ${x.age}`).join("\n");
+        const prompt = `Analyze ONE of my posts like a ruthless short-form growth strategist.
+
+MY POST (${clip(v.platform, 30)}):
+Title: "${clip(v.title, 200)}"
+Posted: ${clip(v.posted, 80)} (${clip(v.age, 40)} ago) · Length: ${v.duration ? v.duration + " s" : "unknown"}
+Views: ${v.views ?? "n/a"} · Likes: ${v.likes ?? "n/a"} · Comments: ${v.comments ?? "n/a"} · Like rate: ${clip(v.likeRate, 12)} · Comment rate: ${clip(v.commentRate, 12)}
+Views in the last 24 h: ${v.last24 ?? "n/a"} · vs my typical post: ${v.ratio ?? "n/a"}× (median ${v.median ?? "n/a"})
+Description: ${clip(v.description, 400) || "n/a"}
+Tags: ${clip((v.tags || []).join(", "), 300) || "n/a"}
+Best posting slots for this platform: ${clip(v.slots, 200)}
+
+MY OTHER RECENT POSTS:
+${peers || "none"}
+
+WHAT IS GOING VIRAL IN MY NICHE RIGHT NOW (last 30 days):
+${virals || "no data"}
+
+${CHANNEL_RULES}
+${TITLE_GUIDE}
+Topic filter (all 4 should pass): people have held it or see it often; a visible part people already wondered about; it tricks you / plays with your money / disproves something you did; something visibly happens in the first 3 seconds.
+
+I do NOT have retention or click-through data, only the numbers above: say so where it matters, and infer from title, topic, length, timing and engagement.
+Be specific and honest, never generic. Reply with JSON only:
+{"verdict":"one punchy sentence","grade":"A|B|C|D|F","viralScore":0-100,
+ "factors":[{"name":"Topic","grade":"A-F","note":"..."},{"name":"Title","grade":"A-F","note":"score it with the 6 title questions"},{"name":"Hook (first 3 s)","grade":"A-F","note":"inferred"},{"name":"Length","grade":"A-F","note":"..."},{"name":"Timing","grade":"A-F","note":"..."},{"name":"Engagement","grade":"A-F","note":"like/comment rate vs normal for Shorts"}],
+ "why":["3-5 concrete reasons it did or didn't take off"],
+ "vsViral":[{"viral":"title of a viral from the list","lesson":"what it does that mine didn't"}],
+ "fix":["3-5 specific changes for next time"],
+ "betterTitles":["3 rewritten titles that pass the title guide"],
+ "remake":{"title":"...","hook":"first line, 9-10 words","idea":"one sentence: the remake that could actually go viral"},
+ "viralBets":[{"title":"...","hook":"first line, 9-10 words","idea":"one or two sentences: what the video shows","why":"why it can go viral: which viral(s) above it borrows from and which topic-filter questions it passes","seconds":15-60,"look":"pixel|3d","odds":"High|Medium"}]}
+Give 3 viralBets: NEW videos (not remakes) built on what is working in the niche right now, each passing the topic filter. Never copy a viral: borrow the shape, change the object or the part.`;
+        try {
+          const a = await ask(this.env, [{ role: "system", content: "You are a senior YouTube Shorts / TikTok strategist who has studied thousands of viral explainer shorts. You answer with valid JSON only." }, { role: "user", content: prompt }], { maxTokens: 3500 });
+          const out = parseJSON(a.text);
+          if (!out || !out.verdict) return json({ error: "The analysis came back empty. Try again." }, 502);
+          const analysis = { ...out, t: Date.now(), views: v.views ?? null, model: a.model };
+          await this.put("analysis:" + key, analysis);
+          return json({ analysis });
+        } catch (e) { return json({ error: String(e.message || e) }, 502); }
+      }
+      if (p === "/analyze/channel" && m === "POST") {
+        const clip = (x, n) => String(x ?? "").replace(/\s+/g, " ").slice(0, n);
+        const mine = (Array.isArray(body.posts) ? body.posts : []).slice(0, 30).map(x => `- [${clip(x.platform, 12)}] "${clip(x.title, 120)}" · ${x.views ?? "?"} views · ${x.ratio ?? "?"}× typical · ${x.duration ? x.duration + " s" : "?"} · ${clip(x.posted, 40)}`).join("\n");
+        const virals = (Array.isArray(body.virals) ? body.virals : []).slice(0, 15).map(x => `- "${clip(x.title, 140)}" · ${x.views} views · ${x.score ?? "?"}× its channel's normal · ${x.duration ? x.duration + " s" : "?"}`).join("\n");
+        const prompt = `Here are my recent posts and what is going viral in my niche. Find the PATTERNS: why my videos don't go viral, what the virals have in common that mine don't, and a concrete plan.
+
+MY POSTS:
+${mine || "none"}
+
+VIRAL IN MY NICHE (last 30 days):
+${virals || "no data"}
+
+Followers: ${clip(body.followers, 40)}
+${CHANNEL_RULES}
+${TITLE_GUIDE}
+Reply with JSON only:
+{"verdict":"one punchy sentence","patterns":["what my best posts share"],"problems":["what keeps my posts from going viral, most important first"],
+ "viralFormula":["what the niche virals share (topics, title shapes, length)"],"plan":["7-day plan: specific actions, one per line"],
+ "viralBets":[{"title":"...","hook":"first line, 9-10 words","idea":"one or two sentences: what the video shows","why":"which viral(s) it borrows from and why it can take off","seconds":15-60,"look":"pixel|3d","odds":"High|Medium"}],
+ "avoid":["topics, title shapes or habits to stop"]}
+Give 6 viralBets, best odds first: original videos built on the viral formula, each passing the topic filter (people hold it or see it often, a visible part people wondered about, it tricks you / plays with your money / disproves what you did, something visible happens in the first 3 seconds). Never copy a viral: borrow its shape, change the object or the part.`;
+        try {
+          const a = await ask(this.env, [{ role: "system", content: "You are a senior YouTube Shorts / TikTok strategist. You answer with valid JSON only." }, { role: "user", content: prompt }], { maxTokens: 4000 });
+          const out = parseJSON(a.text);
+          if (!out || !out.verdict) return json({ error: "The analysis came back empty. Try again." }, 502);
+          const analysis = { ...out, t: Date.now(), model: a.model };
+          await this.put("analysis:channel", analysis);
+          return json({ analysis });
+        } catch (e) { return json({ error: String(e.message || e) }, 502); }
+      }
+      if (p === "/analyses" && m === "GET") {
+        const all = await this.ctx.storage.list({ prefix: "analysis:" }), out = {};
+        for (const [k, v] of all) out[k.slice(9)] = { grade: v.grade, viralScore: v.viralScore, verdict: v.verdict, t: v.t };
+        return json({ analyses: out });
+      }
       if (p === "/gpu" && m === "GET") {
         const g = await this.get("gpu", null);
         return json({ gpu: g ? { ...g, online: Date.now() - g.at < 3 * 60e3 || (g.busy && Date.now() - g.at < 90 * 60e3) } : null });

@@ -5,7 +5,7 @@ on:
     branches: [main]
     paths-ignore: ["docs/**", "vault.enc.json", "studio.json", "README.md", "callback.html", "privacy.html", "terms.html", "connect-tiktok.html"]
   schedule:
-    - cron: "17 * * * *"        # every hour (GitHub may run it a few minutes late)
+    - cron: "7,27,47 * * * *"   # every 20 minutes (GitHub may run it a few minutes late)
   workflow_dispatch:
     inputs:
       manual:
@@ -23,7 +23,7 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -64,5 +64,6 @@ jobs:
           git add docs
           for f in vault.enc.json studio.json callback.html privacy.html terms.html connect-tiktok.html; do if [ -f $f ]; then git add $f; fi; done
           git diff --cached --quiet || git commit -m "Dashboard $(date -u +%Y-%m-%dT%H:%MZ)"
-          git pull --rebase -q || true
+          # Two runs at once: the other one already published newer numbers, so this one steps aside
+          git pull --rebase -q || { git rebase --abort; echo "::notice::Another update published first: skipping this one."; exit 0; }
           git push
