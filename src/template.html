@@ -247,6 +247,12 @@
   @media (prefers-reduced-motion: reduce) { .phantom * { animation: none !important; } }
   .ai-head { display: flex; gap: 12px; align-items: center; margin-bottom: 12px; }
   .ai-head strong { font-size: 18px; display: block; }
+  .msg-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; padding-top: 6px; border-top: 1px solid rgba(255,255,255,.07); }
+  .msg-mode { font-size: 11px; color: var(--text-2); margin-right: 4px; }
+  .msg-act { border: 1px solid var(--edge); background: rgba(0,0,0,.2); color: var(--text); border-radius: 999px; padding: 1px 9px; font-size: 12px; cursor: pointer; }
+  .msg-act[aria-pressed="true"] { border-color: var(--mg); background: rgba(255,95,210,.15); }
+  .msg-act.more { margin-left: auto; color: var(--cy); border-color: rgba(94,231,255,.4); }
+  .p2-notebook { margin: 4px 0 10px; padding: 8px 10px; border-radius: 10px; background: rgba(0,0,0,.2); font-size: 13px; }
   .msg-row { display: flex; gap: 8px; align-items: flex-end; }
   .msg-row .msg { max-width: calc(88% - 36px); }
   @media (max-width: 560px) { .vid { min-width: 220px; } .vid img { width: 72px; height: 40px; } .hero { grid-template-columns: 1fr; } main { padding-left: 14px; padding-right: 14px; } }
@@ -1323,7 +1329,7 @@
         <div class="chat" id="chat-log" aria-live="polite"></div>
         <form class="form" id="chat-form">
           <textarea id="chat-input" rows="2" placeholder="Ask anything: what should my next video be? why did my last TikTok do well?" aria-label="Message"></textarea>
-          <div class="row"><div class="note">The AI sees a summary of your numbers.</div><button class="btn" type="button" id="chat-clear">Clear chat</button><button class="btn primary" type="submit" id="chat-send">Send</button></div>
+          <div class="row"><div class="note" id="chat-note">Quick questions get a quick answer; why / what should I do / plans get thought through.</div><button class="btn" type="button" id="chat-clear">Clear chat</button><button class="btn" type="button" id="chat-deep" title="Answer this one thinking it through (DeepSeek, up to 2 min)">🧠 Think it through</button><button class="btn primary" type="submit" id="chat-send">Send</button></div>
           <div class="err" id="chat-err" role="alert"></div>
         </form>
         <div id="learned"></div>
@@ -2467,29 +2473,48 @@ function drawStudio() {
   if (ST.tab === "inbox") drawInbox();
 }
 
-// Chat
+// Chat, like Ultron's: Alfred decides quick or think-it-through; 👍/👎 and corrections become lessons
+const CHAT = { used: null, cap: 300 };
 function drawChat(messages) {
   const log = $("chat-log"); log.replaceChildren();
-  if (!messages.length) log.append(el("div", "note", "Ask about your channels, ask for hooks, titles, ideas… The conversation is saved for all your devices."));
-  for (const m of messages) {
+  if (!messages.length) log.append(el("div", "note", "Ask about your channels, ask for hooks, titles, ideas… Start with “Remember that…” and he keeps it. The conversation is saved for all your devices."));
+  messages.forEach((m, i) => {
     const b = el("div", "msg " + m.role);
-    if (m.role === "assistant") { b.append(md(m.content)); const r = el("div", "msg-row"); r.append(virusAvatar(28), b); log.append(r); }
-    else { b.textContent = m.content; log.append(b); }
-  }
+    if (m.role !== "assistant") { b.textContent = m.content; log.append(b); return; }
+    b.append(md(m.content));
+    const foot = el("div", "msg-foot"), last = i === messages.length - 1;
+    foot.append(el("span", "msg-mode", m.mode === "deep" ? "🧠 Thought it through" : "⚡ Quick answer"));
+    if (m.noted) foot.append(el("span", "msg-mode", "📝 Noted"));
+    for (const [v, label, tip] of [["up", "👍", "Good answer"], ["down", "👎", "Bad answer: tell him what was wrong"]]) {
+      const x = el("button", "msg-act", label); x.title = tip; x.setAttribute("aria-label", tip); x.setAttribute("aria-pressed", String(m.vote === v));
+      x.addEventListener("click", async () => {
+        const note = v === "down" && m.vote !== "down" ? (prompt("What was wrong? He'll remember it (optional)") || "") : "";
+        try { const r = await api(`/chat/${m.t}/vote`, "POST", { vote: m.vote === v ? null : v, note }); drawChat(r.messages); P2.lessons = r.lessons; drawLearned(); } catch (e) { $("chat-err").textContent = e.message; }
+      });
+      foot.append(x);
+    }
+    const q = messages[i - 1];
+    if (m.mode !== "deep" && q?.role === "user") { const d = el("button", "msg-act more", "🧠 Think it through"); d.addEventListener("click", () => sendChat(q.content, "deep")); foot.append(d); }
+    b.append(foot);
+    const r = el("div", "msg-row"); r.append(virusAvatar(28), b); log.append(r);
+  });
+  if (CHAT.used != null) $("chat-note").textContent = `${CHAT.used} of ${CHAT.cap} questions today · quick answers in seconds, thought-through ones in up to 2 min`;
   log.scrollTop = log.scrollHeight;
 }
 async function loadChat() { try { drawChat((await api("/chat")).messages); } catch (e) { $("chat-err").textContent = e.message; } }
-$("chat-form").addEventListener("submit", e => {
-  e.preventDefault();
-  const text = $("chat-input").value.trim(); if (!text) return;
+function sendChat(text, mode = "auto") {
+  if (!text) return;
   const log = $("chat-log"), mine = el("div", "msg user", text), wait = el("div", "msg-row");
-  wait.append(virusAvatar(28, "thinking"), el("div", "msg assistant note", "Thinking…"));
+  wait.append(virusAvatar(28, "thinking"), el("div", "msg assistant note", mode === "deep" ? "Thinking it through… (up to 2 min)" : "Thinking…"));
   log.append(mine, wait); log.scrollTop = log.scrollHeight; $("chat-input").value = "";
-  busy($("chat-send"), $("chat-err"), async () => {
-    try { drawChat((await api("/chat", "POST", { text, context: aiContext() })).messages); }
-    catch (err) { wait.remove(); $("chat-input").value = text; throw err; }
+  const btn = mode === "deep" ? $("chat-deep") : $("chat-send");
+  return busy(btn, $("chat-err"), async () => {
+    try { const r = await api("/chat", "POST", { text, mode, context: aiContext() }); CHAT.used = r.used; CHAT.cap = r.cap || 300; drawChat(r.messages); if (r.messages.at(-1)?.noted) loadLessons(); }
+    catch (err) { wait.remove(); mine.remove(); $("chat-input").value = text; throw err; }
   });
-});
+}
+$("chat-form").addEventListener("submit", e => { e.preventDefault(); sendChat($("chat-input").value.trim()); });
+$("chat-deep").addEventListener("click", () => sendChat($("chat-input").value.trim(), "deep"));
 $("chat-input").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !matchMedia("(pointer: coarse)").matches) { e.preventDefault(); $("chat-form").requestSubmit(); } });
 $("chat-clear").addEventListener("click", () => { if (confirm("Clear the whole conversation?")) api("/chat", "DELETE").then(() => drawChat([])).catch(e => { $("chat-err").textContent = e.message; }); });
 
@@ -2657,13 +2682,17 @@ async function makeBrief(force) {
 }
 
 // What Alfred has learned (in the chat tab): your corrections, votes and rules, used in every answer
-async function loadLessons() { try { P2.lessons = (await api("/lessons")).lessons; drawLearned(); } catch {} }
+async function loadLessons() { try { const r = await api("/lessons"); P2.lessons = r.lessons; P2.notebook = r.notebook; drawLearned(); } catch {} }
 function drawLearned() {
   const box = $("learned"); if (!box || !P2.lessons) return;
   const det = el("details", "p2-learned"), list = el("div", "p2-lessons"), err = el("div", "err");
   det.open = box.querySelector("details")?.open || false;
   det.append(el("summary", "note", `What ${aiNameText()} has learned (${P2.lessons.length})`));
-  const KIND = { correction: "Correction", liked: "👍", disliked: "👎", rule: "Rule" };
+  const KIND = { correction: "Correction", liked: "👍", disliked: "👎", rule: "Rule", remember: "Remember" };
+  if (P2.notebook?.text) {
+    const nb = el("details", "p2-notebook"); nb.append(el("summary", "note", `His notebook · sorted by Claude on your Mac ${ago(P2.notebook.t)}`), md(P2.notebook.text));
+    list.append(nb);
+  }
   if (!P2.lessons.length) list.append(el("div", "note", "Nothing yet. Vote on his daily brief, correct him, or add a rule below."));
   for (const l of P2.lessons) {
     const r = el("div", "p2-lesson"), x = el("button", "p2-x", "×");
