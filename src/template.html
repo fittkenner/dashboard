@@ -760,15 +760,15 @@
   .mx-tk .s { display: flex; justify-content: space-between; gap: 6px; font-size: 12px; color: var(--text-2); }
   .mx-tk .s .up { color: var(--up); font-weight: 650; }
   .mx-fold { display: grid; gap: 10px; margin-top: 28px; }
-  .mx-fold details { border-radius: 18px; background: rgba(255,255,255,.045); border: 1px solid rgba(255,255,255,.09); }
-  .mx-fold summary { list-style: none; display: flex; align-items: center; gap: 12px; padding: 14px 16px; cursor: pointer; }
-  .mx-fold summary::-webkit-details-marker { display: none; }
-  .mx-fold summary .ic { width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; background: rgba(155,107,255,.18); font-size: 17px; flex: none; }
-  .mx-fold summary .tx { display: grid; gap: 1px; flex: 1; min-width: 0; }
-  .mx-fold summary .tx b { font: 700 12px/1.3 var(--mono); letter-spacing: .16em; text-transform: uppercase; color: #e7dcff; }
-  .mx-fold summary .tx small { color: var(--text-2); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .mx-fold summary .ch { color: var(--cy); font-size: 18px; transition: transform .2s; }
-  .mx-fold details[open] summary .ch { transform: rotate(90deg); }
+  .mx-fold > details { border-radius: 18px; background: rgba(255,255,255,.045); border: 1px solid rgba(255,255,255,.09); }
+  .mx-fold > details > summary { list-style: none; display: flex; align-items: center; gap: 12px; padding: 14px 16px; cursor: pointer; }
+  .mx-fold > details > summary::-webkit-details-marker { display: none; }
+  .mx-fold > details > summary .ic { width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; background: rgba(155,107,255,.18); font-size: 17px; flex: none; }
+  .mx-fold > details > summary .tx { display: grid; gap: 1px; flex: 1; min-width: 0; }
+  .mx-fold > details > summary .tx b { font: 700 12px/1.3 var(--mono); letter-spacing: .16em; text-transform: uppercase; color: #e7dcff; }
+  .mx-fold > details > summary .tx small { color: var(--text-2); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mx-fold > details > summary .ch { color: var(--cy); font-size: 18px; transition: transform .2s; }
+  .mx-fold > details[open] > summary .ch { transform: rotate(90deg); }
   .mx-take:empty { display: none; }
   .mx-fold section { margin: 0; padding: 0 12px 12px; } .mx-fold section > h2 { display: none; }
   .mx-fold #hud { padding: 0 12px 12px; }
@@ -776,7 +776,7 @@
   .mx-row:hover, .mx-tk:hover { background: rgba(255,255,255,.06); }
   .mx-tk { cursor: pointer; font: inherit; text-align: left; }
   .mx-tk .th img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
-  @media (prefers-reduced-motion: reduce) { .mx-ch, .mx-fold summary .ch { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { .mx-ch, .mx-fold > details > summary .ch { transition: none; } }
 
   /* Since your last visit: one line of what changed while you were away */
   #since:empty { display: none; }
@@ -792,6 +792,30 @@
   .since button.it { border: 0; background: none; padding: 0; font: inherit; cursor: pointer; text-align: left; }
   .since button.it span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 46vw; }
 
+  /* Same age: one line per post by hours since posting; dashed = the typical post */
+  .age-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--text-2); margin-bottom: 4px; }
+  .age-legend span { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; }
+  .age-legend i { width: 16px; height: 0; border-top: 2px solid var(--c); flex: none; } .age-legend i.dash { border-top-style: dashed; }
+  .age-legend b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cmp-pick { display: grid; gap: 8px; } .cmp-sel { border-left: 4px solid var(--c) !important; min-width: 0; width: 100%; }
+  /* Goals: YouTube Partner Program and the what-if slider */
+  .goal.mon .goal-top strong::before { content: "▶ "; color: var(--mg); }
+  .goal .sub-row { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; color: var(--text-2); margin-top: 8px; }
+  .sim { display: grid; gap: 4px; margin-top: 8px; font-size: 12.5px; color: var(--text-2); }
+  .sim input { width: 100%; accent-color: var(--c, var(--s1)); }
+  .sim b { color: var(--text); }
+  /* This week vs. the week before */
+  .wk-best { display: flex; align-items: center; gap: 8px; width: 100%; margin-top: 10px; padding: 10px 12px; border-radius: 14px; border: 1px solid rgba(255,255,255,.09);
+    background: rgba(255,255,255,.04); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  .wk-best span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .wk-best b { flex: none; white-space: nowrap; }
+  #week .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  @media (max-width: 520px) { #week .kpis { gap: 7px; } #week .kpi { padding: 10px; } #week .kpi small { font-size: 9px; letter-spacing: .08em; } #week .kpi b { font-size: 17px; } #week .kpi span { font-size: 11px; } }
+  .kpi .up { color: var(--up); } .kpi .dn { color: var(--down); }
+  /* Hide mode: numbers blur for screen shares and recordings */
+  html.hide-nums .num, html.hide-nums .mx-ch .v, html.hide-nums .since b, html.hide-nums .readout b, html.hide-nums .chart svg text, html.hide-nums .sim b { filter: blur(7px); }
+  .confetti { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 60; }
+
   /* Stats: the headline numbers and the views/likes charts stay open; the rest folds away */
   .st-fold { margin-top: 2px; }
   .st-fold .fb { display: grid; gap: 14px; padding: 0 12px 12px; min-width: 0; }
@@ -803,7 +827,7 @@
     .brand-kicker { display: none; }
     header.top h1#title { font-size: clamp(19px, 6vw, 25px); }
     .emblem { width: 40px; height: 40px; } .emblem > * { transform: scale(.72); }
-    .tools { gap: 5px; } .btn.ibtn { width: 34px; height: 34px; }
+    .tools { display: grid; grid-template-columns: repeat(2, 34px); gap: 5px; } .btn.ibtn { width: 34px; height: 34px; }
     .brand-status { margin-top: 5px; }
     #core { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; margin: 0 0 16px; }
     #core .core-side { display: contents; }
@@ -846,6 +870,7 @@
     </div>
     <div class="tools">
       <button class="btn ibtn toggle" id="exact" aria-pressed="false" title="Show full numbers instead of 12.4K" aria-label="Exact numbers"><b>123</b></button>
+      <button class="btn ibtn toggle" id="hide" aria-pressed="false" title="Hide the numbers (for screen shares and recordings)" aria-label="Hide numbers"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
       <button class="btn ibtn" id="refresh" title="Load the latest version of this page" aria-label="Refresh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg></button>
       <button class="btn ibtn" id="lock-btn" title="Forget the key on this device" aria-label="Lock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></button>
     </div>
@@ -1062,6 +1087,7 @@
 
   <section id="mixer-sec"><h2>Channels · tap one to solo</h2><div class="card mx" id="mixer"></div></section>
   <section id="growth-sec"><h2 id="growth-h">Growth</h2><div class="card" id="growth"></div></section>
+  <section id="week-sec"><h2>This week · vs. the week before</h2><div class="card" id="week"></div></section>
   <section id="takeoff-sec"><h2>Taking off now · last 24 h</h2><div class="mx-take" id="takeoff"></div></section>
   <section id="goals-sec"><h2>Goals</h2><div class="card" id="goals"></div></section>
 
@@ -1125,8 +1151,9 @@ async function deriveKey(password) {
   // Non-extractable: the browser can use it to open this page, but nobody can read it out
   return crypto.subtle.deriveKey({ name: "PBKDF2", salt: b64(BOX.salt), iterations: BOX.it, hash: "SHA-256" }, base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
 }
-async function openBox(key) {
-  const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64(BOX.iv) }, key, b64(BOX.data));
+let KEY = null;   // the key that opened this page, kept in memory to open newer data without a reload
+async function openBox(key, box = BOX) {
+  const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64(box.iv) }, key, b64(box.data));
   const stream = new Blob([plain]).stream().pipeThrough(new DecompressionStream("gzip"));
   return JSON.parse(await new Response(stream).text());
 }
@@ -1150,6 +1177,7 @@ $("lock-form").addEventListener("submit", async e => {
   $("lock-error").textContent = "Unlocking…";
   try {
     const key = await deriveKey($("password").value), data = await openBox(key);
+    KEY = key;
     if ($("remember").checked) await saveKey(key);
     $("password").value = ""; $("lock-error").textContent = "";
     start(data);
@@ -1160,7 +1188,7 @@ $("refresh").addEventListener("click", () => { location.href = location.pathname
 
 (async () => {
   const key = await savedKey();
-  if (key) { try { return start(await openBox(key)); } catch { await forgetKey(); } }
+  if (key) { try { const data = await openBox(key); KEY = key; return start(data); } catch { await forgetKey(); } }
   showLock();
 })();
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
@@ -1327,6 +1355,190 @@ function drawAlerts() {
 
 
 
+// ───────── Same age: a post against your typical post at the same hours since posting ─────────
+const AGES = [1, 2, 3, 6, 12, 24, 48, 72, 96, 120, 168, 240, 336, 480, 720];
+const ageLabel = h => h < 48 ? h + " h" : Math.round(h / 24) + " d";
+// The value at age h, read between two snapshots; null outside the tracked history (it covers the last 30 days)
+function ageCurve(v, unit = "views") {
+  if (!v.published) return [];
+  const h = (v.hist || []).filter(p => p.t && p[unit] != null).sort((a, b) => a.t - b.t);
+  if (h.length < 2) return [];
+  const at = t => {
+    if (t < h[0].t || t > h[h.length - 1].t) return null;
+    for (let i = 1; i < h.length; i++) if (h[i].t >= t) { const a = h[i - 1], b = h[i]; return a[unit] + (b[unit] - a[unit]) * ((t - a.t) / ((b.t - a.t) || 1)); }
+    return null;
+  };
+  return AGES.map(a => ({ h: a, v: at(v.published + a * HOUR) })).filter(p => p.v != null).map(p => ({ h: p.h, v: Math.round(p.v) }));
+}
+// The median of the channel's other posts at each age, where at least 3 posts have that age on record
+function typicalCurve(chId, exceptId, unit = "views") {
+  const curves = (D.videos?.[chId] || []).filter(v => v.id !== exceptId).map(v => ageCurve(v, unit));
+  return AGES.map(h => { const vals = curves.map(cv => cv.find(p => p.h === h)?.v).filter(x => x != null); return vals.length >= 3 ? { h, v: Math.round(median(vals)) } : null; }).filter(Boolean);
+}
+function ageChart(lines, unit) {
+  lines = lines.filter(l => l.pts.length >= 2);
+  if (!lines.length) return el("div", "empty", "Not enough history yet: the curve appears after a few updates.");
+  const hs = [...new Set(lines.flatMap(l => l.pts.map(p => p.h)))].sort((a, b) => a - b);
+  const valAt = (l, h) => l.pts.find(p => p.h === h)?.v;
+  const draw = W => {
+    const H = 180, iw = W - PAD.l - PAD.r, ih = H - PAD.t - PAD.b, h0 = hs[0], h1 = hs[hs.length - 1], L = Math.log;
+    const ticks = niceTicks(0, Math.max(...lines.flatMap(l => l.pts.map(p => p.v))), 3), y1 = ticks[ticks.length - 1];
+    const X = h => PAD.l + (h1 === h0 ? iw / 2 : (L(h) - L(h0)) / (L(h1) - L(h0)) * iw), Y = v => PAD.t + ih - v / (y1 || 1) * ih;
+    const s = sv("svg", { width: W, height: H, role: "img", "aria-label": `${unit} by hours since posting` });
+    for (const v of ticks) {
+      s.append(sv("line", { x1: PAD.l, x2: W - PAD.r, y1: Y(v), y2: Y(v), stroke: v === 0 ? "var(--axis)" : "var(--grid)", "stroke-width": 1 }));
+      const tx = sv("text", { x: PAD.l - 8, y: Y(v) + 4, "text-anchor": "end" }); tx.textContent = compact(v); s.append(tx);
+    }
+    const marks = [1, 6, 24, 72, 168, 720].filter(h => h >= h0 && h <= h1);
+    for (const h of marks.length ? marks : [h0, h1]) { const tx = sv("text", { x: X(h), y: H - 4, "text-anchor": h === h0 ? "start" : h === h1 ? "end" : "middle" }); tx.textContent = ageLabel(h); s.append(tx); }
+    for (const l of lines) {
+      s.append(sv("path", { d: l.pts.map((p, i) => (i ? "L" : "M") + X(p.h).toFixed(1) + " " + Y(p.v).toFixed(1)).join(""), fill: "none", stroke: l.color, "stroke-width": l.dash ? 1.6 : 2.2, "stroke-dasharray": l.dash ? "5 4" : "none", "stroke-linejoin": "round", "stroke-linecap": "round" }));
+      const e = l.pts[l.pts.length - 1]; if (!l.dash) s.append(sv("circle", { cx: X(e.h), cy: Y(e.v), r: 3.5, fill: l.color, stroke: "var(--surface)", "stroke-width": 2 }));
+    }
+    const cross = sv("line", { y1: PAD.t, y2: PAD.t + ih, stroke: "var(--text-2)", "stroke-width": 1, "stroke-dasharray": "3 3", visibility: "hidden" }), hit = sv("rect", { x: PAD.l, y: 0, width: iw, height: H, fill: "transparent" });
+    s.append(cross, hit);
+    const move = e => {
+      const r = s.getBoundingClientRect(), x = e.clientX - r.left; let h = hs[0]; for (const q of hs) if (Math.abs(X(q) - x) < Math.abs(X(h) - x)) h = q;
+      cross.setAttribute("x1", X(h)); cross.setAttribute("x2", X(h)); cross.setAttribute("visibility", "visible");
+      showTip(r.left + X(h), r.top + PAD.t + 12, ageLabel(h) + " after posting", lines.map(l => valAt(l, h) != null ? `${l.name.length > 24 ? l.name.slice(0, 23) + "…" : l.name}: ${exactFmt(valAt(l, h))}` : null).filter(Boolean).join(" · "));
+    };
+    const leave = () => { cross.setAttribute("visibility", "hidden"); hideTip(); };
+    hit.addEventListener("pointermove", move); hit.addEventListener("pointerdown", move); hit.addEventListener("pointerleave", leave);
+    return s;
+  };
+  const legend = el("div", "age-legend");
+  for (const l of lines) { const sp = el("span"), i = el("i", l.dash ? "dash" : null); i.style.setProperty("--c", l.color); sp.append(i, el("b", null, l.name)); legend.append(sp); }
+  const wrap = el("div");
+  wrap.append(legend, chartBox(draw, hs.map(h => [ageLabel(h), ...lines.map(l => valAt(l, h) != null ? exactFmt(valAt(l, h)) : "—")]), ["Age", ...lines.map(l => l.name)]));
+  return wrap;
+}
+// In each post's stats: this post against the channel's typical post at the same age
+function ageCard(v, unit, color) {
+  const c = v.channel, mine = ageCurve(v, unit), typ = typicalCurve(c.id, v.id, unit);
+  const card = statCard("Same age vs. your typical post", `${unit === "views" ? "Views" : "Likes"} by hours since it was posted. Dashed: your typical ${plat(c.platform).label} post at the same age.`,
+    ageChart([{ name: "This post", color, pts: mine }, { name: "Typical post", color: "var(--text-2)", pts: typ, dash: true }], unit));
+  const both = mine.filter(p => typ.some(q => q.h === p.h)).pop();
+  if (mine.length >= 2 && typ.length < 2) card.append(el("div", "note", "The typical line appears once 3 of your posts on this channel have history at the same age."));
+  if (both) { const t = typ.find(q => q.h === both.h).v, x = t ? both.v / t : null; if (x) card.append(el("div", "note", `At ${ageLabel(both.h)} it has ${x.toFixed(1)}× your typical post (${compact(both.v)} vs. ${compact(t)} ${unit}).`)); }
+  return card;
+}
+// Stats → Compare posts: up to 3 posts lined up by age
+function compareCard(chs) {
+  const rows = videoRows().filter(v => chs.some(c => c.id === v.channel.id) && v.published && ageCurve(v, v.views != null ? "views" : "likes").length >= 2).sort((a, b) => b.published - a.published).slice(0, 40);
+  const card = statCard("Compare posts", "Each post by hours since it was posted, so a new post and an old one start from the same line.");
+  if (rows.length < 2) { card.append(el("div", "empty", "Needs at least two posts with history.")); return card; }
+  const key = v => v.channel.id + ":" + v.id, COLS = ["var(--cy)", "var(--mg)", "var(--warn)"];
+  STATS.cmp = (STATS.cmp || []).filter(k => rows.some(r => key(r) === k));
+  if (!STATS.cmp.length) STATS.cmp = [...rows].sort((a, b) => (b.views ?? b.likes ?? 0) - (a.views ?? a.likes ?? 0)).slice(0, 2).map(key);
+  const pick = el("div", "cmp-pick"), out = el("div");
+  const draw = () => {
+    const chosen = STATS.cmp.map(k => rows.find(r => key(r) === k)).filter(Boolean), unit = chosen.every(v => v.views != null) ? "views" : "likes";
+    out.replaceChildren(chosen.length ? ageChart(chosen.map((v, i) => ({ name: v.title, color: COLS[i], pts: ageCurve(v, unit) })), unit) : el("div", "empty", "Pick a post."));
+  };
+  for (let i = 0; i < 3; i++) {
+    const s = el("select", "cmp-sel"); s.setAttribute("aria-label", "Post " + (i + 1)); s.style.setProperty("--c", COLS[i]);
+    s.append(Object.assign(el("option", null, i ? "Add a post (optional)" : "Pick a post"), { value: "" }));
+    for (const r of rows) s.append(Object.assign(el("option", null, `${r.title.length > 54 ? r.title.slice(0, 53) + "…" : r.title} · ${plat(r.channel.platform).label} · ${ago(r.published)}`), { value: key(r) }));
+    s.value = STATS.cmp[i] || "";
+    s.addEventListener("change", () => { STATS.cmp = [...new Set([...pick.querySelectorAll("select")].map(x => x.value).filter(Boolean))]; draw(); });
+    pick.append(s);
+  }
+  card.append(pick, out); draw(); return card;
+}
+
+// ───────── Goals: the YouTube Partner Program (Shorts path) ─────────
+function monetizeCard() {
+  const yt = homeChannels().find(c => c.platform === "youtube"); if (!yt) return null;
+  const subs = series(yt.id).slice(-1)[0]?.followers; if (subs == null) return null;
+  const A = ya(), v90 = A?.connected && A.daily?.length ? A.daily.reduce((s, r) => s + (+r.views || 0), 0) : null;
+  const row = el("div", "goal mon"), top = el("div", "goal-top"), left = el("span");
+  const ok = subs >= 1000 && v90 != null && v90 >= 1e7;
+  left.append(el("strong", null, "YouTube Partner Program"), el("span", "muted", " · " + yt.name));
+  top.append(left, el("span", null, ok ? "🎉 Ready to apply" : "Shorts path"));
+  row.style.setProperty("--c", colorOf(yt.id)); row.append(top);
+  const bar = (label, now, target) => {
+    const r = el("div", "sub-row"); r.append(el("span", null, label), el("span", "num", `${compact(now)} / ${compact(target)} · ${Math.floor(Math.min(1, now / target) * 100)}%`));
+    const track = el("div", "track"), fill = el("div", "fill"); fill.style.width = (Math.min(1, now / target) * 100).toFixed(1) + "%"; fill.style.background = colorOf(yt.id);
+    track.setAttribute("role", "progressbar"); track.setAttribute("aria-valuemin", 0); track.setAttribute("aria-valuemax", target); track.setAttribute("aria-valuenow", Math.round(now)); track.setAttribute("aria-label", label);
+    track.append(fill); row.append(r, track);
+  };
+  bar("Subscribers", subs, 1000);
+  if (v90 != null) bar("Views in the last 90 days", v90, 1e7);
+  row.append(el("div", "goal-note", v90 != null
+    ? "YouTube asks for 1,000 subscribers and 10M Shorts feed views in 90 days. The 90-day number here counts every view, so the Shorts feed number can be lower."
+    : "YouTube asks for 1,000 subscribers and 10M Shorts feed views in 90 days. Connect YouTube Analytics (Stats page) to track the 90-day views."));
+  return row;
+}
+// What if you gained N a day? The slider moves the date live
+function goalSim(c, pts, now, target) {
+  const d30 = change(pts, 30 * DAY) ?? change(pts, 7 * DAY), span = change(pts, 30 * DAY) != null ? 30 : 7, perDay = d30 > 0 ? d30 / span : 0;
+  const up = x => { const p = 10 ** Math.floor(Math.log10(x)); return Math.ceil(x / p) * p; };
+  const max = up(Math.max(10, perDay * 4, (target - now) / 14)), step = Math.max(1, Math.round(max / 100));
+  const lab = el("label", "sim"), txt = el("span"), n = el("b", "num"), when = el("b"), inp = el("input");
+  Object.assign(inp, { type: "range", min: 0, max, step, value: Math.min(max, Math.max(step, Math.round(perDay / step) * step)) });
+  inp.setAttribute("aria-label", "Followers a day for " + c.name);
+  const show = () => { const v = +inp.value; n.textContent = exactFmt(v); when.textContent = v > 0 ? fmtDate(Date.now() + (target - now) / v * DAY, { month: "short", day: "numeric", year: "numeric" }) : "never"; };
+  inp.addEventListener("input", show); show();
+  txt.append("What if you gain ", n, " a day? You'd get there around ", when, ".");
+  lab.style.setProperty("--c", colorOf(c.id)); lab.append(txt, inp); return lab;
+}
+
+// ───────── This week vs. the week before ─────────
+function drawWeek() {
+  const chs = homeChannels(), gen = D.generatedAt, w = 7 * DAY;
+  let fCur = 0, fPrev = 0, fOk = false, pOk = true;
+  for (const c of chs) {
+    const pts = series(c.id), last = pts[pts.length - 1], a = valueAt(pts, gen - w), b = valueAt(pts, gen - 2 * w);
+    if (!last || !a) continue; fOk = true; fCur += last.followers - a.followers;
+    if (b && a.t > b.t) fPrev += a.followers - b.followers; else pOk = false;
+  }
+  const S = statsData(chs, gen - 2 * w); let vCur = 0, vPrev = 0;
+  for (const [k, o] of S.hours) { if (k * HOUR >= gen - w) vCur += o.views; else vPrev += o.views; }
+  const rows = videoRows().filter(v => chs.some(c => c.id === v.channel.id)), inW = (v, a, b) => v.published > gen - a && v.published <= gen - b;
+  const nCur = rows.filter(v => inW(v, w, 0)).length, nPrev = rows.filter(v => inW(v, 2 * w, w)).length;
+  $("week-sec").hidden = !fOk && !vCur && !nCur;
+  const vs = (cur, prev, ok = true) => { const s = el("span"); if (!ok || !prev) { s.textContent = ok && !prev && cur ? "new this week" : "first week on record"; return s; } const d = (cur - prev) / Math.abs(prev); s.className = d >= 0 ? "up" : "dn"; s.textContent = `${d >= 0 ? "▲" : "▼"} ${Math.abs(Math.round(d * 100))}% vs. last week`; return s; };
+  const tile = (label, value, sub) => { const k = kpi(label, value); k.append(sub); return k; };
+  const kp = el("div", "kpis");
+  kp.append(tile("New followers", fOk ? signed(Math.round(fCur)) : "—", vs(fCur, fPrev, fOk && pOk)),
+    tile("Views on your posts", "+" + compact(Math.round(vCur)), vs(vCur, vPrev, vPrev > 0)),
+    tile("Posts", String(nCur), vs(nCur, nPrev, true)));
+  const box = $("week"); box.replaceChildren(kp);
+  const best = rows.filter(v => inW(v, w, 0) && v.ratio != null).sort((a, b) => b.ratio - a.ratio)[0];
+  if (best) { const b = el("button", "wk-best"); b.type = "button"; b.title = "Full stats for this post"; b.append(el("b", best.ratio >= 1 ? "up" : null, `Best new post · ${best.ratio.toFixed(1)}×`), el("span", null, best.title)); b.addEventListener("click", () => openVideoStats(best)); box.append(b); }
+}
+
+// ───────── Confetti when a trophy is unlocked ─────────
+function confetti() {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const cv = el("canvas", "confetti"), ctx = cv.getContext("2d"), dpr = Math.min(2, devicePixelRatio || 1), W = innerWidth, H = innerHeight;
+  cv.width = W * dpr; cv.height = H * dpr; ctx.scale(dpr, dpr);
+  const cs = getComputedStyle(document.documentElement), cols = ["--cy", "--mg", "--s1", "--warn", "--up"].map(k => cs.getPropertyValue(k).trim()).filter(Boolean);
+  const P = Array.from({ length: 140 }, () => ({ x: W / 2 + (Math.random() - .5) * W * .3, y: H * .35, vx: (Math.random() - .5) * 9, vy: -Math.random() * 11 - 4, r: Math.random() * Math.PI, vr: (Math.random() - .5) * .3, w: 6 + Math.random() * 6, h: 3 + Math.random() * 4, c: cols[Math.floor(Math.random() * cols.length)] }));
+  document.body.append(cv); const t0 = performance.now();
+  const tick = t => {
+    const k = (t - t0) / 2600; ctx.clearRect(0, 0, W, H);
+    for (const q of P) { q.vy += .32; q.vx *= .99; q.x += q.vx; q.y += q.vy; q.r += q.vr; ctx.save(); ctx.globalAlpha = Math.max(0, 1 - k * k); ctx.translate(q.x, q.y); ctx.rotate(q.r); ctx.fillStyle = q.c; ctx.fillRect(-q.w / 2, -q.h / 2, q.w, q.h); ctx.restore(); }
+    if (k < 1) requestAnimationFrame(tick); else cv.remove();
+  };
+  requestAnimationFrame(tick);
+}
+
+// ───────── New numbers without a reload: the page fetches itself again and opens the new box with the same key ─────────
+let REFRESHING = false, REFRESHED_AT = 0;
+async function refreshData(force) {
+  if (!KEY || !D || REFRESHING || document.hidden) return;
+  if (!force && (Date.now() - D.generatedAt < 40 * 6e4 || Date.now() - REFRESHED_AT < 5 * 6e4)) return;
+  REFRESHING = true; REFRESHED_AT = Date.now();
+  try {
+    const html = await (await fetch(location.pathname + "?fresh=" + Date.now(), { cache: "no-store" })).text();
+    const m = html.match(/const BOX = (\{[^\n]*?\});/); if (!m) return;
+    const box = JSON.parse(m[1]); if (box.salt !== BOX.salt) return;   // a new password: the next reload asks for it
+    const data = await openBox(KEY, box);
+    if (data.generatedAt > D.generatedAt) { D = data; TZ = data.timezone || TZ; drawAll(); }
+  } catch {} finally { REFRESHING = false; }
+}
+
 // ───────── Since your last visit: what changed while you were away ─────────
 // Each device remembers when it last opened the page. The line stays until the next data update or until you close it.
 let SINCE = null;
@@ -1480,12 +1692,12 @@ function drawFold() {
     if (!d.dataset.wired) { d.dataset.wired = "1"; d.addEventListener("toggle", () => { PREF.fold = { ...(PREF.fold || {}), [d.dataset.fold]: d.open }; savePrefs(); }); }
   }
 }
-function drawHome() { drawMixer(); drawGrowth(); drawTakeoff(); drawGoals(); drawVideos(); drawFold(); }
+function drawHome() { drawMixer(); drawGrowth(); drawWeek(); drawTakeoff(); drawGoals(); drawVideos(); drawFold(); }
 
 function drawGoals() {
-  const goals = (D.goals || []).filter(g => homeChannels().some(c => c.id === g.channel));
-  $("goals-sec").hidden = !goals.length;
-  const box = $("goals"); box.replaceChildren();
+  const goals = (D.goals || []).filter(g => homeChannels().some(c => c.id === g.channel)), mon = monetizeCard();
+  $("goals-sec").hidden = !goals.length && !mon;
+  const box = $("goals"); box.replaceChildren(...(mon ? [mon] : []));
   for (const g of goals) {
     const c = D.channels.find(x => x.id === g.channel), pts = series(c.id), now = pts[pts.length - 1]?.followers ?? 0, pct = Math.min(1, now / g.target);
     const row = el("div", "goal"), top = el("div", "goal-top"), left = el("span");
@@ -1504,6 +1716,7 @@ function drawGoals() {
       else { const perDay = d30 / span, eta = Date.now() + (g.target - now) / perDay * DAY; note = `At the current pace (${signed(Math.round(perDay))}/day over ${span} days): around ${fmtDate(eta, { month: "short", day: "numeric", year: "numeric" })}.`; }
     }
     row.append(top, track, el("div", "goal-note", note));
+    if (now < g.target) row.append(goalSim(c, pts, now, g.target));
     box.append(row);
   }
 }
@@ -2545,6 +2758,7 @@ function drawStatsView() {
   add("peak", "🕓", "Peak hours", `When your ${METRIC[hm][1]} come in, by day and hour`, grid3);
   add("sources", "🧲", "Where followers came from", srcItems.length ? "Top: " + srcItems[0].label : "Which posts brought followers", srcCard);
   add("top", "📼", "Top posts in this range", top.length ? `${top.length} post${top.length === 1 ? "" : "s"} · tap one for its stats` : "No post activity yet", statCard("Top posts in this range", "Gains inside the range, not all-time totals. Tap a post for its stats.", tw));
+  add("compare", "⚖️", "Compare posts", "Up to 3 posts, lined up by hours since posting", compareCard(chs));
   add("platforms", "📊", "Every platform", "Each account side by side, same range", statCard("Every platform", "Same range for each account.", pw));
   add("youtube", "▶️", "YouTube deep stats", "Exact numbers from YouTube Analytics", drawYA(chs));
   box.replaceChildren(filters, scope, kp, grid1, fold);
@@ -2650,7 +2864,7 @@ function openVideoStats(v) {
   const acts = el("div", "row");
   if (D.studio?.url) { const an = el("button", "btn primary", `🔍 ${aiNameText()}'s analysis`); an.type = "button"; an.addEventListener("click", () => { dlg.close(); openAnalysis(row); }); acts.append(an); }
   acts.append(Object.assign(el("a", "btn", "Open the post ↗"), { href: v.url, target: "_blank", rel: "noopener noreferrer" }));
-  body.replaceChildren(head, kp, g1, g2, el("div", "note", "Followers are estimated from which posts were getting views when they arrived" + (yv ? "; the YouTube number is exact." : ". Connect YouTube Analytics (Stats page) for exact numbers.")), acts);
+  body.replaceChildren(head, kp, ageCard({ ...v, channel: c }, vPts.length ? "views" : "likes", color), g1, g2, el("div", "note", "Followers are estimated from which posts were getting views when they arrived" + (yv ? "; the YouTube number is exact." : ". Connect YouTube Analytics (Stats page) for exact numbers.")), acts);
   if (!dlg.open) dlg.showModal();
 }
 $("vs-dlg").addEventListener("click", e => { if (e.target === $("vs-dlg")) $("vs-dlg").close(); });
@@ -3003,6 +3217,7 @@ function drawHud() {
   card.append(head, nx, grid);
   box.replaceChildren(card);
   g.fresh.forEach((t, i) => setTimeout(() => trophyToast(t), 800 + i * 1800));
+  if (g.fresh.length) setTimeout(confetti, 700);
 }
 
 // ───────── Alfred's reactor core: the HUD at the top of Home ─────────
@@ -3153,6 +3368,8 @@ function drawAll() {
   if (location.hash === "#analytics") drawStatsView();
 }
 $("exact").addEventListener("click", () => { PREF.exact = !PREF.exact; savePrefs(); drawAll(); });
+const applyHide = () => { document.documentElement.classList.toggle("hide-nums", !!PREF.hide); $("hide").setAttribute("aria-pressed", String(!!PREF.hide)); };
+$("hide").addEventListener("click", () => { PREF.hide = !PREF.hide; savePrefs(); applyHide(); });
 
 function start(data) {
   D = data; TZ = data.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -3164,6 +3381,8 @@ function start(data) {
   if ("IntersectionObserver" in window) new IntersectionObserver(([e]) => $("core").classList.toggle("asleep", !e.isIntersecting)).observe($("core"));
   if (data.studio?.url) { loadHub(); loadVideos().then(() => { drawCore(); drawHud(); drawCoach(); drawFold(); }); loadAnalyses(); loadChannelAnalysis(); }
   setInterval(drawUpdated, 60000);
+  applyHide();
+  setInterval(refreshData, 60e3); document.addEventListener("visibilitychange", () => refreshData());
 }
 </script>
 </body>
