@@ -653,6 +653,7 @@
   .grade-btn { width: 38px; height: 38px; background: transparent; border-color: transparent; }
   .an-dlg { width: min(760px, calc(100vw - 20px)); max-height: calc(100dvh - 30px); padding: 0; border-radius: 26px; color: var(--text); border: 1px solid rgba(255,255,255,.2);
     background: linear-gradient(160deg, rgba(40,34,90,.92), rgba(10,10,28,.95)); box-shadow: 0 30px 80px rgba(0,0,0,.6), 0 0 60px rgba(94,231,255,.15); }
+  .av-wait { padding: 10px 12px; border-radius: 12px; background: rgba(94,231,255,.08); border: 1px solid rgba(94,231,255,.25); color: var(--text); }
   .an-dlg::backdrop { background: rgba(3,3,12,.6); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
   #an-body, #vs-body { padding: 18px; display: grid; gap: 14px; } .vs-dlg { width: min(980px, calc(100vw - 20px)); }
   #vs-body .an-head a { font-weight: 700; color: var(--text); }
@@ -845,12 +846,13 @@
               <select id="av-tone" aria-label="Tone"><option>Curious and surprising</option><option>Funny</option><option>Dark mystery</option><option>Calm and clear</option><option>Hype, fast</option><option>Scary story</option></select>
             </div>
             <div class="avseg" id="av-look" role="radiogroup" aria-label="Look">
-              <button class="avopt on" data-v="pixel" role="radio"><b>👾 Pixel Pro</b><span>Made in the cloud · your computer can be off</span></button>
-              <button class="avopt" data-v="2d" role="radio"><b>✏️ 2D Pro</b><span>Flat cartoon animation · cloud, computer can be off</span></button>
-              <button class="avopt" data-v="3d" role="radio"><b>🧊 3D Pro · Blender</b><span id="av-gpu">Rendered on your Mac's GPU</span></button>
+              <button class="avopt on" data-v="pixel" role="radio"><b>👾 Pixel Pro</b><span>Rendered in the cloud</span></button>
+              <button class="avopt" data-v="3d" role="radio"><b>🧊 3D Pro · Blender</b><span>Rendered on your Mac's GPU</span></button>
             </div>
             <textarea id="av-notes" rows="2" placeholder="Notes for the script (optional): facts to include, who it's for, ending…" aria-label="Notes"></textarea>
-            <div class="row"><button class="btn grow-0" id="av-own">I'll write it myself</button><div class="note">Step 1 of 3: the AI writes a script you can edit before anything is made.</div><button class="btn primary" id="av-write">✨ Write script</button></div>
+            <div class="row"><button class="btn grow-0" id="av-own">I'll write it myself</button><div class="note">Step 1 of 3: Claude writes a script on your Mac that you can edit before anything is made.</div><button class="btn primary" id="av-write">✨ Write script</button></div>
+            <div class="note" id="av-gpu"></div>
+            <div class="note av-wait" id="av-wait" role="status" hidden></div>
           </div>
           <div class="wiz" id="av-s2" hidden>
             <input type="text" id="av-title" placeholder="Title" aria-label="Title">
@@ -1669,7 +1671,7 @@ async function loadVideos() {
   try { AV.list = (await api("/videos")).videos; } catch (e) { $("av-err").textContent = e.message; AV.list = AV.list || []; }
   drawVideos2();
   clearTimeout(AV.timer);
-  if (AV.list.some(v => v.status === "queued" || v.status === "working")) AV.timer = setTimeout(() => { if (location.hash === "#hub") loadVideos(); }, 20000);
+  if (AV.list.some(v => ["queued", "working", "planning"].includes(v.status))) AV.timer = setTimeout(() => { if (location.hash === "#hub") loadVideos(); }, 20000);
 }
 function videoCard(v) {
   const it = el("div", "item aivid"), th = el("div", "thumb"), info = el("div");
@@ -1701,15 +1703,17 @@ function videoCard(v) {
     row.append(again, del); info.append(row);
   } else {
     const bar = el("div", "bar"), fill = el("span"); fill.style.width = Math.max(3, v.pct || 0) + "%"; bar.append(fill);
-    info.append(el("div", "note", v.status === "queued" ? `In line since ${ago(v.t)}: the cloud checks for new orders every few minutes` : v.step || "Working"), bar);
-    if (v.status === "queued") { const del = el("button", "btn grow-0", "Cancel"); del.addEventListener("click", () => busy(del, null, async () => { await api("/videos/" + v.id, "DELETE"); await loadVideos(); })); const row = el("div", "row"); row.append(del); info.append(row); }
+    const macOn = !!CORE?.gpu?.online;
+    info.append(el("div", "note", v.status === "planning" ? (macOn ? `🧠 ${v.step || "Claude is planning the shots on your Mac"}` : "💤 Waiting for your Mac: Claude plans the shots as soon as it's on")
+      : v.status === "queued" ? `In line since ${ago(v.t)}: ${v.look === "3d" ? "your Mac renders it next" : "the cloud checks for new orders every few minutes"}` : v.step || "Working"), bar);
+    if (v.status === "queued" || v.status === "planning") { const del = el("button", "btn grow-0", "Cancel"); del.addEventListener("click", () => busy(del, null, async () => { await api("/videos/" + v.id, "DELETE"); await loadVideos(); })); const row = el("div", "row"); row.append(del); info.append(row); }
   }
   it.append(th, info);
   return it;
 }
 function drawVideos2() {
   const head = $("av-head"), who = el("div");
-  who.append(el("strong", null, `${aiNameText()}'s video studio`), el("div", "note", "Script first, then 👾 Pixel Pro or ✏️ 2D Pro (cloud, computer can be off) or 🧊 3D Pro (your Mac's GPU). Video + voice, video only or voice only."));
+  who.append(el("strong", null, `${aiNameText()}'s video studio`), el("div", "note", "Claude writes the script and plans the shots on your Mac (your Claude subscription). Then 👾 Pixel Pro renders in the cloud and 🧊 3D Pro on your Mac's GPU."));
   head.replaceChildren(virusAvatar(44), who);
   const list = $("av-list"); list.replaceChildren(...(AV.list || []).map(videoCard));
 }
@@ -1758,27 +1762,52 @@ function avSummary() {
   const w = avWords(), m = AVD.mode;
   for (const b of $("av-look").children) b.classList.toggle("on", b.dataset.v === AVD.look);
   const gpu = typeof CORE !== "undefined" ? CORE.gpu : null, on = !!gpu?.online;
-  $("av-gpu").replaceChildren(el("span", "gpu-pill " + (on ? "on" : "off"), on ? (gpu.busy ? "● GPU RENDERING" : "● GPU ONLINE") : "○ GPU OFFLINE"),
-    document.createTextNode(on ? " starts right away" : " · waits until your Mac is on"));
+  $("av-gpu").replaceChildren(el("span", "gpu-pill " + (on ? "on" : "off"), on ? (gpu.busy ? "● MAC BUSY" : "● MAC ONLINE") : "○ MAC OFFLINE"),
+    document.createTextNode(on ? ` ${gpu.device || "Your Mac"} is ready: Claude writes and plans right away` : " Claude runs on your Mac: turn it on (helper running) and it starts. Rendering then happens in the cloud (3D on the Mac)."));
   for (const b of $("av-mode").children) b.classList.toggle("on", b.dataset.v === m);
   for (const b of $("av-voice").children) { b.classList.toggle("on", b.dataset.v === AVD.voice); b.disabled = m === "video"; }
   const fv = typeof D !== "undefined" && D?.settings?.freeVoice;
   $("av-free-name").textContent = fv ? "Free voice · " + cap(fv) : "Free voice";
   $("av-capt").checked = AVD.captions; $("av-capt").disabled = m === "voice"; $("av-music").checked = AVD.music;
-  $("av-sum").textContent = `${AVD.look === "3d" ? "🧊 3D Pro" : AVD.look === "2d" ? "✏️ 2D Pro" : "👾 Pixel Pro"} · ${AVD.scenes.length} scenes, about ${Math.round(w / 2.5)} s · ${m === "voice" ? "mp3" : "9:16 video"}${m === "video" ? "" : " · " + (AVD.voice === "mark" ? "Mark" : "free voice")}`;
+  $("av-sum").textContent = `${AVD.look === "3d" ? "🧊 3D Pro" : "👾 Pixel Pro"} · ${AVD.scenes.length} scenes, about ${Math.round(w / 2.5)} s · ${m === "voice" ? "mp3" : "9:16 video"}${m === "video" ? "" : " · " + (AVD.voice === "mark" ? "Mark" : "free voice")}`;
   $("av-go").textContent = m === "voice" ? "🎙️ Make the voice" : "🎬 Make the video";
 }
+// Claude runs on the creator's Mac: the app queues a task and checks back until the Mac answers
+async function brainWait(taskId, onTick) {
+  for (let i = 0; ; i++) {
+    const r = await api("/brain/" + taskId);
+    if (r.task.status === "done") return r.task.result;
+    if (r.task.status === "failed") throw new Error(r.task.error || "Claude couldn't do it");
+    onTick?.(r.task, r.mac);
+    await new Promise(res => setTimeout(res, i < 30 ? 4000 : 10000));
+  }
+}
+const brainLine = (t, mac) => !mac ? "💤 Your Mac is off or asleep: Claude writes this as soon as it's on (you can leave this page)"
+  : t.status === "working" ? `🧠 Claude is writing it on your Mac… (${Math.max(1, Math.round((Date.now() - (t.claimedAt || Date.now())) / 1000))} s)` : "🧠 Your Mac picks this up in a few seconds…";
 async function avWrite(btn) {
   const topic = $("av-topic").value.trim(); if (!topic) { $("av-err").textContent = "Write what the video is about."; return; }
   await busy(btn, $("av-err"), async () => {
     const r = await api("/videos/script", "POST", { topic, seconds: AVD.seconds, tone: $("av-tone").value, look: AVD.look, context: [$("av-notes").value.trim(), aiContext().slice(0, 1200)].filter(Boolean).join("\n\n") });
-    Object.assign(AVD, { topic, title: r.title, caption: r.caption, scenes: r.scenes, tone: $("av-tone").value });
-    avStep(2);
+    Object.assign(AVD, { topic, tone: $("av-tone").value, pending: r.task.id }); avSave();
+    await avPending(btn);
   });
+}
+async function avPending(btn) {
+  const id = AVD.pending; if (!id) return;
+  const note = $("av-wait");
+  note.hidden = false;
+  try {
+    const r = await brainWait(id, (t, mac) => { note.textContent = brainLine(t, mac); if (btn) btn.textContent = "Working…"; });
+    if (AVD.pending !== id) return;
+    Object.assign(AVD, { title: r.title, caption: r.caption, scenes: r.scenes, pending: null });
+    note.hidden = true; avStep(2);
+  } catch (e) { if (AVD.pending === id) { AVD.pending = null; avSave(); } note.hidden = true; throw e; }
 }
 $("av-sec").addEventListener("input", e => avSec(e.target.value));
 $("av-sec-presets").addEventListener("click", e => { const c = e.target.closest(".chip"); if (c) avSec(c.dataset.v); });
 $("av-write").addEventListener("click", () => avWrite($("av-write")));
+// A script Claude was still writing when the page closed: keep waiting for it
+if (AVD.pending) setTimeout(() => { if (D?.studio?.url) busy($("av-write"), $("av-err"), () => avPending($("av-write"))); }, 2500);
 $("av-rewrite").addEventListener("click", () => { if (!AVD.scenes.length || confirm("Replace this script with a new one?")) avWrite($("av-rewrite")); });
 $("av-own").addEventListener("click", () => { Object.assign(AVD, { topic: $("av-topic").value.trim(), title: $("av-topic").value.trim(), caption: "", scenes: [{ say: "", image: "" }] }); avStep(2); });
 $("av-add").addEventListener("click", () => { AVD.scenes.push({ say: "", image: "" }); avSave(); drawScenes(); $("av-scenes").lastElementChild?.querySelector("textarea")?.focus(); });
@@ -2457,15 +2486,19 @@ function kitView(k) {
   if (k.tiktok) box.append(sec("TikTok", `${k.tiktok.caption}\n\n${k.tiktok.hashtags || ""}`));
   if (k.instagram) box.append(sec("Instagram", `${k.instagram.caption}\n\n${k.instagram.hashtags || ""}`));
   if (k.facebook) box.append(sec("Facebook", `${k.facebook.caption}\n\n${k.facebook.hashtags || ""}`));
-  box.append(el("div", "note", `Made by ${/claude/i.test(k.model || "") ? "Claude" : "the free AI"} · ${ago(k.t)}`));
+  box.append(el("div", "note", `Made by ${/claude/i.test(k.model || "") ? "Claude on your Mac" : "the free AI"} · ${ago(k.t)}`));
   return box;
 }
 async function openKit(v, it, btn) {
   it.querySelector(".kit-wrap")?.remove();
   const wrap = el("div", "kit-wrap"); it.append(wrap);
   const draw = k => { const again = el("button", "btn grow-0", "↻ New kit"); again.addEventListener("click", () => make(again)); const r = el("div", "row"); r.append(again); wrap.replaceChildren(kitView(k), r); };
-  const make = b => busy(b, null, async () => { const k = (await api(`/videos/${v.id}/kit`, "POST", {})).kit; v.kit = k; draw(k); }).then(() => {}, e => wrap.append(el("div", "err", e.message)));
-  if (v.kit) draw(v.kit); else { wrap.append(el("div", "note", `${aiNameText()} is writing your titles and captions…`)); await make(btn); }
+  const make = b => busy(b, null, async () => {
+    const r = await api(`/videos/${v.id}/kit`, "POST", {}), note = el("div", "note", brainLine(r.task, r.mac)); wrap.append(note);
+    try { const k = (await brainWait(r.task.id, (t, mac) => { note.textContent = brainLine(t, mac); })).kit; v.kit = k; draw(k); }
+    catch (e) { note.remove(); wrap.append(el("div", "err", e.message)); }
+  });
+  if (v.kit) draw(v.kit); else { wrap.append(el("div", "note", "Claude writes your titles and captions on your Mac…")); await make(btn); }
 }
 
 // ───────── Thumbnail maker: the video's first picture + big words, made on this device ─────────
@@ -2542,7 +2575,7 @@ function anPayload(v) {
 function makeFromBet(b) {
   location.hash = "#hub";
   setTimeout(() => {
-    AVD.look = ["3d", "2d"].includes(b.look) ? b.look : "pixel"; AVD.topic = b.title || b.idea;
+    AVD.look = b.look === "3d" ? "3d" : "pixel"; AVD.topic = b.title || b.idea;
     avSec(Math.max(15, Math.min(90, Math.round((+b.seconds || 45) / 5) * 5)));
     $("av-topic").value = b.title ? `${b.title}: ${b.idea || ""}` : b.idea || "";
     $("av-notes").value = [b.hook && `Hook (first line): ${b.hook}`, b.why && `Why it can go viral: ${b.why}`].filter(Boolean).join("\n");
@@ -2553,7 +2586,7 @@ function betCards(bets) {
   const wrap = el("div", "bets");
   for (const b of (bets || []).slice(0, 6)) {
     const c = el("div", "bet"), top = el("div", "bet-top");
-    top.append(el("span", "odds " + (String(b.odds).toLowerCase() === "high" ? "hi" : "md"), (b.odds || "Medium") + " odds"), el("span", "note", `${b.look === "3d" ? "🧊 3D" : b.look === "2d" ? "✏️ 2D" : "👾 Pixel"} · ${b.seconds || 45} s`));
+    top.append(el("span", "odds " + (String(b.odds).toLowerCase() === "high" ? "hi" : "md"), (b.odds || "Medium") + " odds"), el("span", "note", `${b.look === "3d" ? "🧊 3D" : "👾 Pixel"} · ${b.seconds || 45} s`));
     const go = el("button", "btn primary", "🎬 Make this"); go.type = "button"; go.addEventListener("click", () => { $("an-dlg").open && $("an-dlg").close(); makeFromBet(b); });
     c.append(top, el("b", null, b.title || ""));
     if (b.hook) c.append(el("div", "bet-hook", `“${b.hook}”`));
@@ -2599,7 +2632,7 @@ async function openAnalysis(v, force) {
     (a.betterTitles || []).length ? anSection("Better titles (tap to copy)", titles) : null,
     remake ? anSection("Remake it", remake) : null,
     (a.viralBets || []).length ? anSection("🚀 Videos that could go viral next", betCards(a.viralBets)) : null,
-    el("div", "note an-foot", `Analyzed ${ago(a.t)} by Claude · based on views, likes, comments, title, length and timing (no retention data)`),
+    el("div", "note an-foot", `Analyzed ${ago(a.t)} by ${aiNameText()} (free AI) · based on views, likes, comments, title, length and timing${yaVideo(v) ? " and YouTube retention" : ""}`),
     again);
   drawVideos(); drawAutopsy(); drawHud();
 }
@@ -2642,7 +2675,7 @@ async function drawAutopsy(force) {
     kids.push(cols);
     if ((c.viralBets || c.ideas || []).length) kids.push(anSection("🚀 Videos that could go viral", betCards(c.viralBets || c.ideas)));
     if ((c.plan || []).length) kids.push(anSection("Your 7-day plan", bullets(c.plan, "check")));
-    kids.push(el("div", "note", `Channel analysis from ${ago(c.t)} · Claude`));
+    kids.push(el("div", "note", `Channel analysis from ${ago(c.t)} · ${aiNameText()} (free AI)`));
   }
   box.replaceChildren(...kids);
 }
@@ -2671,7 +2704,7 @@ function chanStats() {
     topLikeRate: Math.max(0, ...rows.filter(r => (r.views || 0) >= 1000).map(r => 100 * (r.likes || 0) / r.views)),
     prime: rows.filter(r => r.published && slotScore(PK(r.channel), new Date(r.published).getDay(), new Date(r.published).getHours()) >= 0.8).length,
     platforms: new Set(recent.map(r => PK(r.channel))).size,
-    made: made.length, made3d: made.filter(v => v.look === "3d").length, made2d: made.filter(v => v.look === "2d").length, madePixel: made.filter(v => v.look === "pixel").length,
+    made: made.length, made3d: made.filter(v => v.look === "3d").length, madePixel: made.filter(v => v.look === "pixel").length,
     analyzed: Object.keys(ANALYSES).filter(k => k !== "channel").length
   };
 }
@@ -2698,7 +2731,6 @@ const TROPHIES = [
   ["love", "❤️", "Loved", "8% like rate on a post with 1K+ views", "silver", "topLikeRate", 8],
   ["all4", "🌐", "Everywhere", "Post on all 4 platforms in 30 days", "silver", "platforms", 4],
   ["pix", "👾", "Pixel Pioneer", "Make your first Pixel Pro video", "bronze", "madePixel", 1],
-  ["flat", "✏️", "Flat Out", "Make your first 2D Pro video", "bronze", "made2d", 1],
   ["cube", "🧊", "Third Dimension", "Make your first 3D Pro video", "silver", "made3d", 1],
   ["boss", "🎛️", "Studio Boss", "Make 10 videos in the studio", "gold", "made", 10],
   ["eye", "🔍", "Analyst", "Analyze 5 of your videos", "bronze", "analyzed", 5]

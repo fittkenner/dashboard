@@ -1,7 +1,9 @@
-import Anthropic from "@anthropic-ai/sdk";
 // Studio: the backend of the dashboard's Studio section.
 //   AI chat · video ideas · scripts (write, revise with notes, edit, approve) · title check
-// AI: Claude only (ANTHROPIC_API_KEY secret). Workers AI is used just for pictures and the free voice. Everything is stored in one SQLite-backed Durable Object.
+// AI: Alfred (chat, ideas, analysis, title check) runs on the free Workers AI models. Making videos (script, shot plan,
+// publishing kit) is done by Claude Code on the creator's Mac, with their Claude subscription: the app queues a "brain"
+// task here, the Mac helper (scripts/render.mjs --gpu) takes it, runs Claude and sends the answer back.
+// Everything is stored in one SQLite-backed Durable Object.
 // Every request needs "Authorization: Bearer <STUDIO_TOKEN>"; the token travels inside the encrypted page.
 import { DurableObject } from "cloudflare:workers";
 
@@ -42,7 +44,7 @@ export default {
 
 // ───────── AI ─────────
 // The channel is faceless and 100% animated: every idea must be something the studio can render
-const ANIMATED = `The channel is faceless and fully ANIMATED: every video is made by the studio as 👾 Pixel Pro (pixel art), ✏️ 2D Pro (flat 2D motion graphics) or 🧊 3D Pro (Blender 3D). Never suggest filming real life: no on-camera talking, vlogs, live-action, POV footage, B-roll, props, reactions, interviews or screen recordings. Every idea must be explainable by animating objects and their parts.`;
+const ANIMATED = `The channel is faceless and fully ANIMATED: every video is made by the studio as 👾 Pixel Pro (pixel art) or 🧊 3D Pro (Blender 3D). Never suggest filming real life: no on-camera talking, vlogs, live-action, POV footage, B-roll, props, reactions, interviews or screen recordings. Every idea must be explainable by animating objects and their parts.`;
 const SYSTEM = `You are the creative assistant of a content creator who posts on YouTube, TikTok, Instagram and Facebook.
 You help with video ideas, hooks, titles and scripts, and you read their channel numbers to give concrete advice.
 Be direct and practical. Reply in the language the creator writes in, unless they ask for another one.
@@ -53,40 +55,22 @@ function context(ctx) {
   return "\n\nThe creator's channels right now (from their dashboard):\n" + String(ctx).slice(0, 6000);
 }
 
-// Claude first when the ANTHROPIC_API_KEY secret is set; the free Workers AI models otherwise (or if Claude fails)
-async function askClaude(env, messages, maxTokens) {
-  const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, maxRetries: 1, timeout: 90_000 });
-  const system = messages.filter(m => m.role === "system").map(m => String(m.content)).join("\n\n");
-  const convo = [];
-  for (const m of messages.filter(m => m.role !== "system")) {
-    const role = m.role === "assistant" ? "assistant" : "user", text = String(m.content || "").trim() || "…";
-    if (convo.length && convo[convo.length - 1].role === role) convo[convo.length - 1].content += "\n\n" + text;
-    else convo.push({ role, content: text });
+// Alfred thinks with the free Workers AI models (tried in order; the first one that answers wins)
+const TEXT_MODELS = "@cf/meta/llama-3.3-70b-instruct-fp8-fast,@cf/meta/llama-4-scout-17b-16e-instruct,@cf/meta/llama-3.1-8b-instruct-fast";
+async function ask(env, messages, { maxTokens = 1800, temperature = 0.7 } = {}) {
+  const models = String(env.TEXT_MODELS || TEXT_MODELS).split(",").map(x => x.trim()).filter(Boolean);
+  const msgs = messages.map(m => ({ role: ["system", "assistant"].includes(m.role) ? m.role : "user", content: String(m.content || "").slice(0, 30000) || "…" }));
+  let last;
+  for (const model of models) {
+    try {
+      const r = await env.AI.run(model, { messages: msgs, max_tokens: Math.min(maxTokens, 4096), temperature });
+      const out = r?.response ?? r?.choices?.[0]?.message?.content ?? "";
+      const text = (typeof out === "string" ? out : JSON.stringify(out)).trim();
+      if (text) return { text, model };
+      last = new Error("empty answer");
+    } catch (e) { last = e; }
   }
-  if (!convo.length || convo[0].role !== "user") convo.unshift({ role: "user", content: "Hi" });
-  const model = env.CLAUDE_MODEL || "claude-opus-5-5";
-  const response = await client.beta.messages.create({
-    model, max_tokens: Math.max(8000, maxTokens * 4),            // room for thinking plus the answer
-    betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
-    output_config: { effort: env.CLAUDE_EFFORT || "medium" },
-    ...(system ? { system } : {}), messages: convo
-  });
-  if (response.stop_reason === "refusal") throw new Error("Claude declined this request");
-  const text = response.content.filter(b => b.type === "text").map(b => b.text).join("").trim();
-  if (!text) throw new Error("empty answer from Claude");
-  return { text, model: response.model };
-}
-
-// Alfred thinks only with Claude: without the ANTHROPIC_API_KEY secret, text features say so instead of using another AI
-async function ask(env, messages, { maxTokens = 1800 } = {}) {
-  if (!env.ANTHROPIC_API_KEY) throw new Error("Alfred needs Claude: add the ANTHROPIC_API_KEY secret in GitHub (it connects on the next update).");
-  try { return await askClaude(env, messages, maxTokens); }
-  catch (e) {
-    if (e instanceof Anthropic.AuthenticationError) throw new Error("Claude rejected the API key: check the ANTHROPIC_API_KEY secret.");
-    if (e instanceof Anthropic.RateLimitError) throw new Error("Claude is busy (rate limit). Try again in a minute.");
-    if (e instanceof Anthropic.APIError) throw new Error(`Claude error ${e.status}: ${String(e.message || "").slice(0, 160)}`);
-    throw new Error("Claude: " + String(e?.message || e).slice(0, 200));
-  }
+  throw new Error("The free AI is busy or used up for today. Try again later. (" + String(last?.message || last).slice(0, 120) + ")");
 }
 
 // Channel rules for scripts (Rat Society style)
@@ -121,6 +105,48 @@ Rules: 6-30 objects; pos is the CENTER of the shape (a 1 m tall cylinder standin
 Shot 1 must show the payoff/most surprising thing right away. Something new appears, moves or gets highlighted in EVERY shot. Vary the camera (never the same two shots in a row).
 Use moves for exploded views, lids opening, parts sliding in, liquids rising (scale a tube by moving it). Prefer metal/plastic/glass for realism, glow only for energy, light, heat or signals.
 Colors: dark moody background, the object in believable colors, the accent on the key part. No characters, logos or brand names.`;
+const LOOK_NOTE = { pixel: "pixel art (rendered tiny and scaled up: bold simple shapes, strong color contrast, few small details)", "3d": "3D (Blender, realistic materials and lighting, camera moves around the object)" };
+const lookOf = x => x === "3d" ? "3d" : "pixel";
+const KIT_SPEC = `"kit":{"titles":[{"title":"...","score":0-6,"why":"which of the 6 questions it passes"}],
+ "youtube":{"title":"best title, under 70 chars","description":"2-4 short paragraphs + 'Rat Society: strange facts from a suspicious source.' + 3-5 hashtags starting with #Shorts","tags":"15 comma-separated search tags without #"},
+ "tiktok":{"caption":"hook line + 1-2 sentences + emoji","hashtags":"5 hashtags incl. #learnontiktok"},
+ "instagram":{"caption":"first line is the hook, then 2-3 sentences, end with 'Save this for later 👀'","hashtags":"5 hashtags"},
+ "facebook":{"caption":"hook + 2 sentences + a question to drive comments","hashtags":"3-5 hashtags"},
+ "thumbnail":["3 options of 2-4 BIG words for the cover"]}`;
+const CLAUDE_INTRO = `You are Alfred's video brain for the Rat Society channel (@ratsocietty). Use the rat-society-channel skill and CLAUDE.md if they are available. Don't use tools to change files: just answer.
+${ANIMATED}
+`;
+function scriptPrompt(b) {
+  const seconds = clampSec(b.seconds), words = Math.round(seconds * 2.5), scenes = Math.max(3, Math.min(14, Math.round(seconds / 6)));
+  return `Write a vertical short-video script about: ${String(b.topic).slice(0, 500)}
+Length: about ${seconds} seconds of narration, so about ${words} words in total (count them).
+Split it into ${scenes} scenes (give or take 1). Each scene has one or two spoken sentences and one shot of an animated explainer in ${LOOK_NOTE[lookOf(b.look)]}: the object is built in front of the viewer, part by part.
+${b.tone ? "Tone: " + String(b.tone).slice(0, 200) + "\n" : ""}${b.context ? "Notes from the creator: " + String(b.context).slice(0, 3000) + "\n" : ""}
+${CHANNEL_RULES}`;
+}
+function makePrompt(v) {
+  const has = (v.scenes || []).length > 0, look = lookOf(v.look);
+  return CLAUDE_INTRO + (has ? `The creator approved this script for "${v.title || v.topic}" (one shot per scene, in order). Don't change the words.
+${v.scenes.map((x, i) => `${i + 1}. VOICE: ${x.say}\n   PICTURE: ${x.image}`).join("\n")}
+` : `First write the script.\n${scriptPrompt(v)}\n`) + `
+Look of this video: ${LOOK_NOTE[look]}.
+${SCENE3D_GUIDE}
+
+${TITLE_GUIDE}
+
+Reply with ONE JSON object only, no text around it:
+{${has ? "" : `"title":"best title","caption":"post caption with max 5 on-topic hashtags","scenes":[{"say":"narration","image":"what we SEE in this shot"}],`}
+ "plan":{"palette":{...},"objects":[...],"shots":[one per scene, same order]},
+ ${KIT_SPEC}}
+Give 6 kit titles, sorted best first. Never invent facts that aren't in the script.`;
+}
+function kitPrompt(v) {
+  const script = String(v.script || (v.scenes || []).map(x => x.say).join("\n\n")).slice(0, 6000);
+  return CLAUDE_INTRO + `Video: ${v.title || v.topic}\nScript:\n${script}\n\n${TITLE_GUIDE}
+Make the publishing kit for this vertical short (English only). Reply with ONE JSON object only:
+{${KIT_SPEC}}
+Give 6 titles, sorted best first. Never invent facts that aren't in the script.`;
+}
 const clampSec = x => Math.max(10, Math.min(180, Math.round(+x || 40)));
 const cleanScene = x => ({ say: String(x?.say || "").trim().slice(0, 600), image: String(x?.image || "").trim().slice(0, 600) });
 
@@ -141,6 +167,66 @@ export class Store extends DurableObject {
   async get(k, d) { return (await this.ctx.storage.get(k)) ?? d; }
   async put(k, v) { await this.ctx.storage.put(k, v); }
 
+  // ── Brain tasks: work for Claude Code on the creator's Mac ──
+  async newTask(kind, prompt, extra = {}) {
+    const t = { id: uid(), kind, prompt, status: "queued", tries: 0, t: Date.now(), ...extra };
+    await this.put("brain:" + t.id, t);
+    const ids = await this.get("brain", []), keep = [t.id, ...ids].slice(0, 60);
+    for (const old of ids.slice(59)) await this.ctx.storage.delete("brain:" + old);
+    await this.put("brain", keep);
+    return t;
+  }
+  taskView(t) { return { id: t.id, kind: t.kind, status: t.status, result: t.result, error: t.error, t: t.t, claimedAt: t.claimedAt || null }; }
+  async macOnline() { const g = await this.get("gpu", null); return !!g && Date.now() - g.at < 3 * 60e3; }
+  async patchVideo(id, patch) { const v = await this.get("video:" + id, null); if (v) { Object.assign(v, patch, { updated: Date.now() }); await this.put("video:" + id, v); } return v; }
+  // A new video waits in "planning" until Claude sends its shot plan and publishing kit
+  async planVideo(v) {
+    const task = await this.newTask("make", makePrompt(v), { videoId: v.id });
+    Object.assign(v, { status: "planning", step: "Waiting for Claude on your Mac", pct: 1, plan: undefined, brainId: task.id });
+  }
+  async failTask(t, error) {
+    Object.assign(t, { status: "failed", error }); await this.put("brain:" + t.id, t);
+    if (t.kind === "make" && t.videoId) await this.patchVideo(t.videoId, { status: "failed", step: "Failed", error: "Claude on your Mac: " + error });
+  }
+  // Checks Claude's answer and puts it where it belongs; returns an error message when it's unusable
+  async finishTask(t, j) {
+    if (!j || typeof j !== "object") return "Claude's answer wasn't valid JSON";
+    if (t.kind === "script") {
+      const list = (j.scenes || []).map(cleanScene).filter(x => x.say);
+      if (!list.length) return "the script came back without scenes";
+      t.result = { title: String(j.title || "").slice(0, 200), caption: String(j.caption || "").slice(0, 2200), scenes: list, seconds: t.seconds, model: "Claude" };
+    } else if (t.kind === "kit") {
+      const kit = j.kit || j;
+      if (!kit?.youtube) return "the kit came back empty";
+      const v = await this.patchVideo(t.videoId, { kit: { ...kit, model: "Claude", t: Date.now() } });
+      t.result = { kit: v?.kit || null };
+    } else if (t.kind === "make") {
+      const v = await this.get("video:" + t.videoId, null);
+      if (!v) { t.result = {}; }
+      else {
+        if (!(v.scenes || []).length) {
+          const list = (j.scenes || []).map(cleanScene).filter(x => x.say);
+          if (!list.length) return "the script came back without scenes";
+          Object.assign(v, { scenes: list, title: v.title || String(j.title || v.topic).slice(0, 200), caption: v.caption || String(j.caption || "").slice(0, 2200) });
+        }
+        const plan = j.plan;
+        if (v.mode !== "voice") {
+          if (!plan || !Array.isArray(plan.objects) || !plan.objects.length || !Array.isArray(plan.shots)) return "the shot plan came back empty";
+          plan.shots = v.scenes.map((_, i) => plan.shots[i] || {});
+          v.plan = plan;
+        }
+        if (j.kit?.youtube) v.kit = { ...j.kit, model: "Claude", t: Date.now() };
+        // Cancelled while Claude was working: nothing to queue
+        if (v.status === "planning") Object.assign(v, { status: "queued", step: "In line", pct: 2, updated: Date.now() });
+        await this.put("video:" + v.id, v);
+        t.result = { videoId: v.id };
+      }
+    }
+    Object.assign(t, { status: "done", done: Date.now(), prompt: "" });
+    await this.put("brain:" + t.id, t);
+    return null;
+  }
+
   // What the AI does when a project enters a stage (or when you ask it to redo it)
   async stageWork(pr, body, redo) {
     const stage = STAGES[pr.stage], sys = { role: "system", content: SYSTEM + context(body.context) };
@@ -151,7 +237,7 @@ export class Store extends DurableObject {
       pr.scriptId = sc.id;
     }
     if (stage === "record" && (!pr.shotList || redo)) {
-      pr.shotList = (await ask(this.env, [sys, { role: "user", content: `${about}\n\nScript:\n${text}\n\nMake an animation shot list in Markdown for the studio (pixel art, 2D or 3D, no filming): each shot with what appears, moves or gets highlighted, the camera move and any on-screen text. Write it in ${pr.language}.` }])).text;
+      pr.shotList = (await ask(this.env, [sys, { role: "user", content: `${about}\n\nScript:\n${text}\n\nMake an animation shot list in Markdown for the studio (pixel art or 3D, no filming): each shot with what appears, moves or gets highlighted, the camera move and any on-screen text. Write it in ${pr.language}.` }])).text;
     }
     if (stage === "edit" && (!pr.editPlan || redo)) {
       pr.editPlan = (await ask(this.env, [sys, { role: "user", content: `${about}\n\nScript:\n${text}\n\nWrite an editing plan in Markdown: the shot order with rough timings, the animation beats, on-screen text, music/sound effects, the pacing for the first 3 seconds, and the export settings for ${pr.platform}. Write it in ${pr.language}.` }])).text;
@@ -229,8 +315,8 @@ Add at the end 3 title options and a thumbnail idea.` }
           { role: "user", content: `Give me ${n} new video ideas${topic ? ` about: ${topic}` : " based on what is working on my channels"}.
 ${body.language ? "Write them in " + body.language + "." : ""}
 Avoid these, I already have them: ${ideas.slice(0, 30).map(i => i.title).join(" | ") || "none"}.
-Every idea must be an animated video (pixel art, 2D or 3D), never filmed.
-Answer ONLY with a JSON array: [{"title": "...", "hook": "first 3 seconds", "why": "why it should work", "look": "pixel|2d|3d", "platform": "youtube|tiktok|instagram|facebook|any"}]` }
+Every idea must be an animated video (pixel art or 3D), never filmed.
+Answer ONLY with a JSON array: [{"title": "...", "hook": "first 3 seconds", "why": "why it should work", "look": "pixel|3d", "platform": "youtube|tiktok|instagram|facebook|any"}]` }
         ], { temperature: 0.9 });
         const list = parseJSON(a.text);
         if (!Array.isArray(list)) return json({ error: "The AI answered in an unexpected format, try again." }, 502);
@@ -291,30 +377,17 @@ Answer ONLY with a JSON array: [{"title": "...", "hook": "first 3 seconds", "why
       // ───────── AI videos: you order, the cloud runner (GitHub Actions) makes them ─────────
       if (p === "/videos" && m === "GET") {
         const ids = await this.get("videos", []), all = await this.ctx.storage.get(ids.map(id => "video:" + id));
-        return json({ videos: ids.map(id => all.get("video:" + id)).filter(Boolean) });
+        return json({ videos: ids.map(id => all.get("video:" + id)).filter(Boolean).map(({ plan, ...v }) => v) });
       }
       if (p === "/videos/script" && m === "POST") {
-        // Step 1 of the Video Hub: a script the creator can read and edit before ordering
+        // Step 1 of the Video Hub: Claude (on the creator's Mac) writes a script they can read and edit before ordering
         const topic = String(body.topic || "").trim().slice(0, 500);
         if (!topic) return json({ error: "tell it what the video is about" }, 400);
-        const seconds = clampSec(body.seconds), words = Math.round(seconds * 2.5);
-        const scenes = Math.max(3, Math.min(14, Math.round(seconds / 6)));
-        const prompt = `Write a vertical short-video script about: ${topic}
-Length: about ${seconds} seconds of narration, so about ${words} words in total (count them).
-Split it into ${scenes} scenes (give or take 1). Each scene has one or two spoken sentences and one shot of an animated explainer (built from code, ${body.look === "3d" ? "3D" : body.look === "2d" ? "flat 2D motion graphics" : "pixel art"}): the object is built in front of the viewer, part by part.
-${body.tone ? "Tone: " + String(body.tone).slice(0, 200) + "\n" : ""}${body.context ? "Notes from the creator: " + String(body.context).slice(0, 3000) + "\n" : ""}
-${CHANNEL_RULES}
-
-Reply with JSON only, in English:
+        const b = { topic, seconds: clampSec(body.seconds), look: lookOf(body.look), tone: String(body.tone || "").slice(0, 200), context: String(body.context || "").slice(0, 3000) };
+        const task = await this.newTask("script", CLAUDE_INTRO + scriptPrompt(b) + `\n\nReply with ONE JSON object only, in English:
 {"title":"best of 6 titles scored with the title guide","caption":"post caption with max 5 on-topic hashtags","scenes":[{"say":"narration","image":"what we SEE in this shot: which part appears, moves or gets highlighted, and how the camera moves"}]}
-${TITLE_GUIDE}`;
-        try {
-          const a = await ask(this.env, [{ role: "system", content: "You write scripts for faceless educational shorts. You answer with valid JSON only." }, { role: "user", content: prompt }], { maxTokens: 3000, temperature: 0.8 });
-          const j = parseJSON(a.text);
-          const list = (j?.scenes || []).map(cleanScene).filter(x => x.say);
-          if (!list.length) return json({ error: "The AI did not return a script. Try again." }, 502);
-          return json({ title: String(j.title || topic).slice(0, 200), caption: String(j.caption || "").slice(0, 2200), scenes: list, seconds, model: a.model });
-        } catch (e) { return json({ error: String(e.message || e) }, 502); }
+${TITLE_GUIDE}`, { seconds: b.seconds });
+        return json({ task: this.taskView(task), mac: await this.macOnline() });
       }
       if (p === "/videos" && m === "POST") {
         const scenes = Array.isArray(body.scenes) ? body.scenes.slice(0, 30).map(cleanScene).filter(x => x.say || x.image) : [];
@@ -323,8 +396,9 @@ ${TITLE_GUIDE}`;
         const mode = ["video+voice", "video", "voice"].includes(body.mode) ? body.mode : "video+voice";
         const v = { id: uid(), topic, language: body.language || "English", length: body.length || "", seconds: clampSec(body.seconds), style: String(body.style || "").slice(0, 300),
           tone: String(body.tone || "").slice(0, 200), context: String(body.context || "").slice(0, 4000), mode, voice: body.voice === "free" ? "free" : "mark",
-          captions: body.captions !== false, music: !!body.music, look: ["3d", "2d"].includes(body.look) ? body.look : "pixel", title: body.title ? String(body.title).slice(0, 200) : undefined, caption: body.caption ? String(body.caption).slice(0, 2200) : undefined,
+          captions: body.captions !== false, music: !!body.music, look: lookOf(body.look), title: body.title ? String(body.title).slice(0, 200) : undefined, caption: body.caption ? String(body.caption).slice(0, 2200) : undefined,
           scenes: scenes.length ? scenes : undefined, status: "queued", step: "In line", pct: 0, t: Date.now(), updated: Date.now() };
+        if (mode !== "voice" || !scenes.length) await this.planVideo(v);
         await this.put("video:" + v.id, v);
         await this.put("videos", [v.id, ...(await this.get("videos", []))].slice(0, 100));
         return json({ video: v });
@@ -334,24 +408,9 @@ ${TITLE_GUIDE}`;
         const key = "video:" + mm[1], v = await this.get(key, null);
         if (!v) return json({ error: "not found" }, 404);
         if (mm[2] === "kit" && m === "POST") {
-          // Everything to publish it: scored titles, per-platform texts, thumbnail words
-          const script = String(v.script || (v.scenes || []).map(x => x.say).join("\n\n")).slice(0, 6000);
-          const prompt = `Video: ${v.title || v.topic}\nScript:\n${script}\n\n${TITLE_GUIDE}
-Make the publishing kit for this vertical short (English only). Reply with JSON only:
-{"titles":[{"title":"...","score":0-6,"why":"which of the 6 questions it passes"}],
- "youtube":{"title":"best title, under 70 chars","description":"2-4 short paragraphs + 'Rat Society: strange facts from a suspicious source.' + 3-5 hashtags starting with #Shorts","tags":"15 comma-separated search tags without #"},
- "tiktok":{"caption":"hook line + 1-2 sentences + emoji","hashtags":"5 hashtags incl. #learnontiktok"},
- "instagram":{"caption":"first line is the hook, then 2-3 sentences, end with 'Save this for later 👀'","hashtags":"5 hashtags"},
- "facebook":{"caption":"hook + 2 sentences + a question to drive comments","hashtags":"3-5 hashtags"},
- "thumbnail":["3 options of 2-4 BIG words for the cover"]}
-Give 6 titles, sorted best first. Never invent facts that aren't in the script.`;
-          try {
-            const a = await ask(this.env, [{ role: "system", content: "You are an expert YouTube Shorts / TikTok packager. You answer with valid JSON only." }, { role: "user", content: prompt }], { maxTokens: 2500, temperature: 0.8 });
-            const kit = parseJSON(a.text);
-            if (!kit?.youtube) return json({ error: "The AI didn't return a kit. Try again." }, 502);
-            v.kit = { ...kit, model: a.model, t: Date.now() }; await this.put(key, v);
-            return json({ kit: v.kit });
-          } catch (e) { return json({ error: String(e.message || e) }, 502); }
+          // Everything to publish it (scored titles, per-platform texts, thumbnail words), written by Claude on the Mac
+          const task = await this.newTask("kit", kitPrompt(v), { videoId: v.id });
+          return json({ task: this.taskView(task), mac: await this.macOnline() });
         }
         if (mm[2] === "file" || mm[2] === "thumb") {
           const n = mm[2] === "file" ? v.parts : v.thumbParts, prefix = `vbin:${v.id}:${mm[2]}:`;
@@ -361,10 +420,47 @@ Give 6 titles, sorted best first. Never invent facts that aren't in the script.`
           const ext = mm[2] === "thumb" ? "jpg" : v.fileType === "mp3" ? "mp3" : "mp4";
           return new Response(stream, { headers: { "content-type": { jpg: "image/jpeg", mp3: "audio/mpeg", mp4: "video/mp4" }[ext], "content-disposition": `inline; filename="${v.id}.${ext}"` } });
         }
-        if (mm[2] === "retry" && m === "POST") { Object.assign(v, { status: "queued", step: "In line", pct: 0, error: null, claimedAt: null, updated: Date.now() }); await this.put(key, v); return json({ video: v }); }
+        if (mm[2] === "retry" && m === "POST") {
+          Object.assign(v, { status: "queued", step: "In line", pct: 0, error: null, claimedAt: null, updated: Date.now() });
+          if (!v.plan && (v.mode !== "voice" || !(v.scenes || []).length)) await this.planVideo(v);
+          await this.put(key, v); return json({ video: v });
+        }
         if (m === "GET") return json({ video: v });
         if (m === "DELETE") { await this.dropFiles(v); await this.ctx.storage.delete(key); await this.put("videos", (await this.get("videos", [])).filter(id => id !== v.id)); return json({ ok: true }); }
         return json({ error: "not found" }, 404);
+      }
+
+      // ───────── Claude on the Mac ("brain" tasks): the app queues, the Mac helper answers ─────────
+      mm = p.match(/^\/brain\/([\w-]+)$/);
+      if (mm && m === "GET") {
+        const t = await this.get("brain:" + mm[1], null);
+        return t ? json({ task: this.taskView(t), mac: await this.macOnline() }) : json({ error: "not found" }, 404);
+      }
+      if (p === "/brain/next" && m === "POST") {
+        const g = await this.get("gpu", {});
+        await this.put("gpu", { ...g, at: Date.now(), device: String(body.device || g.device || "").slice(0, 80), claude: true });
+        const ids = await this.get("brain", []), all = await this.ctx.storage.get(ids.map(id => "brain:" + id));
+        const list = ids.map(id => all.get("brain:" + id)).filter(Boolean).reverse();
+        const t = list.find(x => x.status === "queued") || list.find(x => x.status === "working" && Date.now() - x.claimedAt > 15 * 60e3);
+        if (!t) return json({ task: null });
+        if (++t.tries > 3) { await this.failTask(t, "Claude didn't finish after 3 tries"); return json({ task: null }); }
+        Object.assign(t, { status: "working", claimedAt: Date.now() }); await this.put("brain:" + t.id, t);
+        if (t.videoId && t.kind === "make") await this.patchVideo(t.videoId, { step: "Claude is planning the shots on your Mac", pct: 4 });
+        return json({ task: { id: t.id, kind: t.kind, prompt: t.prompt } });
+      }
+      mm = p.match(/^\/brain\/([\w-]+)\/(done|fail)$/);
+      if (mm && m === "POST") {
+        const t = await this.get("brain:" + mm[1], null);
+        if (!t) return json({ error: "not found" }, 404);
+        if (mm[2] === "fail") { await this.failTask(t, String(body.error || "failed").slice(0, 400)); return json({ ok: true }); }
+        const err = await this.finishTask(t, parseJSON(String(body.text || "")));
+        if (err) {
+          // A bad answer goes back in line (up to 3 tries in total)
+          if (t.tries < 3) { Object.assign(t, { status: "queued", claimedAt: 0, note: err }); await this.put("brain:" + t.id, t); }
+          else await this.failTask(t, err);
+          return json({ ok: false, error: err });
+        }
+        return json({ ok: true });
       }
 
       // The runner's side: take the next order, report progress, upload the result
@@ -447,8 +543,8 @@ Be specific and honest, never generic. Reply with JSON only:
  "fix":["3-5 specific changes for next time (animation, script, title, timing: never 'film it')"],
  "betterTitles":["3 rewritten titles that pass the title guide"],
  "remake":{"title":"...","hook":"first line, 9-10 words","idea":"one sentence: the remake that could actually go viral"},
- "viralBets":[{"title":"...","hook":"first line, 9-10 words","idea":"one or two sentences: what the video shows","why":"why it can go viral: which viral(s) above it borrows from and which topic-filter questions it passes","seconds":15-60,"look":"pixel|2d|3d","odds":"High|Medium"}]}
-${ANIMATED} Pick the look that explains it best: 3d for machines and parts inside objects, 2d for diagrams, maps, flows and comparisons, pixel for quick, playful or game-like stories.
+ "viralBets":[{"title":"...","hook":"first line, 9-10 words","idea":"one or two sentences: what the video shows","why":"why it can go viral: which viral(s) above it borrows from and which topic-filter questions it passes","seconds":15-60,"look":"pixel|3d","odds":"High|Medium"}]}
+${ANIMATED} Pick the look that explains it best: 3d for machines and parts inside objects, pixel for diagrams, quick, playful or game-like stories.
 Give 3 viralBets: NEW videos (not remakes) built on what is working in the niche right now, each passing the topic filter. Never copy a viral: borrow the shape, change the object or the part.`;
         try {
           const a = await ask(this.env, [{ role: "system", content: "You are a senior YouTube Shorts / TikTok strategist who has studied thousands of viral explainer shorts. You answer with valid JSON only." }, { role: "user", content: prompt }], { maxTokens: 3500 });
@@ -477,9 +573,9 @@ ${TITLE_GUIDE}
 Reply with JSON only:
 {"verdict":"one punchy sentence","patterns":["what my best posts share"],"problems":["what keeps my posts from going viral, most important first"],
  "viralFormula":["what the niche virals share (topics, title shapes, length)"],"plan":["7-day plan: specific actions, one per line"],
- "viralBets":[{"title":"...","hook":"first line, 9-10 words","idea":"one or two sentences: what the video shows","why":"which viral(s) it borrows from and why it can take off","seconds":15-60,"look":"pixel|2d|3d","odds":"High|Medium"}],
+ "viralBets":[{"title":"...","hook":"first line, 9-10 words","idea":"one or two sentences: what the video shows","why":"which viral(s) it borrows from and why it can take off","seconds":15-60,"look":"pixel|3d","odds":"High|Medium"}],
  "avoid":["topics, title shapes or habits to stop"]}
-${ANIMATED} Pick the look that explains it best: 3d for machines and parts inside objects, 2d for diagrams, maps, flows and comparisons, pixel for quick, playful or game-like stories.
+${ANIMATED} Pick the look that explains it best: 3d for machines and parts inside objects, pixel for diagrams, quick, playful or game-like stories.
 Give 6 viralBets, best odds first: original videos built on the viral formula, each passing the topic filter (people hold it or see it often, a visible part people wondered about, it tricks you / plays with your money / disproves what you did, something visible happens in the first 3 seconds). Never copy a viral: borrow its shape, change the object or the part.`;
         try {
           const a = await ask(this.env, [{ role: "system", content: "You are a senior YouTube Shorts / TikTok strategist. You answer with valid JSON only." }, { role: "user", content: prompt }], { maxTokens: 4000 });
