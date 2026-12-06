@@ -421,7 +421,7 @@
   @keyframes shimmer { 50% { background-position: 100% 0; } }
 
   /* Alfred's headset lights + eyes that follow you */
-  .phantom .ph-bar { transform-box: fill-box; transform-origin: bottom; animation: eq 1.1s ease-in-out infinite; }
+  .phantom .ph-bar { transform-origin: 0 51px; animation: eq 1.1s ease-in-out infinite; }   /* all bars end at y=51: a fixed origin (not fill-box) avoids a layout on every frame */
   .phantom .ph-bar.b2 { animation-delay: .18s; } .phantom .ph-bar.b3 { animation-delay: .36s; }
   @keyframes eq { 50% { transform: scaleY(.45); opacity: .6; } }
   .phantom .ph-mic { animation: mic 2.4s ease-in-out infinite; }
@@ -582,8 +582,13 @@
   .core-say { grid-column: 1 / -1; text-align: center; font: 500 15px/1.5 var(--mono); color: #dff8ff; min-height: 1.5em; text-shadow: 0 0 12px rgba(94,231,255,.5); }
   .core-say::after { content: "▍"; color: var(--cy); animation: blink 1s steps(1) infinite; }
   .wave { grid-column: 1 / -1; display: flex; justify-content: center; align-items: center; gap: 3px; height: 26px; }
-  .wave i { width: 3px; border-radius: 3px; background: linear-gradient(var(--cy), var(--vi)); height: 20%; animation: wv 1.2s ease-in-out infinite; animation-delay: calc(var(--k) * -73ms); box-shadow: 0 0 6px rgba(94,231,255,.6); }
-  @keyframes wv { 50% { height: calc(25% + var(--h) * 75%); } }
+  .wave i { width: 3px; border-radius: 3px; background: linear-gradient(var(--cy), var(--vi)); height: calc(25% + var(--h) * 75%); transform: scaleY(.3); animation: wv 1.2s ease-in-out infinite; animation-delay: calc(var(--k) * -73ms); box-shadow: 0 0 6px rgba(94,231,255,.6); }
+  /* Each bar keeps its own height and only scales: animating height (or keyframes with var()) runs on the main thread every frame and made scrolling stutter */
+  @keyframes wv { 50% { transform: scaleY(1); } }
+  /* The reactor rests while it is off screen (its rings, wave and glow repaint on every frame) */
+  #core.asleep *, #core.asleep *::before, #core.asleep *::after { animation-play-state: paused !important; }
+  /* Alfred's little SVG faces re-lay out on every frame: they hold still while the page scrolls */
+  html.scrolling .phantom * { animation-play-state: paused !important; }
   @media (max-width: 760px) { #core { grid-template-columns: 1fr 1fr; } .core-ring { grid-column: 1 / -1; grid-row: 1; width: min(300px, 82vw); justify-self: center; }
     .readout::before { display: none; } }
   @media (prefers-reduced-motion: reduce) { .core-ring .r, .core-sweep, .core-orb, .wave i, .prism, .card::after, .item::after, .tr::after { animation: none !important; } }
@@ -3055,6 +3060,8 @@ function start(data) {
   $("emblem").replaceChildren(virusAvatar(40));
   $("booting").hidden = true; $("lock").hidden = true; $("app").hidden = false;
   drawAll(); aiName(); route();
+  let scrollT; addEventListener("scroll", () => { document.documentElement.classList.add("scrolling"); clearTimeout(scrollT); scrollT = setTimeout(() => document.documentElement.classList.remove("scrolling"), 250); }, { passive: true });
+  if ("IntersectionObserver" in window) new IntersectionObserver(([e]) => $("core").classList.toggle("asleep", !e.isIntersecting)).observe($("core"));
   if (data.studio?.url) { loadHub(); loadVideos().then(() => { drawCore(); drawHud(); drawCoach(); drawFold(); }); loadAnalyses(); loadChannelAnalysis(); }
   setInterval(drawUpdated, 60000);
 }
