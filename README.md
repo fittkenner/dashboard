@@ -105,6 +105,8 @@ plans the shots; Mark (ElevenLabs) or your own recording is the voice.
   runs it in a sandbox (Node's permission model: it can't write files or start programs, and it gets no secrets), and ffmpeg blows it up 4×
   without smoothing, so every pixel stays a sharp square. Before handing it in, the Mac runs the program once; if it crashes, Claude gets the error and fixes it.
 - **🧊 3D** is a Blender scene Claude plans from simple shapes, rendered on your Mac's GPU.
+- **Skills always up to date**: the *Sync pixelfx* workflow brings pixelfx's changes into `vendor/pixelfx` every 6 hours (only if the tests pass),
+  and the Mac helper pulls `~/alfreds-brain` every 10 minutes, where estudio-definitivo and pixelfx are synced from GitHub too.
 
 **Two lanes**
 

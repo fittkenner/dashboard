@@ -413,11 +413,26 @@ function helperOutdated() {
     return false;
   } catch (e) { return e.status === 1; }   // 1 = scripts/ differs; anything else (no git, offline) = keep going
 }
+// Alfred's brain (CLAUDE.md and the skills, with estudio-definitivo and pixelfx synced from GitHub every 6 hours) is
+// pulled every 10 minutes, so Claude always works with the latest version of every skill
+let brainPull = 0;
+function pullBrain() {
+  const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+  if (Date.now() - brainPull < 10 * 60e3 || path.resolve(BRAIN_DIR) === repo || !existsSync(path.join(BRAIN_DIR, ".git"))) return;
+  brainPull = Date.now();
+  try {
+    const before = execFileSync("git", ["rev-parse", "HEAD"], { cwd: BRAIN_DIR, timeout: 10e3, encoding: "utf8" }).trim();
+    execFileSync("git", ["pull", "-q", "--ff-only"], { cwd: BRAIN_DIR, timeout: 120e3, stdio: "ignore" });
+    const after = execFileSync("git", ["rev-parse", "HEAD"], { cwd: BRAIN_DIR, timeout: 10e3, encoding: "utf8" }).trim();
+    if (before !== after) console.log(`Alfred's brain updated (skills and rules from GitHub, ${after.slice(0, 7)})`);
+  } catch { /* offline or local changes there: keep the version it has */ }
+}
 // --gpu: keep running on your computer: Claude tasks first, then 3D orders (checks every 20 s; the app shows it as online)
 if (GPU) console.log(`Helper on (${hostname()}): Claude Code for scripts and shot plans (in ${BRAIN_DIR}), Blender for 3D and Pixel. Keep this Mac awake and plugged in.`);
 let made = 0;
 for (let i = 0; GPU || i < MAX_JOBS; i++) {
   let job;
+  if (GPU) pullBrain();
   if (GPU && await brainTurn()) { i--; continue; }
   try { ({ job } = await api("/jobs/next", { method: "POST", body: GPU ? { look: "3d", any: true, device: hostname() } : {} })); }
   catch (e) { if (!GPU) throw e; console.log(`Studio unreachable (${String(e.message).slice(0, 80)}), retrying…`); }

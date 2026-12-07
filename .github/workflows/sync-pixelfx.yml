@@ -1,0 +1,45 @@
+name: Sync pixelfx
+
+# Every 6 hours, brings vendor/pixelfx (github.com/patch-gg/pixelfx, MIT) up to date and the effect list Claude sees,
+# runs the tests, and commits only if they pass. The next "Update dashboard" run deploys the Studio with it.
+on:
+  schedule:
+    - cron: "41 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-pixelfx
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Bring pixelfx up to date
+        run: scripts/pixel/sync.sh
+      - name: Anything new?
+        id: diff
+        run: |
+          git add -A vendor/pixelfx worker/src/pixelfx-catalog.js
+          if git diff --cached --quiet; then echo "Already up to date."; echo "changed=0" >> "$GITHUB_OUTPUT"; else echo "changed=1" >> "$GITHUB_OUTPUT"; fi
+      - name: Install ffmpeg
+        if: steps.diff.outputs.changed == '1'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+      - name: Tests (nothing is committed if they fail)
+        if: steps.diff.outputs.changed == '1'
+        run: npm test
+      - name: Commit
+        if: steps.diff.outputs.changed == '1'
+        run: |
+          git -c user.name="github-actions[bot]" -c user.email="41898099+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "pixelfx from upstream ($(cut -c1-7 vendor/pixelfx/UPSTREAM))"
+          for i in 1 2 3 4; do git pull -q --rebase && git push -q && exit 0; sleep $((i * 5)); done
+          exit 1
