@@ -141,6 +141,10 @@ Each order shows its state: *Waiting for your Mac*, *Claude planning*, *Ready to
   notes reach Claude in the program's 360×640 pixels) and keeps a small photo; approve the first 3 seconds, turn the
   quality check into notes, reopen done notes and **Send to Claude** (Script notes ask first: they redo those voice lines).
   Videos made before the frame strip existed get theirs from the Mac helper while it's idle.
+- **3D frames are kept**: every frame your Mac draws is saved under a fingerprint of what the camera sees (each visible
+  part, the camera, lights, colors, size and quality). When a video is made again (a fix with notes, a retry), every frame
+  that looks the same is copied instead of drawn, so only the scenes that changed take GPU time. Kept in
+  `~/.cache/rat-society/frame-cache` for 21 days, up to 8 GB (`FRAME_CACHE_GB` to change it).
 - **Resume**: if the Mac sleeps or restarts mid-render, it takes its order back and goes on from the frames it kept (`~/.cache/rat-society/frames`, cleaned after 3 days).
 - **Watch** streams from a link that expires after 6 hours, so it starts at once and jumps to any second.
 - **📦 Package**: one ZIP with the MP4, the approved cover (1080×1920 and 1280×720), `captions.srt`, `texts.txt` (title,

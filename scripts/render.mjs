@@ -299,6 +299,25 @@ function blenderCmd() {
   return [bin, ["-b", "--factory-startup", "-P", SCENE3D, "--"]];
 }
 const FRAMES_DIR = GPU ? path.join(homedir(), ".cache", "rat-society", "frames") : null;
+// Every 3D frame drawn on the Mac, under its fingerprint: a new version reuses the frames that didn't change
+const FRAME_CACHE = GPU ? path.join(homedir(), ".cache", "rat-society", "frame-cache") : null;
+const CACHE_DAYS = 21, CACHE_GB = +process.env.FRAME_CACHE_GB || 8;
+let cacheTrim = 0;
+function trimFrameCache() {
+  if (!FRAME_CACHE || !existsSync(FRAME_CACHE) || Date.now() - cacheTrim < 3600e3) return;
+  cacheTrim = Date.now();
+  try {
+    const files = [];
+    for (const d of readdirSync(FRAME_CACHE)) for (const n of readdirSync(path.join(FRAME_CACHE, d))) { const f = path.join(FRAME_CACHE, d, n), st = statSync(f); files.push({ f, t: st.mtimeMs, size: st.size }); }
+    files.sort((a, b) => a.t - b.t);
+    let total = files.reduce((a, x) => a + x.size, 0), gone = 0;
+    for (const x of files) {
+      if (Date.now() - x.t < CACHE_DAYS * 864e5 && total < CACHE_GB * 1073741824) break;
+      rmSync(x.f, { force: true }); total -= x.size; gone++;
+    }
+    if (gone) console.log(`  frame cache: ${gone} old frames removed (${(total / 1073741824).toFixed(1)} GB kept)`);
+  } catch {}
+}
 let done = [];   // frame folders of the video being made: deleted once it's uploaded
 function cleanFrames() {
   if (!FRAMES_DIR || !existsSync(FRAMES_DIR)) return;
@@ -334,9 +353,13 @@ async function visuals(job, script, dir, step, draft = false) {
   const [bin, pre] = blenderCmd();
   let gpuName = "";
   await new Promise((resolve, reject) => {
-    const p = spawn(bin, [...pre, planFile, frames], { stdio: ["ignore", "pipe", "pipe"] });
+    const p = spawn(bin, [...pre, planFile, frames, ...(FRAME_CACHE ? [`--cache=${FRAME_CACHE}`] : [])], { stdio: ["ignore", "pipe", "pipe"] });
     let tail = "";
-    const keep = d => { tail = (tail + d).slice(-3000); const m = String(d).match(/GPU: (.+)/); if (m) gpuName = m[1].trim(); };
+    const keep = d => {
+      tail = (tail + d).slice(-3000); const m = String(d).match(/GPU: (.+)/); if (m) gpuName = m[1].trim();
+      const r = String(d).match(/REUSED: (\d+) of (\d+)/);
+      if (r && +r[1]) { had += +r[1]; console.log(`  ${job.id}: ${r[1]} of ${r[2]} frames reused from earlier renders (not drawn again)`); }
+    };
     p.stdout.on("data", keep); p.stderr.on("data", keep);
     // Time left = the frames still to draw at the speed measured so far, plus putting it together and uploading
     const t0 = Date.now();
@@ -574,7 +597,7 @@ for (let i = 0; GPU || i < MAX_JOBS; i++) {
   if (GPU && await brainTurn()) { i--; continue; }
   try { ({ job } = await api("/jobs/next", { method: "POST", body: GPU ? { look: "3d", any: true, device: hostname(), phases: true } : { phases: true } })); }
   catch (e) { if (!GPU) throw e; console.log(`Studio unreachable (${String(e.message).slice(0, 80)}), retrying…`); }
-  if (!job) { if (GPU) { await backfillStrips(); await backfillTakes(); if (helperOutdated()) { console.log("New helper code on GitHub: restarting to load it."); process.exit(0); } await new Promise(r => setTimeout(r, 20000)); continue; } break; }
+  if (!job) { if (GPU) { trimFrameCache(); await backfillStrips(); await backfillTakes(); if (helperOutdated()) { console.log("New helper code on GitHub: restarting to load it."); process.exit(0); } await new Promise(r => setTimeout(r, 20000)); continue; } break; }
   console.log(`Order ${job.id}`);
   try { await make(job); made++; }
   catch (e) {

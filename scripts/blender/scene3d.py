@@ -1,11 +1,14 @@
 """Builds and renders a 3D explainer short in Blender from a JSON plan (no code from the AI is ever run).
 
-On your computer (GPU):  blender -b --factory-startup -P scene3d.py -- plan.json out_dir [--preview] [--cpu]
+On your computer (GPU):  blender -b --factory-startup -P scene3d.py -- plan.json out_dir [--preview] [--cpu] [--cache=DIR]
 As a Python module:      python scene3d.py plan.json out_dir [--preview] [--cpu]      (pip install bpy)
 --preview renders one still per shot, to check the look quickly.
 plan.json = {"palette": {...}, "objects": [...], "shots": [...], "durations": [seconds per shot], "fps": 30,
              "width": 1080, "height": 1920, "samples": 64}
 Writes out_dir/f_0001.jpg ... (one per frame) and prints "GPU: <name>" or "GPU: none (CPU)".
+--cache=DIR keeps every frame drawn under its fingerprint (the renderer, the look, the size and quality, and the value
+of everything animated at that frame): a frame that looks exactly the same in a new version (or later in the video)
+is copied, not drawn again. It prints "REUSED: <n> of <total>".
 """
 import bpy, json, math, sys, os
 from mathutils import Vector, Euler
@@ -184,7 +187,60 @@ def bounds(objs):
     return (lo + hi) / 2, max((hi - lo).length / 2, 0.3)
 
 
-def build(plan, out_dir, preview=False):
+def frame_prints(plan, end_frame, gpu):
+    """One fingerprint per frame from what the camera would really see: the renderer, the size and quality, then at
+    that frame every visible object (where it is, its shape and size, its text), the camera, the lights and the value
+    of every material and world input. A part still hidden (scale 0) or a curve that doesn't move adds nothing, so a
+    change in a later scene leaves the earlier frames' fingerprints as they were. Same fingerprint, same picture."""
+    import hashlib
+    base = hashlib.sha256()
+    base.update(open(os.path.abspath(__file__), "rb").read())
+    base.update(json.dumps({k: plan.get(k) for k in ("palette", "width", "height", "samples", "cpu")}, sort_keys=True, default=str).encode())
+    base.update(f"{bpy.app.version_string}|{bool(gpu)}".encode())
+    base = base.hexdigest()
+    scene = bpy.context.scene
+    num = lambda v: ",".join(f"{x:.4f}" for x in v) if hasattr(v, "__len__") else f"{float(v):.4f}"
+    def inputs(tree, tag):
+        out = []
+        for n in sorted(tree.nodes, key=lambda n: n.name):
+            for i in n.inputs:
+                v = getattr(i, "default_value", None)
+                if v is None or i.is_linked: continue
+                try: out.append(f"{tag}.{n.name}.{i.identifier}={num(v)}")
+                except (TypeError, ValueError): pass
+        return out
+    prints = []
+    for f in range(1, end_frame + 1):
+        scene.frame_set(f)
+        parts, mats = [], set()
+        for ob in sorted(scene.objects, key=lambda o: o.name):
+            if ob.type in ("MESH", "FONT", "CURVE"):
+                if max(abs(x) for x in ob.matrix_world.to_scale()) < 0.001: continue   # still hidden: not in the picture
+                parts.append(f"{ob.name}|{ob.type}|{getattr(ob.data, 'body', '')}|{len(getattr(ob.data, 'vertices', []))}|{num(ob.dimensions)}|{num([x for r in ob.matrix_world for x in r])}")
+                for slot in ob.material_slots:
+                    if slot.material: mats.add(slot.material)
+            elif ob.type == "LIGHT":
+                parts.append(f"{ob.name}|L|{ob.data.type}|{ob.data.energy:.4f}|{num(ob.data.color)}|{num([x for r in ob.matrix_world for x in r])}")
+            elif ob.type == "CAMERA":
+                d = ob.data.dof
+                parts.append(f"{ob.name}|C|{ob.data.lens:.4f}|{num([x for r in ob.matrix_world for x in r])}|{d.use_dof}|{d.focus_distance:.4f}|{d.aperture_fstop:.4f}|{d.focus_object.name if d.focus_object else ''}")
+            else:   # empties: where the camera looks and focuses
+                parts.append(f"{ob.name}|{ob.type}|{num([x for r in ob.matrix_world for x in r])}")
+        for m in sorted(mats, key=lambda m: m.name):
+            if m.node_tree: parts += inputs(m.node_tree, m.name)
+        if scene.world and scene.world.node_tree: parts += inputs(scene.world.node_tree, "world")
+        prints.append(hashlib.sha256((base + "\n" + "\n".join(parts)).encode()).hexdigest()[:40])
+    scene.frame_set(1)
+    return prints
+
+
+def link(src, dst):
+    try: os.link(src, dst)
+    except OSError:
+        import shutil; shutil.copyfile(src, dst)
+
+
+def build(plan, out_dir, preview=False, cache=None):
     scene = reset()
     fps = int(plan.get("fps", 30))
     W, H = int(plan.get("width", 1080)), int(plan.get("height", 1920))
@@ -340,7 +396,24 @@ def build(plan, out_dir, preview=False):
     # Frames already in out_dir are kept (a render stopped halfway goes on from where it was)
     scene.render.use_overwrite = False
     scene.render.use_placeholder = False
+    prints = frame_prints(plan, end_frame, gpu) if cache else []
+    frame = lambda f: os.path.join(out_dir, f"f_{f:04d}.jpg")
+    kept = lambda p: os.path.join(cache, p[:2], p + ".jpg")
+    if cache:   # frames that look exactly like ones drawn before: copied from the cache, Blender skips them
+        reused = 0
+        for f, p in enumerate(prints, 1):
+            if not os.path.exists(frame(f)) and os.path.exists(kept(p)):
+                link(kept(p), frame(f)); reused += 1
+                try: os.utime(kept(p))
+                except OSError: pass
+        print(f"REUSED: {reused} of {len(prints)}", flush=True)
     bpy.ops.render.render(animation=True)
+    if cache:   # what was drawn now goes to the cache for the next version
+        for f, p in enumerate(prints, 1):
+            if os.path.exists(frame(f)) and not os.path.exists(kept(p)):
+                os.makedirs(os.path.dirname(kept(p)), exist_ok=True)
+                try: link(frame(f), kept(p))
+                except OSError: pass
     return scene
 
 
@@ -361,4 +434,5 @@ if __name__ == "__main__":
     args = [a for a in argv if not a.startswith("--")]
     plan = json.load(open(args[0]))
     if "--cpu" in argv: plan["cpu"] = True
-    build(plan, args[1], preview="--preview" in argv)
+    cache = next((a.split("=", 1)[1] for a in argv if a.startswith("--cache=")), None)
+    build(plan, args[1], preview="--preview" in argv, cache=cache)
