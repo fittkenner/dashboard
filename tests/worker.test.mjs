@@ -51,12 +51,17 @@ test("the wait says why, and Claude's planning time goes down as it runs", async
   const by = Object.fromEntries(body.videos.map(v => [v.id, v]));
   assert.equal(by.d1.waitFor, "pickup");
   assert.ok(by.p1.waitFor.startsWith("plan") && by.p2.waitFor.startsWith("plan"));
-  // asked 6 min ago: about 2 min of plan left, not the full 8
-  const fresh = await withVideos([{ id: "p3", look: "pixel", status: "planning", planAt: Date.now() - 6 * 60e3 }]);
+  // asked 10 min ago: about 2 min of plan left, not the full 12
+  const fresh = await withVideos([{ id: "p3", look: "pixel", status: "planning", planAt: Date.now() - 10 * 60e3 }]);
   await fresh.storage.put("gpu", { at: Date.now(), device: "Mac", any: true });
   const p3 = (await fresh.call("/videos")).body.videos[0];
   assert.ok(p3.startsAt - Date.now() < 3 * 60e3, `starts in ${(p3.startsAt - Date.now()) / 60e3} min`);
   assert.equal(p3.waitFor, "plan");
+  // Claude began again 1 min ago (the helper restarted): the wait counts from then, not from when it was asked for
+  const again = await withVideos([{ id: "p4", look: "pixel", status: "planning", planAt: Date.now() - 30 * 60e3, planStart: Date.now() - 60e3 }]);
+  await again.storage.put("gpu", { at: Date.now(), device: "Mac", any: true });
+  const p4 = (await again.call("/videos")).body.videos[0];
+  assert.ok(p4.startsAt - Date.now() > 10 * 60e3, `starts in ${(p4.startsAt - Date.now()) / 60e3} min`);
 });
 test("while Claude thinks on the Mac for many minutes, the Mac still shows as on", async () => {
   const s = await withVideos([{ id: "p1", look: "pixel", status: "planning", planAt: Date.now() - 5 * 60e3, brainId: "b1" }]);

@@ -4340,9 +4340,15 @@ function leftText(at) {
   return m < 60 ? `~${m} min` : `~${Math.floor(m / 60)} h${m % 60 >= 5 ? " " + (Math.round(m % 60 / 5) * 5) + " min" : ""}`;
 }
 const clockAt = at => new Date(at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+// While Claude plans the shots (one long step on your Mac, 10-20 minutes for a long video), the bar creeps from 4 to 18 %
+// with the time it has been at it, so a plan in progress doesn't look stuck
+const planMin = v => v.status === "planning" && v.planStart ? Math.max(0, (Date.now() - v.planStart) / 60e3) : null;
+const vPct = v => { const m = planMin(v); return m == null ? Math.round(v.pct || 0) : Math.round(4 + 14 * (1 - Math.exp(-m / 10))); };
 function vhEta(v) {
   if (v.status === "working") return v.readyAt ? `${leftText(v.readyAt)} left · ready around ${clockAt(v.readyAt)}${v.etaLive ? "" : " (estimate)"}` : "";
   if (!v.readyAt) return v.look === "3d" || v.status === "planning" ? "Time left shows when your Mac is on" : "";
+  const pm = planMin(v);
+  if (pm != null) return `Claude has been planning for ${pm < 1 ? "under a minute" : Math.floor(pm) + " min"} (a long video takes 10–20) · ready in ${leftText(v.readyAt)}, around ${clockAt(v.readyAt)} (estimate)`;
   // Before the render: what it's waiting for (Claude planning the shots, the video ahead, the machine picking it up)
   const why = { plan: "Claude is planning the shots first", ahead: "after the video ahead", "plan+ahead": "Claude is planning the shots, then the video ahead goes first", pickup: v.onMac ? "your Mac picks it up" : "the cloud picks it up" }[v.waitFor] || "";
   const starts = v.startsAt && v.startsAt - Date.now() > 90e3 ? `${why ? why + " · " : ""}render starts in ${leftText(v.startsAt)} · ` : "";
@@ -4415,7 +4421,7 @@ function vhState(v, macOn, pct) {
 function vhRunCard(v) {
   const failed = v.status === "failed", planning = v.status === "planning", macOn = !!CORE?.gpu?.online;
   const it = el("div", "item vh-card " + (failed ? "you" : "work")), top = el("div", "item-top"), name = el("div", "vh-name");
-  const pct = Math.round(v.pct || 0), look = v.look === "3d" ? "🧊 3D Pro" : "👾 Pixel Pro";
+  const pct = vPct(v), look = v.look === "3d" ? "🧊 3D Pro" : "👾 Pixel Pro";
   name.append(el("strong", null, v.title || v.topic),
     el("span", "vh-badge " + (failed ? "you" : "work"), vhState(v, macOn, pct)));
   top.append(name, el("span", "note", `${look}${v.seconds ? " · " + (v.seconds >= 60 ? Math.round(v.seconds / 6) / 10 + " min" : v.seconds + " s") : ""}`));
@@ -4517,7 +4523,7 @@ const lookLook = v => v.look === "3d" ? "🧊 3D" : "👾 Pixel", lookSecs = v =
 const lookLine = v => [lookLook(v), lookSecs(v)].filter(Boolean).join(" · ");
 // What's happening with it now, in one line
 function hvDoing(v) {
-  const mac = !!CORE?.gpu?.online, pct = Math.round(v.pct || 0), ph = HV_PHASE[v.phase] || "Render";
+  const mac = !!CORE?.gpu?.online, pct = vPct(v), ph = HV_PHASE[v.phase] || "Render";
   if (v.status === "failed") return "Didn't work: " + (v.error || "unknown error");
   if (v.scriptWait) return mac ? "Script: Claude is writing it on your Mac" : "Script: waiting for your Mac, Claude writes it as soon as it's on";
   if (v.status === "planning") return mac ? `Scenes: ${v.step || "Claude is planning the shots on your Mac"}` : "Scenes: waiting for your Mac, Claude plans the shots as soon as it's on";
@@ -4535,7 +4541,7 @@ function hvBar(v, labels) {
 }
 function hvProgress(v) {
   if (!["queued", "working"].includes(v.status)) return [];
-  const pct = Math.round(v.pct || 0), pb = el("div", "bar vh-pbar"), f = el("span"); f.style.width = (v.status === "queued" ? 0 : Math.max(3, pct)) + "%"; pb.append(f);
+  const pct = vPct(v), pb = el("div", "bar vh-pbar"), f = el("span"); f.style.width = (v.status === "queued" ? 0 : Math.max(3, pct)) + "%"; pb.append(f);
   const meta = el("div", "vh-eta"), eta = vhEta(v);
   meta.append(el("b", "num", `${v.status === "queued" ? 0 : pct} %`), eta ? el("span", null, eta) : "");
   return [pb, meta];

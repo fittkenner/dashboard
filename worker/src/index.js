@@ -216,7 +216,7 @@ const KIT_SPEC = `"kit":{"titles":[{"title":"...","score":0-6,"why":"which of th
 // Render time guess before any video has finished: fixed seconds + seconds per second of video (Pixel on GitHub's
 // small CPUs, drawn with pixelfx; 3D at 1440p, 30 fps on your Mac's GPU). Then the helper waits for GitHub's 5-min check or the Mac's 20 s one.
 const RENDER_GUESS = { pixel: { fixed: 120, perSec: 4 }, "3d": { fixed: 180, perSec: 120 } };
-const START_WAIT = { pixel: 4 * 60e3, "3d": 30e3 }, CLAUDE_PLAN_MS = 8 * 60e3;
+const START_WAIT = { pixel: 4 * 60e3, "3d": 30e3 }, CLAUDE_PLAN_MS = 12 * 60e3;
 const STAGE_FIELD = { script: "scriptId", record: "shotList", edit: "editPlan", thumbnail: "thumbs", publish: "captions" };
 const CLAUDE_INTRO = `You are Alfred's video brain for the Rat Society channel (@ratsocietty). Use the rat-society-channel skill and CLAUDE.md if they are available. Don't use tools to change files: just answer.
 ${ANIMATED}
@@ -389,8 +389,9 @@ export class Store extends DurableObject {
       const look = lookOf(v.look);
       // 3D and Claude's planning both need your Mac: while it's off nobody can say when
       if ((look === "3d" || v.status === "planning") && !mac) { v.startsAt = v.readyAt = null; continue; }
-      // Claude's plan counts from when it was asked for (so the wait goes down), at least a minute while it isn't back
-      const plan = v.status === "planning" ? Math.max(60e3, (v.planAt || now) + planMs - now) : 0;
+      // Claude's plan counts from when Claude started it on your Mac (or was asked for), so the wait goes down; past the
+      // usual time it says a couple of minutes more (the card also says how long Claude has been at it)
+      const plan = v.status === "planning" ? Math.max(2 * 60e3, (v.planStart || v.planAt || now) + planMs - now) : 0;
       const ready = now + plan + START_WAIT[laneOf(look)], behind = lane[laneOf(look)] > ready;
       v.startsAt = Math.max(lane[laneOf(look)], ready); v.readyAt = v.startsAt + est(v); v.etaLive = false; v.onMac = laneOf(look) === "3d";
       // What it's waiting for, said on its card: Claude's plan, the video ahead in line, or the machine picking it up
@@ -422,7 +423,7 @@ export class Store extends DurableObject {
   async planVideo(v) {
     const hard = lookOf(v.look) === "3d" || !!v.fixing?.length;
     const task = await this.newTask("make", makePrompt(v), { videoId: v.id, hard });
-    Object.assign(v, { status: "planning", step: "Waiting for Claude on your Mac", pct: 1, plan: undefined, brainId: task.id, planAt: Date.now() });
+    Object.assign(v, { status: "planning", step: "Waiting for Claude on your Mac", pct: 1, plan: undefined, brainId: task.id, planAt: Date.now(), planStart: null });
   }
   async failTask(t, error) {
     Object.assign(t, { status: "failed", error }); await this.put("brain:" + t.id, t);
@@ -1172,7 +1173,8 @@ Reply with ONE JSON object only, in English, the WHOLE script again:
         const restarted = t.status === "working" && !!device && (!t.device || t.device === device) && Date.now() - (t.beatAt || t.claimedAt) < 30 * 60e3;
         if (restarted ? (t.restarts = (t.restarts || 0) + 1) > 6 : ++t.tries > 3) { await this.failTask(t, restarted ? "the helper on your Mac restarted too many times while Claude was working" : "Claude didn't finish after 3 tries"); return json({ task: null }); }
         Object.assign(t, { status: "working", claimedAt: Date.now(), device: device || null }); await this.put("brain:" + t.id, t);
-        if (t.videoId && t.kind === "make") await this.patchVideo(t.videoId, { step: "Claude is planning the shots on your Mac", pct: 4 });
+        // planStart: when Claude began (again after a restart), so the card can say how long it has been at it
+        if (t.videoId && t.kind === "make") await this.patchVideo(t.videoId, { step: "Claude is planning the shots on your Mac", pct: 4, planStart: Date.now() });
         if (t.kind === "watch") { const v = await this.get("video:" + t.videoId, null); if (v?.watch?.task === t.id) await this.patchVideo(v.id, { watch: { ...v.watch, status: "working", started: Date.now() } }); }
         let pixel = null;
         if (t.kind === "make" && t.videoId) { const v = await this.get("video:" + t.videoId, null); if (v && v.mode !== "voice" && lookOf(v.look) === "pixel") pixel = { pixel: true, scenes: (v.scenes || []).length || undefined }; }
