@@ -71,3 +71,15 @@ test("while Claude thinks on the Mac for many minutes, the Mac still shows as on
   await s.storage.put("gpu", { at: Date.now() - 12 * 60e3, device: "Mac", any: true });
   assert.equal((await s.call("/gpu")).body.gpu.online, false);
 });
+test("a Claude task cut off by a helper restart is taken back at once", async () => {
+  const s = await loadStore();
+  await s.storage.put("brain", ["b0", "b1"]);
+  s.mem.set("brain:b0", { id: "b0", kind: "script", status: "queued", prompt: "x", tries: 0, t: Date.now() });
+  s.mem.set("brain:b1", { id: "b1", kind: "make", status: "working", prompt: "y", claimedAt: Date.now() - 5 * 60e3, tries: 1 });   // old helper: no device
+  const first = (await s.call("/brain/next", "POST", { device: "Mac" })).body.task;
+  assert.equal(first.id, "b1");
+  assert.equal(s.mem.get("brain:b1").device, "Mac");
+  // another Mac asking doesn't steal a fresh task from this one
+  s.mem.set("brain:b0", { ...s.mem.get("brain:b0"), status: "done" });
+  assert.equal((await s.call("/brain/next", "POST", { device: "Other Mac" })).body.task, null);
+});

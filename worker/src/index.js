@@ -1060,10 +1060,14 @@ Reply with ONE JSON object only, in English, the WHOLE script again:
         await this.put("gpu", { ...g, at: Date.now(), device: String(body.device || g.device || "").slice(0, 80), claude: true });
         const ids = await this.get("brain", []), all = await this.ctx.storage.get(ids.map(id => "brain:" + id));
         const list = ids.map(id => all.get("brain:" + id)).filter(Boolean).reverse();
-        const t = list.find(x => x.status === "queued") || list.find(x => x.status === "working" && Date.now() - x.claimedAt > 30 * 60e3);
+        // The helper only asks when it's free: a task still "working" on this same Mac (or taken by an older helper that
+        // didn't say which Mac) was cut off by a restart, so it's taken back right away instead of after 30 minutes
+        const device = String(body.device || "").slice(0, 80);
+        const cutOff = x => x.status === "working" && (Date.now() - x.claimedAt > 30 * 60e3 || (!!device && (!x.device || x.device === device)));
+        const t = list.find(cutOff) || list.find(x => x.status === "queued");
         if (!t) return json({ task: null });
         if (++t.tries > 3) { await this.failTask(t, "Claude didn't finish after 3 tries"); return json({ task: null }); }
-        Object.assign(t, { status: "working", claimedAt: Date.now() }); await this.put("brain:" + t.id, t);
+        Object.assign(t, { status: "working", claimedAt: Date.now(), device: device || null }); await this.put("brain:" + t.id, t);
         if (t.videoId && t.kind === "make") await this.patchVideo(t.videoId, { step: "Claude is planning the shots on your Mac", pct: 4 });
         let pixel = null;
         if (t.kind === "make" && t.videoId) { const v = await this.get("video:" + t.videoId, null); if (v && v.mode !== "voice" && lookOf(v.look) === "pixel") pixel = { pixel: true, scenes: (v.scenes || []).length || undefined }; }
