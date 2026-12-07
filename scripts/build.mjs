@@ -18,7 +18,9 @@ if (old) { try { await decrypt(old, password); salt = old.salt; } catch { consol
 const box = await encrypt(state, password, salt);
 let html = readFileSync(path.join(ROOT, "src", "template.html"), "utf8")
   .replaceAll("__TITLE__", () => (state.title || "Creator Dashboard").replace(/[<&]/g, ""))
-  .replace("const BOX = __BOX__;", () => `const BOX = ${JSON.stringify(box)};`);
+  .replace("const BOX = __BOX__;", () => `const BOX = ${JSON.stringify(box)};`)
+  // The Spanish texts for «Español» in the gear menu (src/es.json: [English, Spanish] pairs; {} is a number or a name)
+  .replace("const ES = null;", () => `const ES = ${existsSync(path.join(ROOT, "src", "es.json")) ? JSON.stringify(JSON.parse(readFileSync(path.join(ROOT, "src", "es.json"), "utf8"))).replace(/</g, "\u003c") : "null"};`);
 
 // Content Security Policy: only this exact script and stylesheet may run
 const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];

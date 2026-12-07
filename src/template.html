@@ -2184,6 +2184,7 @@
       <div class="opts-menu" id="opts-menu" hidden>
         <button class="opt" id="exact" aria-pressed="false"><span><b>Exact numbers</b><small>10,613,631 instead of 10.6M</small></span><i class="sw" aria-hidden="true"></i></button>
         <button class="opt" id="hide" aria-pressed="false"><span><b>Hide the numbers</b><small>For showing your screen</small></span><i class="sw" aria-hidden="true"></i></button>
+        <button class="opt" id="opt-lang" aria-pressed="false"><span><b>Español</b><small>Show the app in Spanish</small></span><i class="sw" aria-hidden="true"></i></button>
         <hr>
         <button class="opt" id="refresh"><span><b>Reload</b><small>Gets the newest version</small></span></button>
         <button class="opt" id="opt-party"><span><b>See a celebration</b><small>A sample celebration</small></span></button>
@@ -2472,6 +2473,128 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 const SVGNS = "http://www.w3.org/2000/svg";
 const sv = (tag, attrs) => { const e = document.createElementNS(SVGNS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
 const DAY = 864e5, HOUR = 36e5;
+
+// ───────── Language: English or Spanish (like Atomic Studio's «English» option, the other way round) ─────────
+// The page is written in English; src/es.json has its texts in Spanish (build.mjs puts them here). With «Español»
+// in the gear menu, every text that shows up is swapped for its Spanish one. What you write, your AI's answers,
+// scripts, comments and post titles stay as they are.
+const ES = null;
+const LANG = (() => { try { return ES && localStorage.getItem("cd-lang") === "es" ? "es" : "en"; } catch { return "en"; } })();
+let tr = s => s;   // a text of the page in the language on screen
+function makeTranslator(pairs) {
+  const tidy = s => s.replace(/\s+/g, " ").trim(), letters = s => (s.match(/\p{L}/gu) || []).length;
+  const spaced = (before, es) => before.match(/^\s*/)[0] + es + (before.trim() ? before.match(/\s*$/)[0] : "");
+  const exact = new Map(), forms = [], done = new Map(), seen = new Map();
+  for (const [en, es, free] of pairs) {
+    if (!es || es === en) continue;
+    if (!en.includes("{}")) { exact.set(tidy(en), es); continue; }
+    const fixed = en.split("{}"), end = fixed.length - 1;
+    // A hole between quotes, after a colon or inside brackets is a name (of a post, of a channel): it can be any text
+    const name = fixed.slice(1).map((p, i) => !!free || (/[:“"«(#]\s*$/.test(fixed[i]) && (/^\s*[”"»,:)]/.test(p) || (!p && i === end - 1))) || (i === 0 && !fixed[0] && /^\s*[,:]/.test(p)));
+    forms.push({ fixed, es, name, free: !!free, weight: letters(fixed.join("")) });
+  }
+  forms.sort((a, b) => b.weight - a.weight);
+  const holesOf = (t, fixed) => {
+    const end = fixed.length - 1, top = t.length - fixed[end].length, h = [];
+    let i = fixed[0].length;
+    if (!t.startsWith(fixed[0]) || !t.endsWith(fixed[end]) || top < i) return null;
+    for (let k = 1; k < end; k++) { const j = t.indexOf(fixed[k], i); if (j < 0 || j + fixed[k].length > top) return null; h.push(t.slice(i, j)); i = j + fixed[k].length; }
+    h.push(t.slice(i, top)); return h;
+  };
+  // What reads the same in both languages: numbers, dates, networks and names in quotes
+  const DAYW = "(?:(?:mon|tue|wed|thu|fri|sat|sun|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|lun|mié|jue|vie|sáb|dom|ene|abr|ago|dic)[a-zé.]*|[0-9:.]+|[ap]\\.? ?m\\.?|at|de|a las)", DATE = new RegExp("^" + DAYW + "(?:[ ,]+" + DAYW + ")*$", "i");
+  const same = s => !/\p{L}/u.test(s) || /^[×+−\-$~]?[\d.,:/ ]+ ?(s|h|d|min|am|pm|%|K|M|B|x|×)?$/i.test(s) || /^(Facebook|Instagram|TikTok|YouTube|Google|Meta|Alfred|Claude|Shorts?|Reels?|“[^”]*”|"[^"]*"|«[^»]*»)$/.test(s)
+    || /^[\p{L} .]{3,30} \d[\d.,]* ?%$/u.test(s) || DATE.test(s);
+  const plural = w => /[aeiouáéó]$/i.test(w) ? w + "s" : /z$/i.test(w) ? w.slice(0, -1) + "ces" : /[áéíóú]n$/i.test(w) ? w.slice(0, -2) + { á: "a", é: "e", í: "i", ó: "o", ú: "u" }[w.slice(-2, -1)] + "nes" : w + "es";
+  const datum = s => { const t = tidy(s); return same(t) || t.split(", ").every(same); };
+  const whole = (t, deep) => {
+    if (exact.has(t)) return exact.get(t);
+    for (const f of forms) {
+      if (f.weight < 12 && t.length > 160) break;
+      const m = holesOf(t, f.fixed); if (!m) continue;
+      const es = m.map(h => find(h, deep + 1));
+      // In a short form («the {}», «{} of {}») the hole has to be a datum or a text of the page: so it doesn't touch your words
+      if (f.weight < 12 && !m.every((h, k) => (es[k] != null || ((f.free || f.weight > 4) && f.name[k]) || datum(h)) && !h.includes(" · ") && !(f.weight < 5 && es[k] != null && h.includes(", ")))) continue;
+      if (m.some((h, k) => es[k] == null && ((!f.free && /[.;:] /.test(h.trim()) && !/[“"«:(]\s*$/.test(f.fixed[k])) || h.includes(" · ")))) continue;
+      // A hole right after a letter that gets "s" or nothing is an English plural ending: make the Spanish plural instead
+      let i = 0; return f.es.replace(/(\p{L}*)\{\}/gu, (all, w) => { const k = i++, v = m[k];
+        if (w && (v === "s" || v === "")) return v === "" ? w : plural(w);
+        return w + (es[k] == null ? v : spaced(v, es[k])); });
+    }
+    return null;
+  };
+  const pieces = (t, deep) => {
+    const apart = t.split(" · ");
+    if (apart.length > 1) {
+      const es = apart.map((x, i) => (i ? whole("· " + x, deep)?.replace(/^· /, "") : null) ?? find(x, deep + 1));
+      if (es.some(x => x != null) && (!deep || es.every((x, i) => x != null || datum(apart[i])))) return es.map((x, i) => x ?? apart[i]).join(" · ");
+    }
+    const cuts = [0];
+    for (let i = 1; i < t.length; i++) if (t[i] === "(" || (/[,;:·→]/.test(t[i]) && t[i + 1] === " ") || (t[i] === " " && /[.!?…]/.test(t[i - 1]))) cuts.push(i);
+    if (cuts.length < 2 || cuts.length > 9 || t.length > 500 || deep > 2) return null;
+    cuts.push(t.length);
+    let out = "", any = false;
+    for (let i = 0; i < cuts.length - 1;) {
+      let j = cuts.length - 1, es = null;
+      for (; j > i; j--) {
+        if (!i && j === cuts.length - 1) continue;
+        const p = t.slice(cuts[i], cuts[j]), [, before, mid, tail] = p.match(/^([ ,;:·→]*)(.*?)([.,:;]?\s*)$/su);
+        if ((es = whole(p.trim(), deep)) != null) { es = spaced(p, es); break; }
+        if (mid && (es = whole(mid, deep)) != null) { es = before + es + tail; break; }
+      }
+      if (es != null) { out += es; any = true; i = j; continue; }
+      const p = t.slice(cuts[i], cuts[++i]);
+      if (!datum(p.replace(/^[ ,;:·→(]+|[ .,:;)]+$/g, ""))) return null;
+      out += p;
+    }
+    return any ? out : null;
+  };
+  const find = (s, deep) => {
+    const t = tidy(s), k = deep + t;
+    if (!/\p{L}/u.test(t) || deep > 3 || t.length > 1500) return null;
+    if (!seen.has(k)) { if (seen.size > 20000) seen.clear(); seen.set(k, whole(t, deep) ?? (t.startsWith("· ") ? (r => r && "· " + r)(find(t.slice(2), deep + 1)) : pieces(t, deep))); }
+    return seen.get(k);
+  };
+  return s => {
+    if (!s || !/\p{L}/u.test(s)) return s;
+    if (done.size > 6000) done.clear();
+    if (!done.has(s)) { const es = find(s, 0); done.set(s, es == null ? s : spaced(s, es)); }
+    return done.get(s);
+  };
+}
+if (LANG === "es") {
+  document.documentElement.lang = "es";
+  // Dates and times come out in Spanish too
+  for (const f of ["toLocaleString", "toLocaleDateString", "toLocaleTimeString"]) { const was = Date.prototype[f]; Date.prototype[f] = function (l, o) { return was.call(this, !l || l === "en-US" || l === "en" ? "es-MX" : l, o); }; }
+  // Left as written: your AI's answers, what you wrote, scripts, comments and post titles
+  const THEIRS = ".md, .pre, .msg.user, .item-title, .bk-title, .p2-link, #brief .p2-head, #brief .p2-line, #brief .p2-today, .vh-card-t, #sv-body";
+  const toEs = makeTranslator(ES), ATTRS = ["placeholder", "title", "aria-label", "alt"], WAS = new WeakMap();
+  tr = toEs;
+  const text = n => {
+    const p = n.parentNode;
+    if (WAS.get(n) === n.data || /^(SCRIPT|STYLE|TEXTAREA)$/.test(p?.nodeName || "") || n.parentElement?.closest(THEIRS)) return;
+    const en = n.data, es = toEs(en); if (es === en) return;
+    // An option without a value is sent by its text: keep the English one as its value
+    if (p?.nodeName === "OPTION" && !p.hasAttribute("value")) p.setAttribute("value", en.trim());
+    WAS.set(n, es); n.data = es;
+  };
+  const attr = (e, a) => { const en = e.getAttribute(a); if (en) { const es = toEs(en); if (es !== en) e.setAttribute(a, es); } };
+  const walk = n => {
+    if (n.nodeType === 3) return text(n);
+    if (n.nodeType !== 1) return;
+    for (const a of ATTRS) if (n.hasAttribute(a)) attr(n, a);
+    for (const h of n.childNodes) walk(h);
+  };
+  walk(document.body);
+  if (document.title) document.title = toEs(document.title);
+  new MutationObserver(list => {
+    for (const c of list) {
+      if (c.type === "characterData") text(c.target);
+      else if (c.type === "attributes") attr(c.target, c.attributeName);
+      else for (const n of c.addedNodes) if (n.isConnected) walk(n);
+    }
+  }).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTRS });
+}
 
 // ───────── Preferences (this device only) ─────────
 const PREF = { exact: false, range: "30" };
@@ -3375,7 +3498,7 @@ function md(text) {
 }
 async function busy(btn, errEl, fn) {
   const label = btn.textContent; btn.disabled = true; btn.textContent = "Working…"; if (errEl) errEl.textContent = "";
-  try { await fn(); } catch (e) { if (errEl) errEl.textContent = e.message; } finally { btn.disabled = false; if (btn.textContent === "Working…") btn.textContent = label; }
+  try { await fn(); } catch (e) { if (errEl) errEl.textContent = e.message; } finally { btn.disabled = false; if (btn.textContent === "Working…" || btn.textContent === tr("Working…")) btn.textContent = label; }
 }
 
 const ST = { tab: "chat", ideas: null, scripts: null, script: null, loaded: false };
@@ -7451,6 +7574,11 @@ function drawAll() {
 $("exact").addEventListener("click", () => { PREF.exact = !PREF.exact; savePrefs(); drawAll(); });
 const applyHide = () => { document.documentElement.classList.toggle("hide-nums", !!PREF.hide); $("hide").setAttribute("aria-pressed", String(!!PREF.hide)); };
 $("hide").addEventListener("click", () => { PREF.hide = !PREF.hide; savePrefs(); applyHide(); });
+// Español: the whole page in Spanish on this device (it reloads to swap every text at once)
+$("opt-lang").setAttribute("aria-pressed", String(LANG === "es")); if (!ES) $("opt-lang").hidden = true;
+$("opt-lang").addEventListener("click", () => { try { localStorage.setItem("cd-lang", LANG === "es" ? "en" : "es"); } catch {} location.reload(); });
+// In Spanish, what you ask your AI to write starts in Spanish too
+if (LANG === "es") for (const id of ["idea-lang", "sc-lang", "hn-lang"]) { const x = $(id); if (x) { for (const o of x.options) if (!o.hasAttribute("value")) o.value = o.textContent === "Inglés" ? "English" : o.textContent === "Español" ? "Spanish" : o.value; x.value = "Spanish"; } }
 
 // ───────── The gear menu (like Atomic Studio): switches and shortcuts in one place ─────────
 const OPTS = { install: null };
