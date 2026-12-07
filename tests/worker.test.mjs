@@ -83,3 +83,11 @@ test("a Claude task cut off by a helper restart is taken back at once", async ()
   s.mem.set("brain:b0", { ...s.mem.get("brain:b0"), status: "done" });
   assert.equal((await s.call("/brain/next", "POST", { device: "Other Mac" })).body.task, null);
 });
+test("the helper's upkeep knows when something you asked for is waiting", async () => {
+  const s = await withVideos([{ id: "d1", look: "pixel", status: "done" }]);
+  assert.equal((await s.call("/work/waiting?device=Mac")).body.waiting, false);
+  await s.storage.put("brain", ["b1"]); s.mem.set("brain:b1", { id: "b1", kind: "make", status: "working", claimedAt: Date.now(), tries: 1 });
+  assert.equal((await s.call("/work/waiting?device=Mac")).body.waiting, true);   // cut off by a restart: waiting for this Mac
+  s.mem.set("brain:b1", { id: "b1", kind: "make", status: "working", claimedAt: Date.now(), device: "Other", tries: 1 });
+  assert.equal((await s.call("/work/waiting?device=Mac")).body.waiting, false);
+});

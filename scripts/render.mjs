@@ -411,6 +411,10 @@ async function brainTurn() {
   return true;
 }
 
+// Upkeep (old frame strips and voices) steps aside as soon as something you asked for is waiting
+async function workWaiting() {
+  try { return !!(await api("/work/waiting?device=" + encodeURIComponent(hostname()))).waiting; } catch { return false; }
+}
 // Videos made before the frame strip existed get theirs while the Mac is idle (a few at a time, every 10 minutes)
 let stripCheck = 0;
 async function backfillStrips() {
@@ -419,6 +423,7 @@ async function backfillStrips() {
   let list = [];
   try { ({ videos: list } = await api("/strips/missing")); } catch { return; }   // an older Studio without this route
   for (const v of list || []) {
+    if (await workWaiting()) { stripCheck = 0; return; }
     const dir = mkdtempSync(path.join(tmpdir(), "strip-"));
     try {
       const file = path.join(dir, "video.mp4");
@@ -442,7 +447,9 @@ async function backfillTakes() {
   let list = [];
   try { ({ videos: list } = await api("/takes/old")); } catch { return; }   // an older Studio without this route
   for (const v of list || []) {
+    if (await workWaiting()) { takesCheck = 0; return; }
     const dir = mkdtempSync(path.join(tmpdir(), "takes-"));
+    let stopped = false;
     try {
       const hashes = v.says.map(t => t ? takeHash(XI_VOICE, t) : null);
       const { missing } = await api("/takes/have", { method: "POST", body: { hashes: hashes.filter(Boolean) } });
@@ -463,6 +470,7 @@ async function backfillTakes() {
         }
         for (let i = 0; i < n; i++) {
           if (!hashes[i] || !missing.includes(hashes[i])) continue;
+          if (i % 4 === 3 && await workWaiting()) { stopped = true; break; }   // the takes kept so far stay; the rest next time
           const take = path.join(dir, `t${i}.mp3`);
           run("ffmpeg", ["-y", "-ss", edges[i].toFixed(3), "-t", Math.max(0.3, edges[i + 1] - edges[i]).toFixed(3), "-i", file, "-vn",
             "-af", "areverse,silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.12,areverse", "-ac", "1", "-ar", "44100", "-c:a", "libmp3lame", "-b:a", "128k", take]);
@@ -473,6 +481,7 @@ async function backfillTakes() {
           }
         }
       }
+      if (stopped) { takesCheck = 0; console.log(`  ${v.id}: old voices paused (${saved} kept so far): you asked for something`); return; }
       await api(`/videos/${v.id}/takes`, { method: "POST", body: { saved } });
       console.log(`  ${v.id}: ${saved} old voice take${saved === 1 ? "" : "s"} kept (${missing.length} were missing)`);
     } catch (e) {

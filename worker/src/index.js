@@ -1055,6 +1055,14 @@ Reply with ONE JSON object only, in English, the WHOLE script again:
         }
         return json({ ok: true });
       }
+      // Is something you asked for waiting? The helper's upkeep (old frame strips and voices) stops for it
+      if (p === "/work/waiting" && m === "GET") {
+        const device = String(url.searchParams.get("device") || "").slice(0, 80);
+        const bids = (await this.get("brain", [])).slice(-30), ball = await this.ctx.storage.get(bids.map(id => "brain:" + id));
+        const brain = [...ball.values()].some(x => x && (x.status === "queued" || (x.status === "working" && (Date.now() - x.claimedAt > 30 * 60e3 || (!!device && (!x.device || x.device === device))))));
+        const vids = (await this.get("videos", [])).slice(0, 30), vall = await this.ctx.storage.get(vids.map(id => "video:" + id));
+        return json({ waiting: brain || [...vall.values()].some(v => v?.status === "queued") });
+      }
       if (p === "/brain/next" && m === "POST") {
         const g = await this.get("gpu", {});
         await this.put("gpu", { ...g, at: Date.now(), device: String(body.device || g.device || "").slice(0, 80), claude: true });
