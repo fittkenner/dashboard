@@ -4346,7 +4346,8 @@ const planMin = v => v.status === "planning" && (v.planStart || v.planNow) ? Mat
 // What Claude is doing right now on your Mac (the helper says it every 20 s)
 function planNowText(v) {
   const n = v.planNow; if (!n || Date.now() - n.at > 2 * 60e3) return "";
-  return n.doing === "writing" ? `writing the shots: ${n.lines.toLocaleString("en-US")} lines so far` : n.doing;
+  const parts = n.parts > 1 ? ` (${n.parts} writers at once)` : "";
+  return (n.doing === "writing" ? `writing the shots: ${n.lines.toLocaleString("en-US")} lines so far` : n.doing) + parts;
 }
 const vPct = v => { const m = planMin(v); return m == null ? Math.round(v.pct || 0) : Math.round(4 + 14 * (1 - Math.exp(-m / 10))); };
 function vhEta(v) {

@@ -18,6 +18,7 @@ import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { studioToken, readStudio } from "./lib.mjs";
 import { makePixelVideo, testPixelProgram, programOf } from "./pixel/make.mjs";
+import { batchesOf, designPrompt, partPrompt, parseDesign, parsePart, joinParts } from "./pixel/split.mjs";
 import { takeHash, splitByWords, parseFreezes, parseSilences, qaChecks, sceneStarts, sceneCuts, framesKey, framesToRedo, captionGroups, toSrt, reviewCopyArgs } from "./render-lib.mjs";
 
 const pw = process.env.DASHBOARD_PASSWORD;
@@ -431,7 +432,14 @@ async function claudeCode(prompt, { hard = false, long = hard } = {}) {
     return claudeOnce(prompt, { hard: false, long: true });
   }
 }
-let claudeNow = null;   // what Claude is doing right now (sent to the app every 20 s while it works)
+// What Claude is doing right now (sent to the app every 20 s while it works); several at once when a video is written in parts
+const claudeRuns = new Set();
+function claudeNowAll() {
+  const list = [...claudeRuns]; if (!list.length) return undefined;
+  const lines = list.reduce((a, x) => a + x.lines, 0), chars = list.reduce((a, x) => a + x.chars, 0);
+  const doing = list.some(x => x.doing === "writing") ? "writing" : list.some(x => x.doing === "reading the channel skills") ? "reading the channel skills" : list[0].doing;
+  return { doing, lines, chars, parts: list.length };
+}
 function claudeOnce(prompt, { hard = false, long = hard } = {}) {
   return new Promise((resolve, reject) => {
     const env = cleanEnv(), minutes = long ? 35 : 15;
@@ -441,7 +449,7 @@ function claudeOnce(prompt, { hard = false, long = hard } = {}) {
       "--allowedTools", "Skill,Read,Glob,Grep", "--no-session-persistence", "--strict-mcp-config"];
     const p = spawn(process.env.CLAUDE_BIN || "claude", args, { cwd: BRAIN_DIR, env, stdio: ["pipe", "pipe", "pipe"] });
     let buf = "", tail = "", err = "", j = null;
-    claudeNow = { doing: "thinking", lines: 0, chars: 0, since: Date.now() };
+    const claudeNow = { doing: "thinking", lines: 0, chars: 0, since: Date.now() }; claudeRuns.add(claudeNow);
     const timer = setTimeout(() => { p.kill("SIGTERM"); reject(new Error(`Claude took more than ${minutes} minutes`)); }, minutes * 60e3);
     const event = line => {
       let e; try { e = JSON.parse(line); } catch { tail = (tail + line).slice(-4000); return; }
@@ -457,7 +465,7 @@ function claudeOnce(prompt, { hard = false, long = hard } = {}) {
     p.stderr.on("data", d => { err = (err + d).slice(-4000); });
     p.on("error", e => { clearTimeout(timer); reject(new Error(e.code === "ENOENT" ? "Claude Code isn't installed on this Mac: run scripts/mac/install.sh again" : e.message)); });
     p.on("close", code => {
-      clearTimeout(timer); claudeNow = null;
+      clearTimeout(timer); claudeRuns.delete(claudeNow);
       if (buf.trim()) event(buf.trim());
       if (j && !j.is_error && j.result) return resolve(String(j.result));
       const msg = String(j?.result || err || tail || `exit ${code}`).trim().split("\n").slice(-2).join(" ");
@@ -509,6 +517,40 @@ async function watchTurn(task) {
     return await geminiOnce(`${task.prompt}\n\nThe video: @review.mp4`, dir);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
+// A long Pixel video in parts (scripts/pixel/split.mjs): the lead designs, 3-4 writers do the scenes at the same time,
+// each part is test-run here and only a part that breaks is asked again. Anything off: the usual single answer.
+async function testPart(program, scenes) {
+  const dir = mkdtempSync(path.join(tmpdir(), "pixeltest-"));
+  try { return await testPixelProgram({ program, scenes, dir }); } finally { rmSync(dir, { recursive: true, force: true }); }
+}
+async function splitPlan(task, opts) {
+  const n = task.scenes, t0 = Date.now(), mins = () => ((Date.now() - t0) / 60e3).toFixed(1);
+  try {
+    const design = parseDesign(await claudeCode(designPrompt(task.prompt, n), opts));
+    if (!design) { console.log("  the lead's design came back incomplete: writing it in one go instead"); return null; }
+    const ranges = batchesOf(n);
+    console.log(`  design ready in ${mins()} min: ${ranges.length} writers on scenes ${ranges.map(([a, b]) => a + "-" + b).join(", ")}`);
+    const write = async ([from, to], previous, problem) => {
+      const part = parsePart(await claudeCode(partPrompt(task.prompt, { shared: design.shared, brief: design.brief, from, to, n, previous, problem }), opts));
+      if (!part) throw new Error(`the writer of scenes ${from}-${to} sent no scenes() block`);
+      return part;
+    };
+    let parts = await Promise.all(ranges.map(r => write(r)));
+    // Each part on its own with the shared design: a part that breaks is sent back to its writer with the error (once)
+    const problems = await Promise.all(parts.map((p, i) => testPart(joinParts(design.shared, [p]), ranges[i][1] - ranges[i][0] + 1)));
+    if (problems.some(Boolean)) {
+      console.log(`  ${problems.filter(Boolean).length} part(s) had a problem: asking their writers to fix them`);
+      parts = await Promise.all(parts.map((p, i) => problems[i] ? write(ranges[i], p, problems[i]) : p));
+    }
+    const program = joinParts(design.shared, parts);
+    console.log(`  written in parts in ${mins()} min (${program.length.toLocaleString("en-US")} characters)`);
+    return `${design.json}\n\n\`\`\`js\n${program}\n\`\`\`\n`;
+  } catch (e) {
+    if (/isn't signed in|isn't installed|too old/.test(e.message)) throw e;
+    console.log(`  writing in parts didn't work (${String(e.message).slice(0, 160)}): writing it in one go instead`);
+    return null;
+  }
+}
 async function brainTurn() {
   let task = null;
   try { ({ task } = await api("/brain/next", { method: "POST", body: { device: hostname(), can: geminiReady() ? ["watch"] : [] } })); } catch { return false; }
@@ -525,10 +567,10 @@ async function brainTurn() {
     } finally { busyTask = null; }
     return true;
   }
-  console.log(`Claude task ${task.id} (${task.kind}) on ${task.hard && hardOn() ? HARD_MODEL + " (falls back to " + MODEL + ")" : MODEL}, ${EFFORT} effort`);
+  console.log(`Claude task ${task.id} (${task.kind}${task.split ? `, ${task.scenes} scenes written in parts at the same time` : ""}) on ${task.hard && hardOn() ? HARD_MODEL + " (falls back to " + MODEL + ")" : MODEL}, ${EFFORT} effort`);
   try {
     const opts = { hard: !!task.hard, long: !!task.hard || task.kind === "make" };
-    let text = await claudeCode(task.prompt, opts);
+    let text = (task.pixel && task.split && await splitPlan(task, opts)) || await claudeCode(task.prompt, opts);
     // Pixel: run Claude's pixelfx program once here before handing it in; if it crashes, Claude gets the error and fixes it
     if (task.pixel) {
       for (let round = 1; round <= 2; round++) {
@@ -663,7 +705,7 @@ if (GPU) console.log(`Helper on (${hostname()}): Claude Code for scripts and sho
 let busyTask = null, beats = 0;
 if (GPU) setInterval(() => {
   if (!busyTask && ++beats % 3) return;
-  const now = busyTask && claudeNow ? { doing: claudeNow.doing, lines: claudeNow.lines, chars: claudeNow.chars } : undefined;
+  const now = busyTask ? claudeNowAll() : undefined;
   api("/gpu/beat", { method: "POST", body: { device: hostname(), task: busyTask, now } }).catch(() => {});
 }, 20e3).unref();
 let made = 0;

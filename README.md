@@ -147,6 +147,12 @@ Each order shows its state: *Waiting for your Mac*, *Claude planning*, *Ready to
   only your notes go to Claude. It uses Gemini CLI with your Google account (your Gemini plan, no API key): the helper
   sends it a light copy (540 px, 15 fps, under 12 MB) and finds the CLI on its own once it's installed:
   `npm i -g @google/gemini-cli`, then type `gemini` once in Terminal and sign in with Google.
+- **Long Pixel videos are written in parts** (8 scenes or more): one Claude designs what every scene shares (palette,
+  the object and its parts as draw functions, layout and a plan line per scene), then 2-4 Claudes write the scenes at the
+  same time from that design. Same model and effort, so the same look, in about a third of the time. Each part is test-run
+  on the Mac and only a part that breaks goes back to its writer; if anything is off it's written in one go as before.
+  A fix with notes changes one program, so it stays whole. While Claude works, the card shows what it's doing live
+  (thinking, reading the skills, lines written, how many writers).
 - **3D frames are kept**: every frame your Mac draws is saved under a fingerprint of what the camera sees (each visible
   part, the camera, lights, colors, size and quality). When a video is made again (a fix with notes, a retry), every frame
   that looks the same is copied instead of drawn, so only the scenes that changed take GPU time. Kept in

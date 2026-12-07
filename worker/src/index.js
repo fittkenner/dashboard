@@ -312,6 +312,15 @@ function parseJSON(text) {
     const i = s.indexOf(o), j = s.lastIndexOf(c);
     if (i >= 0 && j > i) { try { return JSON.parse(s.slice(i, j + 1)); } catch {} }
   }
+  // Something after the object (a stray brace, a note with braces): the object up to where its braces close
+  const i = s.indexOf("{"); if (i < 0) return null;
+  let depth = 0, str = false, esc = false;
+  for (let k = i; k < s.length; k++) {
+    const c = s[k];
+    if (str) { if (esc) esc = false; else if (c === "\\") esc = true; else if (c === '"') str = false; continue; }
+    if (c === '"') str = true; else if (c === "{") depth++;
+    else if (c === "}" && --depth === 0) { try { return JSON.parse(s.slice(i, k + 1)); } catch { return null; } }
+  }
   return null;
 }
 
@@ -1147,7 +1156,7 @@ Reply with ONE JSON object only, in English, the WHOLE script again:
             t.beatAt = Date.now(); await this.put("brain:" + t.id, t);
             // What Claude is doing on the Mac (thinking, reading the skills, writing N lines), shown on the video's card
             const n = body.now;
-            if (t.kind === "make" && t.videoId && n && typeof n === "object") await this.patchVideo(t.videoId, { planNow: { doing: String(n.doing || "").slice(0, 40), lines: Math.max(0, Math.round(+n.lines || 0)), chars: Math.max(0, Math.round(+n.chars || 0)), at: Date.now() } });
+            if (t.kind === "make" && t.videoId && n && typeof n === "object") await this.patchVideo(t.videoId, { planNow: { doing: String(n.doing || "").slice(0, 40), lines: Math.max(0, Math.round(+n.lines || 0)), chars: Math.max(0, Math.round(+n.chars || 0)), parts: Math.min(9, Math.max(1, Math.round(+n.parts || 1))), at: Date.now() } });
           }
         }
         return json({ ok: true });
@@ -1183,7 +1192,11 @@ Reply with ONE JSON object only, in English, the WHOLE script again:
         if (t.videoId && t.kind === "make") await this.patchVideo(t.videoId, { step: "Claude is planning the shots on your Mac", pct: 4, planStart: Date.now(), planNow: null });
         if (t.kind === "watch") { const v = await this.get("video:" + t.videoId, null); if (v?.watch?.task === t.id) await this.patchVideo(v.id, { watch: { ...v.watch, status: "working", started: Date.now() } }); }
         let pixel = null;
-        if (t.kind === "make" && t.videoId) { const v = await this.get("video:" + t.videoId, null); if (v && v.mode !== "voice" && lookOf(v.look) === "pixel") pixel = { pixel: true, scenes: (v.scenes || []).length || undefined }; }
+        if (t.kind === "make" && t.videoId) { const v = await this.get("video:" + t.videoId, null); if (v && v.mode !== "voice" && lookOf(v.look) === "pixel") {
+          // A long new video is written in parts at the same time on the Mac (a fix changes one program, so it stays whole)
+          const n = (v.scenes || []).length;
+          pixel = { pixel: true, scenes: n || undefined, split: n >= 8 && !(v.fixing || []).length };
+        } }
         return json({ task: { id: t.id, kind: t.kind, prompt: t.prompt, hard: !!t.hard, ...pixel, ...(t.kind === "watch" ? { videoId: t.videoId, version: t.version } : {}) } });
       }
       mm = p.match(/^\/brain\/([\w-]+)\/(done|fail)$/);
