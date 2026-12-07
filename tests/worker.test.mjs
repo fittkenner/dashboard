@@ -91,3 +91,10 @@ test("the helper's upkeep knows when something you asked for is waiting", async 
   s.mem.set("brain:b1", { id: "b1", kind: "make", status: "working", claimedAt: Date.now(), device: "Other", tries: 1 });
   assert.equal((await s.call("/work/waiting?device=Mac")).body.waiting, false);
 });
+test("Fable 5.2 only for 3D scenes and fixes with notes; Opus 5.5 for the rest", async () => {
+  const s = await loadStore();
+  const hardOf = async v => { await s.store.planVideo(v); return s.mem.get("brain:" + v.brainId).hard; };
+  assert.equal(await hardOf({ id: "a", look: "pixel", scenes: [{ say: "x" }] }), false);
+  assert.equal(await hardOf({ id: "b", look: "3d", scenes: [{ say: "x" }] }), true);
+  assert.equal(await hardOf({ id: "c", look: "pixel", scenes: [{ say: "x" }], fixing: ["n1"] }), true);
+});

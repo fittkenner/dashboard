@@ -378,8 +378,11 @@ export class Store extends DurableObject {
   }
   async patchVideo(id, patch) { const v = await this.get("video:" + id, null); if (v) { Object.assign(v, patch, { updated: Date.now() }); await this.put("video:" + id, v); } return v; }
   // A new video waits in "planning" until Claude sends its shot plan and publishing kit
+  // Like Atomic Studio: Opus 5.5 for everything; Fable 5.2 only for the very hard part, building a 3D scene and fixing
+  // a video with your notes (the Mac goes on with Opus 5.5 at once if Fable needs usage credits or isn't on the plan)
   async planVideo(v) {
-    const task = await this.newTask("make", makePrompt(v), { videoId: v.id, hard: true });
+    const hard = lookOf(v.look) === "3d" || !!v.fixing?.length;
+    const task = await this.newTask("make", makePrompt(v), { videoId: v.id, hard });
     Object.assign(v, { status: "planning", step: "Waiting for Claude on your Mac", pct: 1, plan: undefined, brainId: task.id, planAt: Date.now() });
   }
   async failTask(t, error) {

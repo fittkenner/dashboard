@@ -115,6 +115,10 @@ plans the shots; Mark (ElevenLabs) or your own recording is the voice.
 | Your Mac (`node scripts/render.mjs --gpu`) | 3D first, then Pixel | while the helper runs: the Mac awake, plugged in, online. Without it, Claude's planning and every 3D video wait |
 | The cloud (the *Make AI videos* workflow on GitHub) | Pixel only (needs no Blender) | backup when the Mac is off; GitHub may start it hours late |
 
+Which Claude (like Atomic Studio): **Opus 5.5** (high effort) for scripts, Pixel shot plans and kits; **Fable 5.2** only for the very
+hard part, a 3D scene and fixing a video with your notes. If Fable needs usage credits or isn't on your plan, the Mac does it with
+Opus 5.5 at once and skips Fable for the next 6 hours. While Claude thinks, the Mac still shows as on (it checks in every minute).
+
 Each order shows its state: *Waiting for your Mac*, *Claude planning*, *Ready to render*, *Voice*, the lane and its %, or *Error*.
 
 - **Voice takes are reused**: the same sentence with the same voice is never paid to ElevenLabs twice (kept in the Studio and on the Mac).
