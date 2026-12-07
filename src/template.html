@@ -1190,7 +1190,7 @@
   .vh-chip { display: inline-flex; align-items: center; gap: 7px; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--edge); background: rgba(0,0,0,.25); font-size: 12.5px; font-weight: 600; cursor: pointer; }
   .vh-chip b { font-size: 11px; min-width: 18px; padding: 0 5px; border-radius: 999px; background: rgba(255,255,255,.1); text-align: center; }
   .vh-chip.on { border-color: var(--mg); background: rgba(255,95,210,.14); }
-  .vh-track { position: relative; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); padding: 2px 0 0; }
+  .vh-track { position: relative; display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); padding: 2px 0 0; }
   .vh-track::before { content: ""; position: absolute; left: 6%; right: 6%; top: 17px; height: 2px; background: linear-gradient(90deg, rgba(255,95,210,.55), rgba(214,168,255,.55)); opacity: .6; }
   .vh-node { position: relative; display: grid; justify-items: center; gap: 4px; background: none; border: 0; padding: 0; cursor: pointer; color: var(--text-2); }
   .vh-dot { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 800; color: var(--text-2); background: #120d24; border: 2px solid rgba(255,255,255,.18); }
@@ -1498,7 +1498,7 @@
   .vh-chip.on { border-color: var(--acc); color: var(--text); background: color-mix(in srgb, var(--acc) 14%, transparent); }
   .vh-chip.claude.on, .vh-chip.render.on { border-color: var(--cy); background: rgba(94,231,255,.12); }
   .vh-track::before { display: none; }
-  .vh-line { position: absolute; left: 6.25%; right: 6.25%; top: 20px; height: 3px; border-radius: 2px; overflow: hidden; pointer-events: none;
+  .vh-line { position: absolute; left: 5.56%; right: 5.56%; top: 20px; height: 3px; border-radius: 2px; overflow: hidden; pointer-events: none;
     background: linear-gradient(90deg, color-mix(in srgb, var(--acc) 18%, transparent), color-mix(in srgb, var(--acc) 50%, transparent), rgba(94,231,255,.45)); }
   .vh-line i { position: absolute; inset: 0; width: 22%; background: linear-gradient(90deg, transparent, #ffc6ee, transparent); transform: translateX(-100%); }
   .vh-node { z-index: 1; gap: 6px; padding: 0 2px; min-width: 0; color: var(--text-2); font: 700 11px/1.2 var(--ui); }
@@ -1520,7 +1520,7 @@
   @keyframes vh-wave { from { opacity: .8; transform: scale(1); } to { opacity: 0; transform: scale(1.35); } }
   @keyframes vh-scan { to { transform: translateX(340%); } }
   @media (max-width: 760px) {
-    .vh-track { grid-template-columns: repeat(8, minmax(0, 1fr)); row-gap: 0; }
+    .vh-track { grid-template-columns: repeat(9, minmax(0, 1fr)); row-gap: 0; }
     .vh-line { top: 15px; }
     .vh-dot { width: 30px; height: 30px; font-size: 12px; }
     .vh-node { font-size: 9px; gap: 4px; }
@@ -1553,6 +1553,86 @@
   .vh-tile:hover { border-color: var(--edge-hi-a); }
   .vh-tile b { font: 700 14px var(--ui); } .vh-tile small { font: 600 12px var(--read); }
   .vh-ic { width: 40px; height: 40px; border-radius: 12px; color: var(--acc); }
+
+  /* ═════════ The card of each video in 9 steps (like Atomic Studio's card): the steps with their names, the box of
+     the work in progress, the section of its step and the bar at the bottom with your OK ═════════ */
+  .stages.nine, .vh-card .stages.nine { grid-template-columns: repeat(9, 1fr); }
+  #hub-video { display: grid; gap: 12px; }
+  .hv-head { display: grid; gap: 4px; }
+  .hv-back { justify-self: start; }
+  .hv-title { margin: 4px 0 0; }
+  .hv-steps { margin: 2px 0 6px; gap: 4px; }
+  .hv-steps span { position: relative; height: 6px; border-radius: 3px; }
+  .hv-steps span small { position: absolute; top: 10px; left: 0; right: 0; text-align: center; font: 700 10.5px/1.2 var(--ui); color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hv-steps span.now small { color: var(--acc); } .hv-steps span.done small { color: var(--text); }
+  .hv-steps { margin-bottom: 22px; }
+  .hv-proc, .hv-fail { display: grid; gap: 10px; border-color: rgba(94,231,255,.45); background: linear-gradient(180deg, rgba(94,231,255,.07), transparent 70%), var(--glass-a); }
+  .hv-fail { border-color: color-mix(in srgb, var(--down, #ff6b6b) 60%, transparent); background: var(--glass-a); }
+  .hv-fail p { margin: 0; }
+  .hv-proc-who { display: flex; align-items: center; gap: 12px; font: 700 14.5px/1.4 var(--ui); }
+  .hv-proc-steps { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; counter-reset: hv; }
+  .hv-proc-steps li { counter-increment: hv; display: flex; gap: 10px; align-items: center; font: 600 13px/1.4 var(--read); color: var(--text-2); }
+  .hv-proc-steps li::before { content: counter(hv); flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font: 700 11px var(--ui); border: 1.5px solid #2e2840; }
+  .hv-proc-steps li.done { color: var(--text); } .hv-proc-steps li.done::before { content: "✓"; border-color: var(--acc); color: var(--acc); }
+  .hv-proc-steps li.now { color: var(--text); } .hv-proc-steps li.now::before { border-color: var(--cy); color: var(--cy); box-shadow: 0 0 10px rgba(94,231,255,.4); }
+  .hv-panel { display: grid; gap: 10px; }
+  .hv-panel h3 { margin: 0; font: 700 16px/1.3 var(--ui); }
+  .hv-field { display: grid; gap: 4px; font: 700 12px var(--ui); color: var(--text-2); }
+  .hv-field > input, .hv-field > textarea, .hv-field > select { width: 100%; }
+  .hv-scenes { display: grid; gap: 10px; }
+  .hv-scene { display: grid; gap: 6px; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--edge-a); background: rgba(255,255,255,.025); }
+  .hv-scene-h { display: flex; align-items: center; gap: 8px; }
+  .hv-scene-h b { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--acc) 22%, transparent); color: var(--text); font: 700 12px var(--ui); }
+  .hv-scene-h small { flex: 1; color: var(--text-2); font: 600 12px var(--read); }
+  .hv-x { padding: 2px 9px; }
+  .hv-media { width: 100%; max-height: 62vh; border-radius: 14px; background: #000; }
+  audio.hv-media { max-height: none; background: none; }
+  .hv-vids { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+  .hv-vids figure { margin: 0; display: grid; gap: 4px; } .hv-vids figcaption { font: 700 12px var(--ui); color: var(--text-2); }
+  .hv-before .hv-media { opacity: .85; }
+  .hv-durs, .hv-shots { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+  .hv-durs li, .hv-shots li { display: grid; grid-template-columns: 84px 1fr; gap: 2px 10px; font: 600 13px/1.45 var(--read); color: var(--text); }
+  .hv-durs li b, .hv-shots li b { color: var(--acc); font: 700 12.5px var(--ui); }
+  .hv-shots li small { grid-column: 2; color: var(--text-2); font: 600 12px/1.4 var(--read); }
+  .hv-thumbs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .hv-thumb { display: grid; gap: 4px; padding: 10px; border-radius: 14px; border: 1px solid var(--edge-a); background: rgba(255,255,255,.03); color: var(--text); text-align: left; font: 600 13px var(--read); cursor: pointer; }
+  .hv-thumb.on { border-color: var(--acc); box-shadow: 0 0 12px color-mix(in srgb, var(--acc) 35%, transparent); }
+  .hv-now { position: sticky; bottom: 12px; z-index: 6; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 12px; border-radius: 16px;
+    border: 1px solid var(--edge-hi-a, var(--edge-a)); background: color-mix(in srgb, var(--ink, #0d0a18) 88%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+  .hv-now-t { flex: 1; min-width: 180px; display: grid; } .hv-now-t small { font: 700 10.5px var(--ui); letter-spacing: .08em; text-transform: uppercase; color: var(--acc); } .hv-now-t b { font: 700 14px/1.35 var(--ui); }
+  .hv-more { position: relative; } .hv-more summary { cursor: pointer; list-style: none; font: 700 13px var(--ui); color: var(--text-2); padding: 8px 10px; border-radius: 10px; border: 1px solid var(--edge-a); }
+  .hv-more summary::-webkit-details-marker { display: none; }
+  .hv-more-in { position: absolute; right: 0; bottom: calc(100% + 8px); display: grid; gap: 6px; padding: 8px; min-width: 170px; border-radius: 14px; border: 1px solid var(--edge-a); background: var(--ink, #0d0a18); box-shadow: 0 12px 30px rgba(0,0,0,.5); }
+
+  .hv-thumb { gap: 8px; cursor: default; }
+  .hv-thumb-pic canvas { display: block; width: 100%; max-width: 240px; margin: 0 auto; height: auto; aspect-ratio: 9 / 16; border-radius: 10px; background: #12041f; }
+  .hv-thumb-h { display: flex; align-items: baseline; gap: 8px; } .hv-thumb-h b { font: 800 16px var(--ui); color: var(--acc); } .hv-thumb-h small { color: var(--text-2); font: 600 12px var(--read); }
+  .hv-thumb-t { font: 800 14px/1.3 var(--ui); }
+  .hv-thumb .row { gap: 6px; flex-wrap: wrap; } .hv-thumb .row input { flex: 1; min-width: 0; }
+  .hv-tnotes { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+  .hv-tnotes li { display: flex; gap: 6px; align-items: baseline; font: 600 12.5px/1.4 var(--read); } .hv-tnotes li span { flex: 1; } .hv-tnotes li small { color: var(--text-2); }
+  .hv-tnotes li.done span { text-decoration: line-through; color: var(--text-2); }
+  .hv-text { display: grid; gap: 5px; } .hv-text-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; } .hv-text-h b { font: 700 13px var(--ui); }
+  .hv-text-i { display: flex; flex-wrap: wrap; gap: 4px 12px; font: 600 12px var(--read); color: var(--text-2); } .hv-warn { color: var(--warn); }
+  .hv-alts { align-items: center; }
+  .hv-check { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font: 600 13.5px var(--read); color: var(--text-2); } .hv-check li.ok { color: var(--up); }
+  .hv-when { width: fit-content; }
+  .hv-dates { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; }
+  .hv-res { display: flex; flex-wrap: wrap; gap: 6px; }
+  .hv-res-n { padding: 3px 10px; border-radius: 999px; border: 1px solid var(--edge-a); font: 600 12.5px var(--read); color: var(--text-2); } .hv-res-n b { color: var(--text); margin-right: 4px; }
+  .hv-res-n.hot { border-color: var(--up); color: var(--text); } .hv-res-n.cold { border-color: color-mix(in srgb, var(--down) 50%, transparent); }
+  .hv-ok { white-space: nowrap; }
+  .hv-sub span + span::before { content: " · "; }
+  .hv-res-n span + span::before { content: " · "; } .hv-res-n b + span::before { content: " "; }
+  .hv-warn::before { content: "⚠ "; }
+  .hv-check li::before { content: "○ "; } .hv-check li.ok::before { content: "✓ "; }
+  @media (max-width: 699px) { .hv-now-t { flex: 1 1 100%; } }
+  @media (max-width: 699px) {
+    .hv-now { bottom: calc(74px + env(safe-area-inset-bottom)); }
+    .hv-steps span small { font-size: 8.5px; }
+    .hv-thumbs { grid-template-columns: 1fr; }
+    .hv-ok { flex: 1; }
+  }
 
   /* ═════════ The Atomic Studio look, parts 4 and 5: Rivals and the pages under More ═════════
      Rivals is one glass list with the "times their normal" number big on the left, like Atomic's. Every page under More
@@ -2331,7 +2411,7 @@
         </section>
         <details class="card form vh-make" id="av">
           <summary><span class="vh-plus" aria-hidden="true">＋</span><strong>Make a video</strong><span class="note">👾 Pixel or 🧊 3D · up to 10 min</span></summary>
-          <ol class="wiz-steps" id="av-steps"><li data-s="1">Idea</li><li data-s="2">Script</li><li data-s="3">Make it</li></ol>
+          <ol class="wiz-steps" id="av-steps" hidden><li data-s="1">Idea</li><li data-s="2">Script</li><li data-s="3">Make it</li></ol>
           <div class="wiz" id="av-s1">
             <input type="text" id="av-topic" placeholder="What's the video about? e.g. What if a building was 2 km tall?" aria-label="Video topic">
             <div class="slider-row"><label for="av-sec">Length</label><input type="range" id="av-sec" min="10" max="600" step="5" value="45"><output id="av-sec-out">45 s</output></div>
@@ -2345,7 +2425,7 @@
               <button class="avopt" data-v="3d" role="radio"><b>🧊 3D Pro · Blender</b><span>Rendered on your Mac's GPU, 1440p</span></button>
             </div>
             <textarea id="av-notes" rows="2" placeholder="Notes for the script (optional): facts to include, who it's for, ending…" aria-label="Notes"></textarea>
-            <div class="row"><button class="btn grow-0" id="av-own">I'll write it myself</button><div class="note">Step 1 of 3: Claude writes a script on your Mac that you can edit before anything is made.</div><button class="btn primary" id="av-write">✨ Write script</button></div>
+            <div class="row"><button class="btn grow-0" id="av-own">I'll write it myself</button><div class="note">Claude writes the script on your Mac. Then the video waits for your OK at every step: script, voice, scenes, draft, final video, thumbnail, texts and publishing.</div><button class="btn primary" id="av-write">✨ Write script</button></div>
             <div class="note" id="av-gpu"></div>
             <div class="note av-wait" id="av-wait" role="status" hidden></div>
           </div>
@@ -2370,6 +2450,7 @@
           <div class="err" id="av-err" role="alert"></div>
         </details>
         <section class="vh-sec"><h2 class="vh-h" id="vh-active-h">In progress</h2><div class="list vh-list" id="hub-active"></div></section>
+        <section class="vh-sec" id="vh-recent-sec" hidden><h2 class="vh-h">Just published</h2><div class="list vh-list" id="vh-recent"></div></section>
         <section class="vh-sec"><h2 class="vh-h">Ready and published</h2><div class="list vh-list" id="hub-done"></div></section>
         <section class="vh-next" aria-label="Ideas for the next one">
           <div class="vh-idea"><input type="text" id="hn-title" placeholder="Ideas for the next one" aria-label="Write an idea for the next video" enterkeyhint="done" maxlength="200"><button class="btn primary grow-0" id="hn-create">Add</button></div>
@@ -2391,6 +2472,7 @@
         <div class="err" id="hn-err" role="alert"></div>
         <section class="vh-sec"><h2 class="vh-h">More from the studio</h2><div class="vh-more" id="vh-more"></div></section>
       </div>
+      <div id="hub-video" hidden></div>
       <div id="hub-project" hidden>
         <div class="row"><button class="btn grow-0" id="hp-back">← Video Hub</button><span class="note" id="hp-meta"></span></div>
         <h2 id="hp-title"></h2>
@@ -4233,16 +4315,18 @@ function projectCard(pr) {
 // The card's button says what's next, like Atomic Studio («Review script», «Pick thumbnail»…)
 const PROJ_BTN = { idea: "Start", script: "Review script", record: "Open shot list", edit: "Open", thumbnail: "Pick thumbnail", publish: "Publish" };
 // One line of steps for both kinds of video: the AI ones (idea → script → shots → render) and the ones you film (record → edit → thumbnail → publish)
-const TRACK = [["idea", "Idea"], ["script", "Script"], ["shots", "Shots"], ["render", "Render"], ["record", "Record"], ["edit", "Edit"], ["thumbnail", "Thumb"], ["publish", "Publish"]];
+const TRACK = [["idea", "Idea"], ["script", "Script"], ["voice", "Voice"], ["scenes", "Scenes"], ["draft", "Draft"], ["final", "Render"], ["thumb", "Thumb"], ["text", "Text"], ["publish", "Publish"]];
+const PROJ_ON_TRACK = { idea: "idea", script: "script", record: "voice", edit: "draft", thumbnail: "thumb", publish: "publish" };
 const HUBF = { who: "all", stage: null };
 function hubItems() {
   const out = [];
   // The AI video whose script you're writing or reviewing (step 1 waiting for Claude, step 2 or 3 of «Make a video»)
   if (AVD.pending || (AVD.step >= 2 && AVD.scenes?.length)) out.push({ draft: true, stage: "script", who: AVD.pending || AVD.fixTask ? "claude" : "you" });
-  for (const pr of HUB.projects || []) { const st = STAGES[pr.stage][0]; if (st !== "done") out.push({ pr, stage: st, who: pr.working ? "claude" : "you" }); }
+  for (const pr of HUB.projects || []) { const st = STAGES[pr.stage][0]; if (st !== "done") out.push({ pr, stage: PROJ_ON_TRACK[st] || st, who: pr.working ? "claude" : "you" }); }
   for (const v of AV.list || []) {
+    if (v.hub) { if (v.stage !== "done") out.push({ hv: v, stage: v.stage, who: hvWho(v) }); continue; }
     if (v.status === "done") continue;
-    out.push({ v, stage: v.status === "planning" ? "shots" : "render", who: v.status === "failed" ? "you" : v.status === "planning" ? "claude" : "render" });
+    out.push({ v, stage: v.status === "planning" ? "scenes" : "final", who: v.status === "failed" ? "you" : v.status === "planning" ? "claude" : "render" });
   }
   return out;
 }
@@ -4396,19 +4480,455 @@ function drawHub() {
   const shown = items.filter(x => (HUBF.who === "all" || x.who === HUBF.who) && (!HUBF.stage || x.stage === HUBF.stage));
   const order = { you: 0, render: 1, claude: 2 };
   shown.sort((a, b) => order[a.who] - order[b.who]);
-  act.replaceChildren(...shown.map(x => x.draft ? draftCard() : x.pr ? projectCard(x.pr) : vhRunCard(x.v)));
+  act.replaceChildren(...shown.map(x => x.draft ? draftCard() : x.pr ? projectCard(x.pr) : x.hv ? hvCard(x.hv) : vhRunCard(x.v)));
   drawNextIdeas();
   $("vh-active-h").textContent = HUBF.stage ? `In progress · ${TRACK.find(t => t[0] === HUBF.stage)[1]}` : HUBF.who !== "all" ? `In progress · ${{ you: "Your turn", claude: "Claude working", render: "Rendering" }[HUBF.who]}` : "In progress";
   if (!act.children.length) act.append(el("div", "vh-empty", items.length ? "Nothing here with this filter." : "Nothing in progress. Make a video above, or add an idea below."));
-  const ready = (AV.list || []).filter(v => v.status === "done").sort((a, b) => (b.done || 0) - (a.done || 0)).map(videoCard);
+  const ready = (AV.list || []).filter(v => v.hub ? v.stage === "done" : v.status === "done").sort((a, b) => (b.published?.t || b.done || 0) - (a.published?.t || a.done || 0)).map(v => v.hub ? hvCard(v) : videoCard(v));
   const pub = (HUB.projects || []).filter(pr => STAGES[pr.stage][0] === "done").map(projectCard);
   done.replaceChildren(...ready, ...pub);
   if (!done.children.length) done.append(el("div", "vh-empty", "Nothing finished yet."));
+  drawRecent();
   // more from the studio
   const tile = (ic, t, sub, href) => { const a = Object.assign(el("a", "vh-tile"), { href }); const tx = el("div"); tx.append(el("b", null, t), el("small", null, sub)); const icn = el("span", "vh-ic"); icn.append(ic); a.append(icn, tx); return a; };
   const posts = Object.values(D?.videos || {}).reduce((n, l) => n + (l?.length || 0), 0);
   $("vh-more").replaceChildren(tile("▶", "Your posts", posts ? `${posts} posts measured` : "Views, likes and comments", "#analytics"), tile("💡", "Trending and ideas", "What's taking off in your niche", "#trending"),
     tile("🗓️", "When to post", "Your best hours on each network", "#analytics"), tile(virusAvatar(22), "Ask " + aiNameText(), "Titles, hooks and scripts", "#studio"));
+}
+// ───────── Video Hub in 9 steps, like Atomic Studio: every step waits for your OK, and your Mac makes each piece
+// (Claude writes the script and plans the shots; the voice, the draft at half size and the final video at 1440×2560) ─────────
+const HSTAGES = [["idea", "Idea"], ["script", "Script"], ["voice", "Voice"], ["scenes", "Scenes"], ["draft", "Draft"], ["final", "Render"], ["thumb", "Thumb"], ["text", "Text"], ["publish", "Publish"]];
+const HV = { open: null, timer: null, links: {}, tab: null };
+const hvIdx = v => v.stage === "done" ? HSTAGES.length : Math.max(0, HSTAGES.findIndex(s => s[0] === v.stage));
+const hvBusy = v => ["queued", "working", "planning"].includes(v.status) || !!(v.scriptWait || v.thumbsWait || v.kitWait);
+const hvWho = v => v.status === "failed" ? "you" : ["queued", "working"].includes(v.status) ? "render" : hvBusy(v) ? "claude" : "you";
+const HV_PHASE = { voice: "Voice", draft: "Draft", final: "Final video" };
+const HV_YOURS = { idea: "Idea: waiting for your OK", script: "Script: read it, change what you want and approve it", voice: "Voice: listen to it",
+  scenes: "Scenes: check the shots", draft: "Draft: watch it, leave notes or approve it", final: "Final video: check it", thumb: "Thumbnail: pick one",
+  text: "Texts: edit them and approve", publish: "Publish: post it, then mark it published", done: "Published" };
+const HV_NEXT = { idea: "✨ Write the script", script: "Script ready →", voice: "Voice ready →", scenes: "Scenes ready →", draft: "Draft ready → make the final",
+  final: "Accept final video →", thumb: "Use this thumbnail →", text: "Texts ready →", publish: "I published it" };
+const HV_REDO = { script: "script", voice: "voice", scenes: "scenes", draft: "draft", final: "final", thumb: "thumbs", text: "text" };
+const lookLook = v => v.look === "3d" ? "🧊 3D" : "👾 Pixel", lookSecs = v => v.seconds ? (v.seconds >= 60 ? Math.round(v.seconds / 6) / 10 + " min" : v.seconds + " s") : null;
+const lookLine = v => [lookLook(v), lookSecs(v)].filter(Boolean).join(" · ");
+// What's happening with it now, in one line
+function hvDoing(v) {
+  const mac = !!CORE?.gpu?.online, pct = Math.round(v.pct || 0), ph = HV_PHASE[v.phase] || "Render";
+  if (v.status === "failed") return "Didn't work: " + (v.error || "unknown error");
+  if (v.scriptWait) return mac ? "Script: Claude is writing it on your Mac" : "Script: waiting for your Mac, Claude writes it as soon as it's on";
+  if (v.status === "planning") return mac ? `Scenes: ${v.step || "Claude is planning the shots on your Mac"}` : "Scenes: waiting for your Mac, Claude plans the shots as soon as it's on";
+  if (v.thumbsWait) return mac ? "Thumbnail: Claude is picking 3 moments" : "Thumbnail: waiting for your Mac";
+  if (v.kitWait) return mac ? "Texts: Claude is writing the titles and captions" : "Texts: waiting for your Mac";
+  if (v.status === "queued") return `${ph}: in line, ${v.look === "3d" || mac ? "your Mac makes it next" : "the cloud takes it when your Mac is off"}`;
+  if (v.status === "working") return `${ph}: ${v.step || "working"} · ${pct} %`;
+  return HV_YOURS[v.stage] || "";
+}
+function hvBar(v, labels) {
+  const n = hvIdx(v), bar = el("div", "stages nine" + (labels ? " hv-steps" : ""));
+  HSTAGES.forEach(([, t], i) => { const s = el("span", i < n ? "done" : i === n ? "now" : ""); if (labels) s.append(el("small", null, t)); bar.append(s); });
+  bar.setAttribute("aria-label", n >= HSTAGES.length ? "Published" : `Step ${n + 1} of 9: ${HSTAGES[n][1]}`);
+  return bar;
+}
+function hvProgress(v) {
+  if (!["queued", "working"].includes(v.status)) return [];
+  const pct = Math.round(v.pct || 0), pb = el("div", "bar vh-pbar"), f = el("span"); f.style.width = (v.status === "queued" ? 0 : Math.max(3, pct)) + "%"; pb.append(f);
+  const meta = el("div", "vh-eta"), eta = vhEta(v);
+  meta.append(el("b", "num", `${v.status === "queued" ? 0 : pct} %`), eta ? el("span", null, eta) : "");
+  return [pb, meta];
+}
+// A video in the list: its 9 steps, what's happening and the button to open it
+function hvCard(v) {
+  const w = hvWho(v), fin = v.stage === "done", failed = v.status === "failed";
+  const it = el("div", "item vh-card hv " + (fin ? "finished" : w === "you" ? "you" : "work")), top = el("div", "item-top"), name = el("div", "vh-name");
+  const open = el("button", "link", v.title || v.topic); open.addEventListener("click", () => hvGo(v.id));
+  name.append(open, el("span", "vh-badge " + (w === "you" ? "you" : "work"), fin ? "Published" : failed ? "Error" : w === "you" ? "Your turn" : w === "claude" ? "● Claude" : `● ${HV_PHASE[v.phase] || "Render"} ${Math.round(v.pct || 0)} %`));
+  const lk = el("span", "note hv-sub"); lk.append(...[lookLook(v), lookSecs(v)].filter(Boolean).map(t => el("span", null, t)));
+  top.append(name, lk);
+  const status = el("div", "status"); status.append(el("span", "dot" + (fin ? " ok" : w === "you" ? "" : " work")), fin ? `Published ${ago(v.published?.t || v.updated)}` : hvDoing(v));
+  const row = el("div", "row"), go = el("button", "btn grow-0" + (w === "you" && !fin ? " primary" : ""), fin ? "Open" : w === "you" ? `Open · ${HSTAGES[hvIdx(v)]?.[1] || "Publish"}` : "See progress");
+  go.addEventListener("click", () => hvGo(v.id));
+  row.append(go);
+  if (v.filter?.verdict && !fin && hvIdx(v) < 2) row.append(el("span", "vh-foot", `Filter: ${v.filter.verdict}`));
+  it.append(top, hvBar(v), status, ...hvProgress(v), row);
+  return it;
+}
+const hvGo = id => { location.hash = "#hub/" + id; };
+// The signed links of its files (voice, draft, before, final), made again when one of them changes
+async function hvLinks(v) {
+  const k = [v.id, v.version || 0, v.voiceFile?.version || 0, v.final?.t || 0, v.prev?.version || 0].join(":"), have = HV.links[k];
+  if (have && have.expires - Date.now() > 10 * 60e3) return have;
+  return (HV.links[k] = await api(`/videos/${v.id}/link`, "POST", {}));
+}
+async function hvLoad(id) {
+  try { const r = await api("/hub/videos/" + id); HV.open = r.video; const i = (AV.list || []).findIndex(x => x.id === id); if (i >= 0) AV.list[i] = r.video; }
+  catch (e) { HV.open = { id, missing: e.message }; }
+  drawHubVideo();
+}
+async function hvAct(btn, err, path, body, method = "POST") {
+  await busy(btn, err, async () => {
+    const r = await api(`/hub/videos/${HV.open.id}${path}`, method, body || {});
+    if (r.video) HV.open = r.video;
+    drawHubVideo(); loadVideos();
+  });
+}
+function drawHubVideo() {
+  const box = $("hub-video"), v = HV.open;
+  clearTimeout(HV.timer);
+  $("hub-list-view").hidden = !!v || !!HUB.open; $("hub-project").hidden = !HUB.open || !!v; box.hidden = !v;
+  if (!v) { box.replaceChildren(); return; }
+  const back = el("button", "rd-back hv-back", "‹ Video Hub"); back.addEventListener("click", () => { location.hash = "#hub"; });
+  if (v.loading) { box.replaceChildren(back, el("div", "vh-empty", "Loading…")); return; }
+  if (v.missing) { box.replaceChildren(back, el("div", "vh-empty", "This video isn't here anymore: " + v.missing)); return; }
+  const w = hvWho(v), fin = v.stage === "done", err = el("div", "err"); err.setAttribute("role", "alert");
+  const head = el("div", "hv-head"), title = el("h2", "view-title hv-title", v.title || v.topic);
+  const sub = el("div", "view-sub hv-sub"); sub.append(...[lookLook(v), lookSecs(v), v.version ? `draft v${v.version}` : null, v.ideaId ? "from your idea bank" : null, `started ${ago(v.t || v.updated)}`].filter(Boolean).map(t => el("span", null, t)));
+  head.append(back, title, sub);
+  const parts = [head, hvBar(v, true)];
+  // The box of the work in progress: what your Mac or Claude is doing, step by step, with Cancel
+  if (hvBusy(v)) {
+    const proc = el("section", "card hv-proc"), who = el("div", "hv-proc-who");
+    who.append(virusAvatar(40, "thinking"), el("b", null, hvDoing(v)));
+    proc.append(who, ...hvProgress(v));
+    const steps = el("ol", "hv-proc-steps"), list = v.status === "planning" ? ["Claude reads the script and the voice times", "Claude writes the shots", "Ready for your OK"]
+      : v.scriptWait ? ["Claude reads the idea and your notes", "Claude writes the scenes", "Ready for your OK"]
+      : v.phase === "voice" ? ["Mark says each line (lines already made are reused)", "Joining the lines", "Uploading the voice"]
+      : v.phase ? ["Voice lines (reused, no credits)", v.look === "3d" ? "Blender draws every frame" : "pixelfx draws every frame", "Adding subtitles and sound", "Uploading"] : [];
+    const at = Math.min(list.length - 1, v.status === "queued" ? -1 : Math.floor((v.pct || 0) / (100 / Math.max(1, list.length))));
+    list.forEach((t, i) => steps.append(el("li", i < at ? "done" : i === at ? "now" : "", t)));
+    if (list.length) proc.append(steps);
+    const cancel = el("button", "btn danger grow-0", "Cancel"); cancel.addEventListener("click", () => hvAct(cancel, err, "/cancel"));
+    const row = el("div", "row"); row.append(cancel, el("span", "vh-foot", "It updates by itself while you're here")); proc.append(row);
+    parts.push(proc);
+    HV.timer = setTimeout(() => { if (location.hash === "#hub/" + v.id) hvLoad(v.id); }, 5000);
+  }
+  if (v.status === "failed") {
+    const f = el("section", "card hv-fail"), again = el("button", "btn primary grow-0", "Try again");
+    f.append(el("b", null, "Didn't work"), el("p", "note", v.error || "unknown error"));
+    again.addEventListener("click", () => hvAct(again, err, "/redo", { what: HV_REDO[v.stage] || "draft" }));
+    const r = el("div", "row"); r.append(again); f.append(r); parts.push(f);
+  }
+  const panel = el("section", "card form hv-panel");
+  HV.beforeNext = HV.nextPath = HV.nextBody = null;
+  (HV_DRAW[v.stage] || HV_DRAW.done)(v, panel, err);
+  parts.push(panel, err);
+  // The bar at the bottom: what's next, and your OK
+  const now = el("div", "hv-now"), txt = el("div", "hv-now-t");
+  txt.append(el("small", null, "Now"), el("b", null, fin ? "Published" : hvDoing(v)));
+  now.append(txt);
+  if (!fin && w === "you" && v.status !== "failed" && HV_NEXT[v.stage]) {
+    const ok = el("button", "btn primary grow-0 hv-ok", HV_NEXT[v.stage]);
+    const path = HV.nextPath || "/next", body = HV.nextBody;
+    ok.addEventListener("click", async () => { await (HV.beforeNext?.() || Promise.resolve()); hvAct(ok, err, path, body?.()); });
+    now.append(ok);
+  }
+  const more = el("details", "hv-more"); more.append(el("summary", null, "More"));
+  const mb = el("div", "hv-more-in");
+  if (hvIdx(v) > 0 && !fin && !["working"].includes(v.status)) { const b = el("button", "btn grow-0", "← Step back"); b.addEventListener("click", () => hvAct(b, err, "/back")); mb.append(b); }
+  const del = el("button", "btn danger grow-0", "Delete video");
+  del.addEventListener("click", () => { if (confirm("Delete this video and its files?")) busy(del, err, async () => { await api("/hub/videos/" + v.id, "DELETE"); location.hash = "#hub"; loadVideos(); }); });
+  mb.append(del); more.append(mb); now.append(more);
+  parts.push(now);
+  box.replaceChildren(...parts);
+}
+// One row: a label and a control
+const hvField = (label, ctrl) => { const l = el("label", "hv-field"); l.append(el("span", null, label), ctrl); return l; };
+const hvRow = (...xs) => { const r = el("div", "row"); r.append(...xs.filter(Boolean)); return r; };
+async function hvPlayer(kind, v, tag = "video") {
+  const m = el(tag, "hv-media"); m.controls = true; m.playsInline = true; m.preload = "metadata"; m.setAttribute("playsinline", "");
+  hvLinks(v).then(l => { m.src = (kind === "file" ? l.url : l[kind]) || ""; }).catch(() => blobOf(`/videos/${v.id}/${kind}?v=${v.version || 0}.${v.voiceFile?.version || 0}.${v.final?.t || 0}`).then(u => { m.src = u; }).catch(() => {}));
+  return m;
+}
+const HV_DRAW = {
+  idea(v, p, err) {
+    const topic = Object.assign(el("input"), { type: "text", value: v.topic || "" }), sec = Object.assign(el("input"), { type: "number", min: 10, max: 600, step: 5, value: v.seconds || 45 });
+    const tone = Object.assign(el("input"), { type: "text", value: v.tone || "", placeholder: "Curious and surprising" }), ctx = Object.assign(el("textarea"), { rows: 3, value: v.context || "", placeholder: "Facts to include, who it's for, the ending…" });
+    const look = el("div", "avseg"); look.setAttribute("role", "radiogroup");
+    for (const [k, t] of [["pixel", "👾 Pixel"], ["3d", "🧊 3D"]]) { const b = el("button", "avopt" + ((v.look || "pixel") === k ? " on" : ""), t); b.setAttribute("role", "radio"); b.dataset.v = k; look.append(b); }
+    look.addEventListener("click", e => { const b = e.target.closest(".avopt"); if (!b) return; for (const x of look.children) x.classList.toggle("on", x === b); save(); });
+    const save = () => api("/hub/videos/" + v.id, "PUT", { topic: topic.value, seconds: +sec.value, tone: tone.value, context: ctx.value, look: look.querySelector(".on")?.dataset.v }).then(r => { HV.open = r.video; }).catch(e => { err.textContent = e.message; });
+    for (const x of [topic, sec, tone, ctx]) x.addEventListener("change", save);
+    HV.beforeNext = save;
+    const own = el("button", "btn grow-0", "I have a script");
+    own.addEventListener("click", () => save().then(() => hvAct(own, err, "/next", { own: true })));
+    p.append(el("h3", null, "The idea"), hvField("What it's about", topic), hvField("Length (seconds)", sec), hvField("Look", look), hvField("Tone", tone), hvField("Notes for Claude", ctx),
+      hvRow(own, el("span", "note", "“Write the script” sends it to Claude on your Mac; or write it yourself.")));
+    if (v.filter?.verdict) { const f = el("div", "note hv-sub"); f.append(el("span", null, `Before you post filter: ${v.filter.verdict}`), v.filter.note ? el("span", null, v.filter.note) : ""); p.append(f); }
+  },
+  script(v, p, err) {
+    if (v.scriptWait) { p.append(el("div", "vh-empty", "Claude is writing the script. You'll edit it here when it's ready.")); return; }
+    const title = Object.assign(el("input"), { type: "text", value: v.title || "" }), cap = Object.assign(el("textarea"), { rows: 2, value: v.caption || "", placeholder: "Post caption and hashtags" });
+    const list = el("div", "hv-scenes"), notes = new Map();
+    const scenes = (v.scenes || []).map(s => ({ say: s.say || "", image: s.image || "" }));
+    const draw = () => {
+      list.replaceChildren(...scenes.map((s, i) => {
+        const c = el("div", "hv-scene"), say = Object.assign(el("textarea"), { rows: 2, value: s.say }), img = Object.assign(el("textarea"), { rows: 2, value: s.image });
+        say.setAttribute("aria-label", `Scene ${i + 1}: what the voice says`); img.setAttribute("aria-label", `Scene ${i + 1}: what we see`);
+        say.addEventListener("input", () => { s.say = say.value; }); img.addEventListener("input", () => { s.image = img.value; });
+        const note = Object.assign(el("input"), { type: "text", value: notes.get(i) || "", placeholder: "Note for Claude on this scene (optional)" });
+        note.addEventListener("input", () => { if (note.value.trim()) notes.set(i, note.value); else notes.delete(i); });
+        const x = el("button", "btn grow-0 hv-x", "✕"); x.title = "Remove this scene"; x.addEventListener("click", () => { scenes.splice(i, 1); draw(); });
+        const h = el("div", "hv-scene-h"); h.append(el("b", "num", String(i + 1)), el("small", null, `${s.say.split(/\s+/).filter(Boolean).length} words`), x);
+        c.append(h, hvField("Says", say), hvField("We see", img), note); return c;
+      }));
+    };
+    draw();
+    const save = () => api("/hub/videos/" + v.id, "PUT", { title: title.value, caption: cap.value, scenes }).then(r => { HV.open = r.video; return r; });
+    HV.beforeNext = () => save().catch(e => { err.textContent = e.message; });
+    const add = el("button", "btn grow-0", "＋ Add scene"); add.addEventListener("click", () => { scenes.push({ say: "", image: "" }); draw(); });
+    const keep = el("button", "btn grow-0", "Save"); keep.addEventListener("click", () => busy(keep, err, async () => { await save(); keep.textContent = "Saved ✓"; }));
+    const fix = el("button", "btn grow-0", "Fix with my notes");
+    fix.addEventListener("click", () => busy(fix, err, async () => {
+      if (!notes.size) throw new Error("Write a note on a scene first.");
+      await save();
+      await api("/videos/script/fix", "POST", { videoId: v.id, title: title.value, scenes, notes: [...notes].map(([i, text]) => ({ scene: i + 1, text })), seconds: v.seconds, look: v.look, version: v.scriptVersion || 1 });
+      await hvLoad(v.id);
+    }));
+    const redo = el("button", "btn grow-0", "↻ New script");
+    redo.addEventListener("click", () => { if (confirm("Ask Claude for a whole new script?")) hvAct(redo, err, "/redo", { what: "script" }); });
+    const words = scenes.reduce((a, s) => a + s.say.split(/\s+/).filter(Boolean).length, 0);
+    p.append(el("h3", null, v.scriptVersion ? `Script · version ${v.scriptVersion}` : "Script"), el("div", "note", `${scenes.length} scenes · ${words} words · about ${Math.round(words / 2.6)} s of voice`),
+      hvField("Title", title), list, hvRow(add, keep, fix, redo), hvField("Caption", cap));
+    if (v.prevScript?.version) p.append(el("div", "note", `Version ${v.prevScript.version} is kept: Step back and redo if you liked it more.`));
+  },
+  voice(v, p, err) {
+    if (!v.voiceFile?.parts) { p.append(el("div", "vh-empty", hvBusy(v) ? "Your Mac is making the voice with Mark." : "No voice yet: use “Make it again” below.")); }
+    else {
+      const vf = v.voiceFile;
+      const info = el("div", "note hv-sub"); info.append(...["Mark · ElevenLabs", `${Math.round(vf.duration || 0)} s`, `${vf.reused || 0} reused, ${vf.made || 0} new`, vf.chars ? `${vf.chars.toLocaleString("en-US")} characters` : null].filter(Boolean).map(t => el("span", null, t)));
+      p.append(el("h3", null, `Voice · take ${vf.version || 1}`), info);
+      hvPlayer("voice", v, "audio").then(a => p.insertBefore(a, p.children[2] || null));
+      const durs = el("ol", "hv-durs");
+      (v.scenes || []).forEach((s, i) => { const li = el("li"); li.append(el("b", "num", `${(vf.durs?.[i] || 0).toFixed(1)} s`), el("span", null, s.say)); durs.append(li); });
+      p.append(durs);
+    }
+    const redo = el("button", "btn grow-0", v.voiceFile?.parts ? "↻ Generate another" : "Make it again");
+    redo.title = "A new take of every line from ElevenLabs (uses credits)";
+    redo.addEventListener("click", () => { if (!v.voiceFile?.parts || confirm("Make every line again with ElevenLabs? It uses credits.")) hvAct(redo, err, "/redo", { what: "voice" }); });
+    if (!hvBusy(v)) p.append(hvRow(redo, el("span", "note", "Lines you already approved are reused for free in the draft and the final video.")));
+  },
+  scenes(v, p, err) {
+    if (!v.plan) { p.append(el("div", "vh-empty", hvBusy(v) ? "Claude is planning the shots." : "No shot plan yet: use “Plan again” below.")); }
+    else {
+      const durs = v.voiceFile?.durs || [], list = el("ol", "hv-shots"); let t = 0;
+      (v.scenes || []).forEach((s, i) => {
+        const d = durs[i] || s.dur || 3, li = el("li"); li.append(el("b", "num", `${mmss(t)}–${mmss(t + d)}`), el("span", null, s.image || "—"), el("small", null, s.say || "")); t += d; list.append(li);
+      });
+      p.append(el("h3", null, `Scenes · ${v.plan.kind === "pixelfx" ? "👾 pixelfx program" : "🧊 Blender scene"}`), el("div", "note", "The times come from the voice. The draft is made at half size so you can check it fast."), list);
+    }
+    const redo = el("button", "btn grow-0", "↻ Plan again"); redo.addEventListener("click", () => hvAct(redo, err, "/redo", { what: "scenes" }));
+    if (!hvBusy(v)) p.append(hvRow(redo));
+  },
+  draft(v, p, err) {
+    if (!v.parts) { p.append(el("div", "vh-empty", hvBusy(v) ? "Your Mac is making the draft." : "No draft yet: use “Make it again” below.")); }
+    else {
+      const notes = (v.notes || []).filter(n => !n.done).length;
+      const info = el("div", "note hv-sub"); info.append(...[`${Math.round(v.duration || 0)} s`, "half size", notes ? `${notes} open note${notes > 1 ? "s" : ""}` : null].filter(Boolean).map(t => el("span", null, t)));
+      p.append(el("h3", null, `Draft · version ${v.version || 1}`), info);
+      const wrap = el("div", "hv-vids"); p.append(wrap);
+      hvPlayer("file", v).then(m => { const f = el("figure"); f.append(m, el("figcaption", null, `Now · v${v.version || 1}`)); wrap.prepend(f); });
+      if (v.prev?.parts) {
+        hvPlayer("prev", v).then(m => { m.muted = true; const f = el("figure", "hv-before"); f.append(m, el("figcaption", null, `Before · v${v.prev.version}`)); wrap.append(f); });
+        const both = el("button", "btn grow-0", "▶ Play both"); both.title = "The new draft and the one before it, side by side from the start";
+        both.addEventListener("click", () => { for (const m of wrap.querySelectorAll("video")) { m.currentTime = 0; m.play().catch(() => {}); } });
+        p.append(hvRow(both, el("span", "note", "Before and after: the one before is muted.")));
+      }
+      const rev = el("button", "btn primary grow-0 hv-review", "Review draft"); rev.title = "Notes at a second, the first 3 seconds and the quality checks, then “Send to Claude”";
+      rev.addEventListener("click", () => { HV.reviewing = v.id; openReview(AV.list?.find(x => x.id === v.id) || v); });
+      p.append(hvRow(rev, el("span", "note", "Leave notes on the frames and send them to Claude: he fixes the shots and your Mac makes a new draft.")));
+    }
+    const redo = el("button", "btn grow-0", "Make it again"); redo.addEventListener("click", () => hvAct(redo, err, "/redo", { what: "draft" }));
+    if (!hvBusy(v)) p.append(hvRow(redo));
+  },
+  final(v, p, err) {
+    if (!v.final?.parts) p.append(el("div", "vh-empty", hvBusy(v) ? v.look === "3d" ? "Your Mac is rendering the final video at 1440×2560: 3D takes a while." : "Your Mac is rendering the final video at 1440×2560." : "No final video yet: use “Render again” below."));
+    else {
+      const info = el("div", "note hv-sub"); info.append(...[`${Math.round(v.final.duration || 0)} s`, `${(v.final.size / 1048576).toFixed(1)} MB`, v.final.took ? `took ${Math.round(v.final.took / 60)} min` : null].filter(Boolean).map(t => el("span", null, t)));
+      p.append(el("h3", null, "Final video · 1440×2560"), info);
+      hvPlayer("final", v).then(m => p.insertBefore(m, p.children[2] || null));
+      const dl = el("button", "btn grow-0", "Download"); dl.addEventListener("click", () => busy(dl, err, async () => { const l = await hvLinks(v); window.open(l.final, "_blank", "noopener"); }));
+      p.append(hvRow(dl));
+    }
+    const redo = el("button", "btn grow-0", "Render again"); redo.addEventListener("click", () => hvAct(redo, err, "/redo", { what: "final" }));
+    if (!hvBusy(v)) p.append(hvRow(redo));
+  },
+  thumb(v, p, err) { hvThumbs(v, p, err); },
+  text(v, p, err) { hvTexts(v, p, err); },
+  publish(v, p, err) { hvPublish(v, p, err); },
+  done(v, p, err) { hvPublish(v, p, err); }
+};
+// ── Thumbnail: Claude's 3 moments, each drawn from the video with its big words; notes for Claude on each one ──
+HV.frames = new Map();
+function hvFrame(v, at) {
+  const k = `${v.id}:${v.final?.t || v.version}:${at}`;
+  if (!HV.frames.has(k)) HV.frames.set(k, (async () => {
+    const l = await hvLinks(v), src = l.final || l.url; if (!src) return null;
+    const vid = el("video"); vid.crossOrigin = "anonymous"; vid.muted = true; vid.playsInline = true; vid.preload = "auto"; vid.src = src;
+    await new Promise((res, rej) => { vid.addEventListener("loadeddata", res, { once: true }); vid.addEventListener("error", rej, { once: true }); setTimeout(rej, 20000); });
+    vid.currentTime = Math.max(0, Math.min(+at || 0, (vid.duration || 1) - 0.1));
+    await new Promise(res => { vid.addEventListener("seeked", res, { once: true }); setTimeout(res, 8000); });
+    const c = el("canvas"); c.width = vid.videoWidth || 720; c.height = vid.videoHeight || 1280; c.getContext("2d").drawImage(vid, 0, 0, c.width, c.height);
+    vid.removeAttribute("src"); vid.load(); return c;
+  })().catch(() => null));
+  return HV.frames.get(k);
+}
+async function hvCover(v, o, W = 270, H = 480) {
+  const c = el("canvas"); c.width = W; c.height = H;
+  paintCover(c.getContext("2d"), W, H, null, o.text, o.color || "#ffe14d");
+  hvFrame(v, o.at).then(img => { if (img) paintCover(c.getContext("2d"), W, H, img, o.text, o.color || "#ffe14d"); });
+  return c;
+}
+async function hvSavePng(v, o, err) {
+  const img = await hvFrame(v, o.at), c = el("canvas"); c.width = 1080; c.height = 1920;
+  paintCover(c.getContext("2d"), 1080, 1920, img, o.text, o.color || "#ffe14d");
+  const blob = await new Promise(r => { try { c.toBlob(r, "image/png"); } catch { r(null); } });
+  if (!blob) { err.textContent = "Your browser didn't let me save the picture: take a screenshot of it instead."; return; }
+  const a = el("a"); a.href = URL.createObjectURL(blob); a.download = `${(v.title || "thumbnail").replace(/[^\w\- ]+/g, "").trim().slice(0, 50) || "thumbnail"} - ${o.id}.png`; document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60e3);
+}
+function hvThumbs(v, p, err) {
+  const th = v.thumbs || {};
+  if (!th.options?.length) { p.append(el("div", "vh-empty", hvBusy(v) ? "Claude is picking 3 moments for the thumbnail." : "No thumbnail ideas yet.")); if (!hvBusy(v)) { const again = el("button", "btn grow-0", "Ask Claude"); again.addEventListener("click", () => hvAct(again, err, "/redo", { what: "thumbs" })); p.append(hvRow(again)); } return; }
+  p.append(el("h3", null, "Thumbnail"), el("div", "note", "Three moments of your video with big words. Pick one, or leave notes and Claude proposes them again."));
+  const g = el("div", "hv-thumbs");
+  for (const o of th.options) {
+    const card = el("div", "hv-thumb" + (th.choice?.id === o.id ? " on" : "")), pic = el("div", "hv-thumb-pic");
+    hvCover(v, o).then(c => pic.append(c));
+    const head = el("div", "hv-thumb-h"); head.append(el("b", null, o.id), el("small", null, `⏱ ${mmss(o.at || 0)}`));
+    const use = el("button", "btn grow-0 hv-choose" + (th.choice?.id === o.id ? " primary" : ""), th.choice?.id === o.id ? "✓ Chosen" : "Choose this");
+    use.addEventListener("click", () => hvAct(use, err, "/thumbs", { choose: o.id }));
+    const notes = el("ul", "hv-tnotes");
+    for (const n of (th.notes || []).filter(n => n.opt === o.id)) {
+      const li = el("li", n.done ? "done" : n.sent ? "sent" : ""); li.append(el("span", null, n.text), el("small", null, n.done ? "done" : n.sent ? "sent to Claude" : ""));
+      if (!n.sent && !n.done) { const x = el("button", "link", "✕"); x.setAttribute("aria-label", "Remove note"); x.addEventListener("click", () => hvAct(x, err, "/thumbs", { dropNote: n.id })); li.append(x); }
+      notes.append(li);
+    }
+    const inp = Object.assign(el("input"), { type: "text", placeholder: "Note for Claude (e.g. shorter words)" }), add = el("button", "btn grow-0 hv-add", "Add");
+    add.addEventListener("click", () => { if (inp.value.trim()) hvAct(add, err, "/thumbs", { note: inp.value.trim(), opt: o.id }); });
+    inp.addEventListener("keydown", e => { if (e.key === "Enter") add.click(); });
+    const save = el("button", "btn grow-0", "Save PNG"); save.title = "1080×1920"; save.addEventListener("click", () => busy(save, err, () => hvSavePng(v, o, err)));
+    card.append(pic, head, el("div", "hv-thumb-t", o.text), o.why ? el("div", "note", o.why) : "", hvRow(use, save), notes, hvRow(inp, add));
+    g.append(card);
+  }
+  p.append(g);
+  const pend = (th.notes || []).filter(n => !n.sent && !n.done).length;
+  if (pend) { const send = el("button", "btn primary grow-0 hv-send", `Send ${pend} note${pend > 1 ? "s" : ""} to Claude`); send.addEventListener("click", () => hvAct(send, err, "/thumbs", { send: true })); p.append(hvRow(send, el("span", "note", "Claude proposes the 3 thumbnails again with your notes."))); }
+}
+// ── Texts: the post kit as fields you edit, with counters and a hashtag check ──
+const hvKitLine = x => x && typeof x === "object" ? [x.caption, x.hashtags].filter(Boolean).join("\n\n") : String(x || "");
+const HV_TEXTS = [["ytTitle", "YouTube title", 100, 1], ["ytDesc", "YouTube description", 5000, 4], ["meta", "Instagram and Facebook caption", 2200, 4], ["tiktok", "TikTok caption", 2200, 3]];
+function hvTextCheck(k, s) {
+  const tags = (s.match(/#[\p{L}\p{N}_]+/gu) || []).length, out = [];
+  if (k === "ytTitle") { if (!s.trim()) out.push("Write a title"); else if (s.length > 70) out.push("Over 70 characters: the end gets cut on phones"); }
+  if (k === "meta" || k === "tiktok") { if (!tags) out.push("No hashtags: 3–5 about the topic help people find it"); else if (tags > 5) out.push(`${tags} hashtags: 3–5 work better`); }
+  return { tags, warn: out };
+}
+function hvTexts(v, p, err) {
+  const k = v.kit || {}, t = v.text || {};
+  if (!v.kit && !v.text) { p.append(el("div", "vh-empty", v.kitWait ? "Claude is writing the titles and captions." : "No texts yet.")); if (!v.kitWait) { const again = el("button", "btn grow-0", "Ask Claude"); again.addEventListener("click", () => hvAct(again, err, "/redo", { what: "text" })); p.append(hvRow(again)); } return; }
+  const val = { ytTitle: t.ytTitle ?? k.youtube?.title ?? v.title ?? "", ytDesc: t.ytDesc ?? k.youtube?.description ?? "", meta: t.meta ?? hvKitLine(k.instagram || k.facebook), tiktok: t.tiktok ?? hvKitLine(k.tiktok) };
+  const dirty = {}; let timer = null;
+  const flush = async () => { clearTimeout(timer); if (!Object.keys(dirty).length) return; const body = { ...dirty }; for (const x in dirty) delete dirty[x]; const r = await api("/hub/videos/" + v.id, "PUT", { text: { ...val, ...body } }); HV.open = r.video; };
+  HV.beforeNext = () => flush().catch(e => { err.textContent = e.message; });
+  p.append(el("h3", null, "Texts"), el("div", "note", "From the post kit. Change anything; it saves as you type."));
+  const fields = {};
+  for (const [key, label, max, rows] of HV_TEXTS) {
+    const box = el("div", "hv-text"), ctl = rows > 1 ? Object.assign(el("textarea"), { rows }) : Object.assign(el("input"), { type: "text" }), info = el("div", "hv-text-i");
+    ctl.value = val[key]; ctl.maxLength = max; ctl.setAttribute("aria-label", label);
+    const show = () => { const c = hvTextCheck(key, ctl.value); info.replaceChildren(el("span", "num", `${ctl.value.length} / ${max}`), c.tags ? el("span", null, `${c.tags} hashtag${c.tags > 1 ? "s" : ""}`) : "", ...c.warn.map(w => el("span", "hv-warn", w))); };
+    ctl.addEventListener("input", () => { val[key] = dirty[key] = ctl.value; show(); clearTimeout(timer); timer = setTimeout(() => flush().catch(e => { err.textContent = e.message; }), 900); });
+    show(); fields[key] = ctl;
+    const top = el("div", "hv-text-h"), cp = el("button", "btn grow-0", "Copy");
+    cp.addEventListener("click", () => navigator.clipboard.writeText(ctl.value).then(() => { cp.textContent = "Copied ✓"; setTimeout(() => { cp.textContent = "Copy"; }, 1500); }).catch(() => {}));
+    top.append(el("b", null, label), cp);
+    box.append(top, ctl, info); p.append(box);
+  }
+  const alts = (k.titles || []).map(x => typeof x === "string" ? x : x?.title).filter(Boolean).slice(0, 5);
+  if (alts.length) {
+    const chips = el("div", "chips hv-alts"); chips.append(el("span", "note", "Other titles:"));
+    for (const a of alts) { const c = el("button", "chip", a); c.classList.add("hv-alt"); c.addEventListener("click", () => { fields.ytTitle.value = a; fields.ytTitle.dispatchEvent(new Event("input")); }); chips.append(c); }
+    p.append(chips);
+  }
+  if (v.textOk) p.append(el("div", "note", `Approved ${ago(v.textOk.t)}`));
+}
+// ── Publish: what's ready, now or scheduled, the dates (they go into Plan), the package and «I published it» ──
+const HV_DATES = [["record", "Recording / making day"], ["youtube", "YouTube"], ["instagram", "Instagram"], ["facebook", "Facebook"], ["tiktok", "TikTok"]];
+async function hvDateToPlan(v, key, day) {
+  const plan = await loadDoc("plan"), id = `hv${v.id}${key.slice(0, 2)}`.slice(0, 12), items = (plan?.items || []).filter(x => x.id !== id);
+  if (day) items.push({ id, date: day, title: (key === "record" ? "Make: " : "") + (v.title || v.topic), network: key === "record" ? "" : key, status: key === "record" ? "making" : "ready", notes: "From the Video Hub" });
+  await saveDoc("plan", { ...(plan || {}), items });
+}
+async function hvPackage(v) {
+  const base = (v.title || "video").replace(/[^\w\- ]+/g, "").trim().slice(0, 60) || "video", t = v.text || {}, files = [];
+  files.push({ name: base + ".mp4", data: await bytesOf(`/videos/${v.id}/final`) });
+  const o = (v.thumbs?.options || []).find(x => x.id === v.thumbs?.choice?.id);
+  if (o) { const img = await hvFrame(v, o.at), c = el("canvas"); c.width = 1080; c.height = 1920; paintCover(c.getContext("2d"), 1080, 1920, img, o.text, o.color || "#ffe14d"); const b = await new Promise(r => { try { c.toBlob(r, "image/png"); } catch { r(null); } }); if (b) files.push({ name: "thumbnail-1080x1920.png", data: new Uint8Array(await b.arrayBuffer()) }); }
+  const L = [v.title || v.topic, "", "── YouTube ──", "Title:", t.ytTitle || "", "", "Description:", t.ytDesc || "", "", "── Instagram and Facebook ──", t.meta || "", "", "── TikTok ──", t.tiktok || "", ""];
+  const d = v.dates || {}; if (Object.values(d).some(Boolean)) L.push("── Dates ──", ...HV_DATES.filter(([k]) => d[k]).map(([k, l]) => `${l}: ${d[k]}`));
+  files.push({ name: "texts.txt", data: L.join("\n") });
+  const a = el("a"); a.href = URL.createObjectURL(await makeZip(files)); a.download = base + " - package.zip"; document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60e3);
+}
+// How it's doing on each network, once the dashboard finds the post (×normal = its views against your typical post)
+function hvResults(v) {
+  if (!v.published?.t || typeof videoRows !== "function" || !D?.channels) return [];
+  const key = s => String(s || "").toLowerCase().replace(/[^\p{L}\p{N} ]+/gu, "").replace(/\s+/g, " ").trim();
+  const names = [v.title, v.text?.ytTitle, v.topic].map(key).filter(x => x.length > 6);
+  const rows = videoRows().filter(r => r.published >= v.published.t - 2 * DAY && names.some(n => { const k = key(r.title); return k && (k.includes(n.slice(0, 24)) || n.includes(k.slice(0, 24))); }));
+  const best = new Map(); for (const r of rows) { const pl = r.channel.platform; if (!best.has(pl) || (r.views || 0) > (best.get(pl).views || 0)) best.set(pl, r); }
+  return [...best.values()];
+}
+function hvResultLine(v) {
+  const res = hvResults(v), line = el("div", "hv-res");
+  if (!res.length) { line.append(el("span", "note", "Not found on your networks yet: it shows up after the next update.")); return line; }
+  for (const r of res) { const c = el("span", "hv-res-n" + (r.ratio >= 1.5 ? " hot" : r.ratio != null && r.ratio < 0.6 ? " cold" : "")); c.append(el("b", null, plat(r.channel.platform).label), el("span", null, compact(r.views ?? r.likes ?? 0)), r.ratio != null ? el("span", null, `×${r.ratio.toFixed(1)} normal`) : ""); line.append(c); }
+  return line;
+}
+function hvPublish(v, p, err) {
+  const done = v.stage === "done", th = v.thumbs || {}, d = v.dates || {};
+  if (done) {
+    p.append(el("h3", null, "Published"), el("div", "note", `Marked published ${ago(v.published?.t)}`), hvResultLine(v));
+    for (const l of v.published?.links || []) { const a = Object.assign(el("a", "link"), { href: l, target: "_blank", rel: "noopener" }); a.textContent = l; p.append(a); }
+  } else p.append(el("h3", null, "Publish"), el("div", "note", "The app doesn't post for you: post it on each network, then tap “I published it”."));
+  const list = el("ul", "hv-check");
+  for (const [okk, t] of [[!!v.final?.parts, "Final video at 1440×2560"], [!!th.choice?.id, th.choice?.id ? `Thumbnail ${th.choice?.id}` : "Thumbnail chosen"], [!!v.textOk, "Texts approved"], [Object.values(d).some(Boolean), "Dates set"]]) list.append(el("li", okk ? "ok" : "", t));
+  p.append(list);
+  if (!done) {
+    const seg = el("div", "seg hv-when"); seg.setAttribute("role", "group"); seg.setAttribute("aria-label", "When to post");
+    for (const [k, t] of [["now", "Post now"], ["schedule", "Schedule"]]) { const b = el("button", null, t); b.setAttribute("aria-pressed", String((v.publish?.when || "now") === k)); b.addEventListener("click", () => hvAct(b, err, "", { publish: { when: k } }, "PUT")); seg.append(b); }
+    p.append(seg);
+  }
+  const nets = new Set((D?.channels || []).map(c => c.platform)), dates = el("div", "hv-dates");
+  for (const [k, l] of HV_DATES.filter(([k]) => k === "record" || !nets.size || nets.has(k))) {
+    const inp = Object.assign(el("input"), { type: "date", value: d[k] || "" });
+    inp.addEventListener("change", () => busy(inp, err, async () => { const r = await api("/hub/videos/" + v.id, "PUT", { dates: { [k]: inp.value || null } }); HV.open = r.video; await hvDateToPlan(v, k, inp.value); }));
+    dates.append(hvField(l, inp));
+  }
+  p.append(el("div", "note", "Dates go into Plan, in Studio."), dates);
+  const row = el("div", "row");
+  if (v.final?.parts) {
+    const dl = el("button", "btn grow-0", "Download video"); dl.addEventListener("click", () => busy(dl, err, async () => { const l = await hvLinks(v); window.open(l.final, "_blank", "noopener"); }));
+    const pk = el("button", "btn grow-0", "Download package"); pk.title = "The video, the thumbnail and the texts in a zip"; pk.addEventListener("click", () => busy(pk, err, () => hvPackage(v)));
+    row.append(dl, pk);
+  }
+  const plan = el("button", "btn grow-0", "See Plan"); plan.addEventListener("click", () => { location.hash = "#studio"; ST.tab = "plan"; drawStudio(); });
+  row.append(plan); p.append(row);
+  if (!done) {
+    const links = Object.assign(el("textarea"), { rows: 2, placeholder: "Links to the posts (optional, one per line)" });
+    p.append(hvField("Links", links));
+    HV.nextPath = "/published"; HV.nextBody = () => ({ links: links.value.split(/\s+/).filter(x => /^https?:\/\//.test(x)) });
+  }
+}
+// «Just published»: the videos of the last 3 weeks and how each one is doing on every network
+function drawRecent() {
+  const sec = $("vh-recent-sec"); if (!sec) return;
+  const list = (AV.list || []).filter(v => v.hub && v.stage === "done" && v.published?.t > Date.now() - 21 * DAY).sort((a, b) => b.published.t - a.published.t).slice(0, 5);
+  sec.hidden = !list.length;
+  $("vh-recent").replaceChildren(...list.map(v => {
+    const it = el("div", "item vh-card hv-recent"), top = el("div", "item-top"), open = el("button", "link", v.title || v.topic);
+    open.addEventListener("click", () => hvGo(v.id));
+    top.append(open, el("span", "note", ago(v.published.t)));
+    it.append(top, hvResultLine(v)); return it;
+  }));
 }
 // Like Atomic Studio's hub: every step is written by Claude Code on your Mac (Opus 5.5 on high effort)
 const WORK_LABEL = { script: "the script", record: "the shot list", edit: "the editing plan", thumbnail: "the thumbnail ideas", publish: "the publishing texts" };
@@ -4447,7 +4967,7 @@ async function loadVideos() {
   drawVideos2();
   if (AVD.step === 2 && !AV.reviewed) { AV.reviewed = true; if (AVD.fixTask) avFixWait(); else avRate(); }
   clearTimeout(AV.timer);
-  if (AV.list.some(v => ["queued", "working", "planning"].includes(v.status))) AV.timer = setTimeout(() => { if (location.hash === "#hub") loadVideos(); }, 20000);
+  if (AV.list.some(v => ["queued", "working", "planning"].includes(v.status) || v.scriptWait || v.thumbsWait || v.kitWait)) AV.timer = setTimeout(() => { if (location.hash === "#hub") loadVideos(); }, 20000);
 }
 function videoCard(v) {
   const it = el("div", "item aivid vh-card ready"), th = el("div", "thumb"), info = el("div");
@@ -4502,7 +5022,7 @@ function videoCard(v) {
   it.append(th, info);
   return it;
 }
-function drawVideos2() { drawHub(); }
+function drawVideos2() { drawHub(); if (HV.reviewing && !RD_CLOSE) { const id = HV.reviewing; HV.reviewing = null; hvLoad(id); } }
 // ── Reviewing a draft (like Atomic): the first 3 seconds, the quality findings and notes at a second ──
 const mmss = x => `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, "0")}`;
 // A signed link that lasts 6 hours: the player streams from it, so it starts at once and jumps to any second
@@ -4974,6 +5494,7 @@ function avStep(n) {
   AVD.step = n; avSave();
   if (n > 1) $("av").open = true;
   for (const i of [1, 2, 3]) $("av-s" + i).hidden = i !== n;
+  $("av-steps").hidden = n < 2;
   for (const li of $("av-steps").children) { const k = +li.dataset.s; li.className = k === n ? "on" : k < n ? "done" : ""; }
   if (n === 2) { drawScenes(); avRate(); }
   if (n === 3) avSummary();
@@ -5143,7 +5664,7 @@ function drawNextIdeas() {
 function ideaToVideo(i) {
   if (AVD.step >= 2 && AVD.scenes?.length && !confirm(`You're reviewing the script of «${AVD.title || AVD.topic}». Start «${i.title}» instead? That script is replaced once the new one is written.`)) return;
   if (location.hash !== "#hub") location.hash = "#hub";
-  $("av-topic").value = String(i.title).replace(/^(Inspired by|My take):\s*/i, ""); $("av-notes").value = i.notes || "";
+  $("av-topic").value = String(i.title).replace(/^(Inspired by|My take):\s*/i, ""); $("av-notes").value = i.notes || ""; if (i.id) $("av-topic").dataset.idea = i.id;
   openDraft(1); setTimeout(() => $("av-write").focus({ preventScroll: true }), 400);
 }
 function drawScenes() {
@@ -5305,7 +5826,16 @@ async function brainWait(taskId, onTick) {
 }
 const brainLine = (t, mac) => !mac ? "💤 Your Mac is off or asleep: Claude writes this as soon as it's on (you can leave this page)"
   : t.status === "working" ? `🧠 Claude is writing it on your Mac… (${Math.max(1, Math.round((Date.now() - (t.claimedAt || Date.now())) / 1000))} s)` : "🧠 Your Mac picks this up in a few seconds…";
-async function avWrite(btn) {
+async function avWrite(btn, own) {
+  const topic = $("av-topic").value.trim(); if (!topic) { $("av-err").textContent = "Write what the video is about."; $("av-topic").focus(); return; }
+  await busy(btn, $("av-err"), async () => {
+    const r = await api("/hub/videos", "POST", { topic, seconds: AVD.seconds, tone: $("av-tone").value, look: AVD.look, context: [$("av-notes").value.trim(), aiContext().slice(0, 1200)].filter(Boolean).join("\n\n"), ideaId: $("av-topic").dataset.idea || null });
+    await api(`/hub/videos/${r.video.id}/next`, "POST", own ? { own: true } : {});
+    $("av-topic").value = ""; $("av-notes").value = ""; delete $("av-topic").dataset.idea; $("av").open = false;
+    await loadVideos(); hvGo(r.video.id);
+  });
+}
+async function avWriteOld(btn) {
   const topic = $("av-topic").value.trim(); if (!topic) { $("av-err").textContent = "Write what the video is about."; return; }
   await busy(btn, $("av-err"), async () => {
     const r = await api("/videos/script", "POST", { topic, seconds: AVD.seconds, tone: $("av-tone").value, look: AVD.look, context: [$("av-notes").value.trim(), aiContext().slice(0, 1200)].filter(Boolean).join("\n\n") });
@@ -5329,8 +5859,8 @@ $("av-sec-presets").addEventListener("click", e => { const c = e.target.closest(
 $("av-write").addEventListener("click", () => avWrite($("av-write")));
 // A script Claude was still writing when the page closed: keep waiting for it
 if (AVD.pending) setTimeout(() => { if (D?.studio?.url) busy($("av-write"), $("av-err"), () => avPending($("av-write"))); }, 2500);
-$("av-rewrite").addEventListener("click", () => { if (!AVD.scenes.length || confirm("Replace this script with a new one?")) avWrite($("av-rewrite")); });
-$("av-own").addEventListener("click", () => { const l = { id: lid(), o: "", t: "" }; avNewScript({ topic: $("av-topic").value.trim(), title: $("av-topic").value.trim(), caption: "", scenes: [{ say: "", image: "", lines: [l] }] }); RS.open = l.id; avStep(2); });
+$("av-rewrite").addEventListener("click", () => { if (!AVD.scenes.length || confirm("Replace this script with a new one?")) avWriteOld($("av-rewrite")); });
+$("av-own").addEventListener("click", () => avWrite($("av-own"), true));
 $("av-add").addEventListener("click", () => { const l = { id: lid(), o: "", t: "" }; AVD.scenes.push({ say: "", image: "", lines: [l] }); RS.open = l.id; avSave(); drawScenes(); });
 
 $("av-copy").addEventListener("click", () => navigator.clipboard.writeText(`${AVD.title}\n\n${AVD.scenes.map(x => x.say).join("\n\n")}`).then(() => { $("av-copy").textContent = "Copied ✓"; setTimeout(() => { $("av-copy").textContent = "Copy script"; }, 1500); }));
@@ -5372,7 +5902,7 @@ function copyBtn(text, label = "Copy") {
 }
 async function drawProject() {
   const pr = HUB.open;
-  $("hub-list-view").hidden = !!pr; $("hub-project").hidden = !pr;
+  $("hub-list-view").hidden = !!pr || !!HV.open; $("hub-project").hidden = !pr; if (pr) $("hub-video").hidden = true;
   if (!pr) return;
   const st = STAGES[pr.stage][0];
   $("hp-title").textContent = pr.title;
@@ -7031,7 +7561,8 @@ const VIEWS = ["home", "analytics", "hub", "trending", "studio", "settings", "mo
 // Which of the four tabs lights up for each screen
 const TAB_OF = { home: "home", hub: "hub", trending: "rivals", analytics: "more", studio: "more", settings: "more", more: "more", goals: "more" };
 function route() {
-  const h = location.hash.slice(1) === "rivals" ? "trending" : location.hash.slice(1);
+  const raw = location.hash.slice(1), hv = raw.startsWith("hub/") ? raw.slice(4) : null;
+  const h = raw === "rivals" ? "trending" : hv ? "hub" : raw;
   const v = VIEWS.includes(h) ? h : "home";
   $("view-stats").hidden = v !== "home";
   for (const k of VIEWS.slice(1)) $("view-" + k).hidden = v !== k;
@@ -7049,6 +7580,8 @@ function route() {
   if (v === "hub" && on && !ST.ideas && D?.studio?.url) loadIdeas();
   if (v === "hub" && on) loadVideos();
   if (v !== "hub" && HUB.open) { HUB.open = null; drawProject(); }
+  if (hv && on) { if (HUB.open) { HUB.open = null; drawProject(); } if (HV.open?.id !== hv) { HV.open = (AV.list || []).find(x => x.id === hv) || { id: hv, loading: true }; } drawHubVideo(); hvLoad(hv); }
+  else if (HV.open) { HV.open = null; drawHubVideo(); }
   scrollTo(0, 0);
 }
 addEventListener("hashchange", () => { if (D) route(); });
@@ -7321,7 +7854,7 @@ function chanStats() {
   let streak = 0; for (let d = new Date(), first = true; ; d = new Date(d - DAY), first = false) { if (days.has(dayKey(d))) streak++; else if (!first) break; if (streak > 400) break; }
   let best = 0, run = 0, prev = null;
   for (const k of [...days].map(x => new Date(x).getTime()).sort((a, b) => a - b)) { run = prev && k - prev <= DAY * 1.05 ? run + 1 : 1; best = Math.max(best, run); prev = k; }
-  const made = (AV.list || []).filter(v => v.status === "done");
+  const made = (AV.list || []).filter(v => v.status === "done" || (v.hub && v.final?.parts));
   const recent = rows.filter(r => r.published && Date.now() - r.published < 30 * DAY);
   return {
     rows, followers, posts: rows.length, streak, bestStreak: best,

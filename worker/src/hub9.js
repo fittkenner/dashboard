@@ -5,6 +5,8 @@
 // A video of the hub is a normal "video:<id>" with hub: 1, its stage, and status "idle" while it waits for you.
 export const HUB_STAGES = ["idea", "script", "voice", "scenes", "draft", "final", "thumb", "text", "publish", "done"];
 const TEXT_FIELDS = ["ytTitle", "ytDesc", "meta", "tiktok"];
+// A text of the post kit: a caption with its hashtags, or the plain text
+export const kitLine = x => x && typeof x === "object" ? [x.caption, x.hashtags].filter(Boolean).join("\n\n") : String(x || "");
 const DATE_KEYS = ["record", "youtube", "instagram", "facebook", "tiktok"];
 const ymd = x => /^\d{4}-\d{2}-\d{2}$/.test(x) ? x : "";
 const cut = (x, n) => String(x ?? "").slice(0, n);
@@ -137,7 +139,7 @@ export async function hubRoutes(S, p, m, body, X) {
       const no = missing(v); if (no) return json({ error: no }, 400);
       if (v.stage === "text") {
         const t = v.text || {}, k = v.kit || {};
-        v.text = { ytTitle: t.ytTitle ?? k.youtube?.title ?? "", ytDesc: t.ytDesc ?? k.youtube?.description ?? "", meta: t.meta ?? k.instagram ?? "", tiktok: t.tiktok ?? k.tiktok ?? "" };
+        v.text = { ytTitle: t.ytTitle ?? k.youtube?.title ?? v.title ?? "", ytDesc: t.ytDesc ?? k.youtube?.description ?? "", meta: t.meta ?? kitLine(k.instagram || k.facebook), tiktok: t.tiktok ?? kitLine(k.tiktok) };
         v.textOk = { t: Date.now() };
       }
       if (v.stage === "publish") v.published = { t: Date.now() };
