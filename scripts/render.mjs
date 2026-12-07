@@ -361,9 +361,24 @@ function cleanEnv() {
   if (env.CLAUDECODE || env.CLAUDE_CODE_ENTRYPOINT) { for (const k of Object.keys(env)) if (/^CLAUDE/.test(k)) delete env[k]; delete env.ANTHROPIC_BASE_URL; }
   return env;
 }
-function claudeCode(prompt, { hard = false } = {}) {
+// The hard model may not be on your plan (or need extra usage credits): then the task goes on with MODEL right away,
+// and the next 6 hours skip the hard model so no task waits on it
+const NO_MODEL = /usage credits|requires? (a )?(paid|higher|max|pro)|switch to another model|not available|isn't available|no access|model.*(not found|unavailable|not supported)|limit (reached|exceeded)|rate.?limit/i;
+let hardOffUntil = 0;
+const hardOn = () => Date.now() > hardOffUntil;
+async function claudeCode(prompt, { hard = false } = {}) {
+  const useHard = hard && hardOn();
+  try { return await claudeOnce(prompt, { hard: useHard, long: hard }); }
+  catch (e) {
+    if (!useHard || !NO_MODEL.test(e.message)) throw e;
+    hardOffUntil = Date.now() + 6 * 3600e3;
+    console.log(`  ${HARD_MODEL} can't be used now (${String(e.message).slice(0, 120)}): doing it with ${MODEL} (and for the next 6 hours)`);
+    return claudeOnce(prompt, { hard: false, long: true });
+  }
+}
+function claudeOnce(prompt, { hard = false, long = hard } = {}) {
   return new Promise((resolve, reject) => {
-    const env = cleanEnv(), minutes = hard ? 25 : 15;
+    const env = cleanEnv(), minutes = long ? 25 : 15;
     const args = ["-p", "--output-format", "json", "--model", hard ? HARD_MODEL : MODEL, ...(hard ? ["--fallback-model", MODEL] : []), "--effort", EFFORT,
       "--allowedTools", "Skill,Read,Glob,Grep", "--no-session-persistence", "--strict-mcp-config"];
     const p = spawn(process.env.CLAUDE_BIN || "claude", args, { cwd: BRAIN_DIR, env, stdio: ["pipe", "pipe", "pipe"] });
@@ -386,7 +401,7 @@ async function brainTurn() {
   try { ({ task } = await api("/brain/next", { method: "POST", body: { device: hostname() } })); } catch { return false; }
   if (!task) return false;
   busyTask = task.id;
-  console.log(`Claude task ${task.id} (${task.kind}) on ${task.hard ? HARD_MODEL + " (falls back to " + MODEL + ")" : MODEL}, ${EFFORT} effort`);
+  console.log(`Claude task ${task.id} (${task.kind}) on ${task.hard && hardOn() ? HARD_MODEL + " (falls back to " + MODEL + ")" : MODEL}, ${EFFORT} effort`);
   try {
     let text = await claudeCode(task.prompt, { hard: !!task.hard });
     // Pixel: run Claude's pixelfx program once here before handing it in; if it crashes, Claude gets the error and fixes it
