@@ -52,9 +52,57 @@ test("fix with my notes: Claude gets the notes and the previous plan, and the ne
   const v = (await s.call("/videos/v1/fix", "POST", {})).body.video;
   assert.equal(v.status, "planning");
   const task = s.mem.get("brain:" + v.brainId);
-  assert.match(task.prompt, /THIS IS A FIX of version 1/); assert.match(task.prompt, /at 0:04 \(scene 2\): this part hides the valve/); assert.match(task.prompt, /"can"/);
+  assert.match(task.prompt, /THIS IS A FIX of version 1/); assert.match(task.prompt, /at 0:04 \(scene 2\) · Animation: this part hides the valve/); assert.match(task.prompt, /Keep the words exactly as they are/); assert.match(task.prompt, /"can"/);
   s.mem.set("video:v1", { ...s.mem.get("video:v1"), status: "working" });
   const v2 = (await s.call("/jobs/v1/done", "POST", { title: "Soda", parts: 1, sceneStarts: [0, 2.5, 5.5] })).body.video;
   assert.equal(v2.version, 2); assert.equal(v2.notes[0].checkIn, 2);
   assert.notEqual(v2.hookOk?.version, 2);
+});
+
+test("a draft note keeps what it's for, the area of the frame (in the 360×640 Pixel canvas) and a small photo", async () => {
+  const s = await doneVideo();
+  const photo = "data:image/jpeg;base64," + "A".repeat(200);
+  let v = (await s.call("/videos/v1/notes", "POST", { at: 1, text: "bigger bubbles", para: "Effect", zone: { x: 0.25, y: 0.5, w: 0.5, h: 0.25 }, photo })).body.video;
+  assert.deepEqual([v.notes[0].para, v.notes[0].zone, v.notes[0].photo], ["Effect", { x: 0.25, y: 0.5, w: 0.5, h: 0.25 }, photo]);
+  // anything else is dropped: an unknown "for", an area outside the frame, a photo that isn't a small JPEG
+  v = (await s.call("/videos/v1/notes", "POST", { at: 2, text: "x", para: "Nope", zone: { x: 0.5, y: 0, w: 2, h: 1 }, photo: "data:image/png;base64,AAAA" })).body.video;
+  assert.deepEqual([v.notes[1].para, v.notes[1].zone, v.notes[1].photo], ["Animation", null, null]);
+  await s.call("/videos/v1/fix", "POST", {});
+  const task = s.mem.get("brain:" + s.mem.get("video:v1").brainId);
+  assert.match(task.prompt, /at 0:01 \(scene 1\) · Effect \[area x 90-270, y 320-480 of the 360×640 canvas\]: bigger bubbles/);
+});
+test("Script notes let Claude change the words of their scenes, and the new words replace the script", async () => {
+  const s = await doneVideo();
+  s.mem.set("video:v1", { ...s.mem.get("video:v1"), look: "3d" });
+  await s.call("/videos/v1/notes", "POST", { at: 3, text: "say it simpler", para: "Script" });
+  const v = (await s.call("/videos/v1/fix", "POST", {})).body.video, task = s.mem.get("brain:" + v.brainId);
+  assert.match(task.prompt, /Change the words only where a Script note below asks/); assert.match(task.prompt, /include "scenes" with ALL the scenes/);
+  const text = JSON.stringify({ scenes: [{ say: "a", image: "x" }, { say: "B simpler", image: "y" }, { say: "c", image: "z" }], plan: { objects: [{ id: "can", shape: "cube" }], shots: [{}, {}, {}] } });
+  assert.equal((await s.call(`/brain/${v.brainId}/done`, "POST", { text })).status, 200);
+  assert.equal(s.mem.get("video:v1").scenes[1].say, "B simpler"); assert.match(s.mem.get("video:v1").script, /B simpler/);
+});
+test("reopen a done note: it's pending again and can be sent again", async () => {
+  const s = await doneVideo();
+  const id = (await s.call("/videos/v1/notes", "POST", { at: 4, text: "the valve" })).body.video.notes[0].id;
+  await s.call("/videos/v1/notes/" + id, "PUT", { resolved: true });
+  const n = (await s.call("/videos/v1/notes/" + id, "PUT", { reopen: true })).body.video.notes[0];
+  assert.deepEqual([n.resolved, n.sent, n.checkIn], [false, null, null]);
+});
+test("the frame strip is kept with the draft and served as a JPEG", async () => {
+  const s = await loadStore();
+  await s.storage.put("videos", ["v1"]);
+  s.mem.set("video:v1", { id: "v1", status: "working", mode: "video", look: "pixel", topic: "t", scenes: [{ say: "a", image: "x" }] });
+  const v = (await s.call("/jobs/v1/done", "POST", { parts: 1, strip: { parts: 1, every: 0.5, cols: 10, total: 12, w: 72, h: 128 } })).body.video;
+  assert.deepEqual(v.strip, { parts: 1, every: 0.5, cols: 10, total: 12, w: 72, h: 128 });
+  assert.equal((await s.call("/jobs/v1/done", "POST", { parts: 1 })).body.video.strip, null);
+});
+test("Review script: «fix with my notes» needs notes and sends the whole script to Claude", async () => {
+  const s = await loadStore();
+  const scenes = [{ say: "A soda can is a tiny tank.", image: "can" }, { say: "Open it.", image: "tab" }];
+  assert.equal((await s.call("/videos/script/fix", "POST", { title: "Soda", scenes, notes: [] })).status, 400);
+  assert.equal((await s.call("/videos/script/fix", "POST", { title: "Soda", scenes: [], notes: [{ scene: 1, text: "x" }] })).status, 400);
+  const r = await s.call("/videos/script/fix", "POST", { title: "Soda", scenes, notes: [{ scene: 2, text: "sentence 2: name the tab" }], seconds: 30, version: 3 });
+  const task = s.mem.get("brain:" + r.body.task.id);
+  assert.equal(task.kind, "script");
+  assert.match(task.prompt, /This is version 3 of the script/); assert.match(task.prompt, /- scene 2: sentence 2: name the tab/); assert.match(task.prompt, /1\. VOICE: A soda can is a tiny tank\./);
 });

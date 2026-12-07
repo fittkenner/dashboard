@@ -1338,7 +1338,7 @@
   nav.views.tabs4 a[aria-current="page"] svg { filter: none; }
   main#app { padding-top: 0; padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
   @media (min-width: 700px) {
-    nav.views.tabs4 { position: static; display: flex; gap: 4px; width: fit-content; margin: 0 0 22px; padding: 5px; border: 1px solid var(--line); border-radius: 12px; background: var(--ink); box-shadow: inset 0 2px 5px rgba(0,0,0,.5); }
+    nav.views.tabs4 { position: static; display: flex; gap: 4px; width: fit-content; margin: 0 auto 22px; padding: 5px; border: 1px solid var(--line); border-radius: 12px; background: var(--ink); box-shadow: inset 0 2px 5px rgba(0,0,0,.5); }
     nav.views.tabs4 a { flex-direction: row; gap: 7px; padding: 8px 16px; border-radius: 8px; font-size: 14px; }
     nav.views.tabs4 a svg { width: 18px; height: 18px; }
     nav.views.tabs4 a[aria-current="page"] { background: var(--panel-2); box-shadow: inset 0 1px 0 rgba(255,255,255,.06); }
@@ -1912,6 +1912,173 @@
     :is(.card, .more-card, .vh-tile, .vh-card):hover::after { opacity: 1; }
   }
   @media (prefers-reduced-motion: reduce) { .g3-tilt { transform: none !important; } }
+
+
+  .sr-only { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+  /* A compact Home (8-dic-2026), like Atomic Studio's on a phone: the ring, the four channels in one row, the four
+     systems in two by two, and no heading over the channels card */
+  @media (max-width: 760px) {
+    #core { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+    #core .core-side { display: contents; }
+    #core .core-ring { grid-column: 1 / -1; grid-row: 1; width: min(140px, 38vw); margin-bottom: 2px; }
+    #core .core-side.r .readout { grid-row: 2; text-align: left; padding: 6px 7px; min-width: 0; }
+    #core .core-side.r .readout b { justify-content: flex-start; font-size: 14px; }
+    #core .core-side.r .readout em { font-size: 10px; white-space: normal; line-height: 1.25; }
+    #core .core-side.l .readout { grid-column: span 2; }
+    #core .core-say { grid-column: 1 / -1; font-size: 12.5px; }
+    .core-box { padding: 10px 12px 10px; }
+  }
+  /* ═════════ REVIEW SCRIPT and REVIEW DRAFT (8-dic-2026) · like Atomic Studio's: numbered sentences you tap; the draft
+     on a full screen sheet with frame steps, the frame strip, safe zones and notes pinned to an area. Flat panels, no
+     blur and no animation: it stays smooth while the video plays ═════════ */
+  #av-scenes.rs { display: grid; gap: 0; }
+  #av-scenes.fixing .rs-list { opacity: .55; pointer-events: none; }
+  .rs-cab { display: grid; gap: 2px; margin-bottom: 8px; }
+  .rs-cab-t { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .rs-h3, .rd-h3 { margin: 4px 0 0; font: 700 16px/1.2 var(--ui); letter-spacing: .02em; color: var(--text); }
+  .rs-h4 { margin: 0; font: 700 14.5px/1.3 var(--ui); color: var(--text); }
+  .rs-sub { margin: 0; font: 600 13px/1.4 var(--read); color: var(--text-2); font-variant-numeric: tabular-nums; }
+  .rs-sub small { font-size: 12.5px; opacity: .8; } .rs-sub.over small { color: var(--warn); opacity: 1; }
+  .rs-help, .rd-help { margin: 6px 0 0; font: 600 12.5px/1.45 var(--read); color: var(--text-2); }
+  .rs-link { background: none; border: 0; padding: 4px 0; color: var(--acc); font: 700 13px var(--ui); cursor: pointer; justify-self: start; }
+  .rs-link:hover { text-decoration: underline; }
+  .rs-wait { margin: 0; font: 600 13.5px var(--read); color: var(--text-2); }
+  .rs-wait::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--acc); box-shadow: 0 0 8px var(--acc); animation: rsPulse 1.2s ease-in-out infinite; }
+  @keyframes rsPulse { 50% { opacity: .3; } }
+  .rs-cal { display: grid; gap: 6px; margin-bottom: 10px; padding: 12px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); }
+  .rs-cal:empty { display: none; }
+  .rs-cal .btn { justify-self: start; padding: 7px 16px; font-size: 13.5px; }
+  .rs-op { margin: 0; font: 600 14px/1.45 var(--read); color: var(--text-2); }
+  .rs-op strong { color: var(--text); margin-right: 2px; font-family: var(--ui); }
+  .rs-score { display: inline-block; min-width: 42px; margin-right: 8px; padding: 1px 7px; border-radius: 999px; text-align: center; font: 700 12.5px var(--ui); font-variant-numeric: tabular-nums; }
+  .rs-score.hi { color: var(--up); background: color-mix(in srgb, var(--up) 15%, transparent); }
+  .rs-score.md { color: var(--warn); background: color-mix(in srgb, var(--warn) 15%, transparent); }
+  .rs-score.lo { color: var(--down); background: color-mix(in srgb, var(--down) 15%, transparent); }
+  .rs-better, .rs-sug-p { margin: 0; font: 700 14px/1.45 var(--read); color: #ffb3ea; }
+  .rs-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; }
+  .rs-shot, .rs-fr { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 3px 8px; align-items: baseline; padding: 8px 6px; border-radius: 10px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .rs-shot { grid-template-columns: minmax(0, 1fr) auto; margin-top: 10px; padding: 7px 8px; background: rgba(255,255,255,.035); border: 1px dashed rgba(255,255,255,.12); }
+  .rs-list > .rs-shot:first-child { margin-top: 0; }
+  .rs-shot-t { font: 600 13px/1.4 var(--read); color: var(--text-2); min-width: 0; }
+  .rs-shot-t b { font: 700 11px var(--ui); letter-spacing: .1em; text-transform: uppercase; color: var(--acc); margin-right: 4px; }
+  .rs-shot:hover, .rs-fr:hover, .rs-shot:focus-visible, .rs-fr:focus-visible { background: rgba(255,95,210,.08); outline: none; }
+  .rs-shot:focus-visible, .rs-fr:focus-visible { box-shadow: 0 0 0 2px var(--acc); }
+  .rs-fr.open, .rs-shot.open { background: rgba(255,95,210,.1); cursor: auto; }
+  .rs-n { font: 700 12px var(--read); color: var(--text-2); text-align: right; opacity: .75; font-variant-numeric: tabular-nums; }
+  .rs-fr-t { font: 500 16px/1.45 var(--read); color: var(--text); min-width: 0; overflow-wrap: anywhere; }
+  .rs-fr-t s { color: var(--text-2); opacity: .7; } .rs-fr-t b { color: #ffb3ea; font-weight: 700; } .rs-fr-t em { color: var(--text-2); font-style: italic; }
+  .rs-fr.gone .rs-fr-t s { color: #c98a9c; }
+  .rs-s { font: 600 12px var(--read); color: var(--text-2); opacity: .8; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .rs-flag { grid-column: 2 / -1; font: 700 12px var(--read); color: #b9a2ff; }
+  .rs-note { grid-column: 2 / -1; font: 600 13px var(--read); color: #ffb3ea; }
+  .rs-ed { grid-column: 1 / -1; display: grid; gap: 8px; padding: 8px 0 2px; cursor: auto; }
+  .rs-ed textarea, .rd-new textarea { width: 100%; box-sizing: border-box; border-radius: 10px; border: 1px solid var(--line); background: var(--ink); color: var(--text); padding: 9px 11px; font: 600 15px/1.45 var(--read); resize: vertical; }
+  .rs-note-ed { display: grid; gap: 6px; }
+  .rs-btns, .rd-btns { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
+  .rs-btns .btn, .rs-sug .btn, .rs-gnote .btn, .rs-notes-cab .btn { padding: 6px 12px; font-size: 13px; }
+  .rs-rev { display: grid; gap: 8px; margin-top: 14px; padding: 12px; border-radius: 12px; background: #17112b; border: 1px solid rgba(160,130,255,.25); }
+  .rs-rev > .btn { justify-self: start; padding: 6px 12px; font-size: 13px; }
+  .rs-sug { display: grid; gap: 5px; padding-top: 8px; border-top: 1px solid rgba(160,130,255,.2); }
+  .rs-sug p { margin: 0; font: 600 14px/1.4 var(--read); color: var(--text); }
+  .rs-notes { display: grid; gap: 6px; margin-top: 12px; }
+  .rs-notes:empty { display: none; }
+  .rs-notes-cab { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .rs-gnote { display: flex; justify-content: space-between; gap: 8px; align-items: center; font: 600 14px/1.4 var(--read); color: var(--text-2); padding: 6px 0; border-top: 1px solid var(--line); }
+  .rs-tools { flex-wrap: wrap; gap: 8px; }
+
+  /* Review draft: a sheet over everything; the page behind doesn't scroll */
+  html.rd-on, html.rd-on body { overflow: hidden; }
+  .rd { position: fixed; inset: 0; z-index: 80; display: flex; flex-direction: column; background: #0b0716; color: var(--text); overscroll-behavior: contain; }
+  .rd-top { flex: none; display: flex; align-items: center; gap: 12px; padding: calc(8px + env(safe-area-inset-top)) 14px 8px; background: linear-gradient(180deg, #1e1533, #150f24); border-bottom: 1px solid #000; }
+  .rd-back { flex: none; padding: 7px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--ink); color: var(--text); font: 700 13.5px var(--ui); cursor: pointer; }
+  .rd-title { min-width: 0; display: grid; }
+  .rd-title b { font: 700 15px/1.25 var(--ui); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rd-title span { font: 600 12px var(--read); color: var(--text-2); }
+  .rd-body { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  .rd-video { position: relative; background: #000; }
+  .rd-frame { position: relative; }
+  .rd-video video { display: block; width: 100%; height: min(52vh, 560px); height: min(52dvh, 560px); background: #000; object-fit: contain; }
+  .rd-layer { position: absolute; pointer-events: none; }
+  .rd-layer.marking { pointer-events: auto; touch-action: none; cursor: crosshair; outline: 2px dashed var(--acc); }
+  .rd-zone { position: absolute; pointer-events: none; }
+  .rd-zone[hidden], .rd-nets[hidden], .rd-new[hidden], .rd-note-b[hidden] { display: none; }
+  .rd-cover { position: absolute; background: repeating-linear-gradient(45deg, rgba(255,95,120,.36) 0 6px, rgba(255,95,120,.12) 6px 12px); border: 1px solid rgba(255,95,120,.8); }
+  .rd-safe { position: absolute; border: 2px dashed var(--up); border-radius: 6px; }
+  .rd-cover small, .rd-safe small { position: absolute; top: 3px; left: 4px; font: 700 9.5px var(--ui); padding: 1px 5px; border-radius: 4px; white-space: nowrap; }
+  .rd-cover small { color: #fff; background: rgba(150,25,60,.92); } .rd-safe small { color: #06120c; background: var(--up); }
+  .rd-nets { position: absolute; top: 10px; left: 10px; z-index: 3; display: grid; gap: 6px; }
+  .rd-net { padding: 5px 9px; border-radius: 8px; background: rgba(11,7,22,.86); border: 1px solid rgba(255,255,255,.22); color: var(--text-2); font: 700 11.5px var(--ui); cursor: pointer; }
+  .rd-net.on { background: var(--up); color: #06120c; border-color: var(--up); }
+  .rd-side { display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; gap: 10px; padding: 12px 14px calc(24px + env(safe-area-inset-bottom)); max-width: 760px; margin: 0 auto; }
+  .rd-pad { display: flex; align-items: center; gap: 8px; }
+  .rd-clock { flex: 1; text-align: center; font: 700 19px var(--ui); font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+  .rd-b { min-height: 36px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); font: 700 13px var(--ui); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .rd-b:active { transform: scale(.97); }
+  .rd-b.on { background: var(--acc); border-color: var(--acc); color: #1a0716; }
+  .rd-b.primary { background: var(--acc); border-color: var(--acc); color: #1a0716; }
+  .rd-b:disabled { opacity: .6; cursor: default; }
+  .rd-step { min-width: 52px; font-size: 14px; }
+  .rd-note-b { flex: none; height: 40px; padding: 0 18px; border-radius: 11px; border: 0; background: var(--acc); color: #1a0716; font: 800 14.5px var(--ui); cursor: pointer; box-shadow: 0 0 18px -4px var(--acc); }
+  .rd-tools { display: grid; grid-template-columns: .7fr 1.2fr 1fr; gap: 6px; }
+  .rd-tools .rd-b { min-height: 32px; padding: 0 4px; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rd-hook { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); }
+  .rd-hook > div { flex: 1 1 200px; display: grid; } .rd-hook b { font: 700 14px var(--ui); } .rd-hook small { font: 600 12.5px/1.35 var(--read); color: var(--text-2); }
+  .rd-hook.ok { border-color: color-mix(in srgb, var(--up) 45%, transparent); }
+  .rd-hook .rd-b.on { background: color-mix(in srgb, var(--up) 18%, transparent); border-color: var(--up); color: var(--up); }
+  .rd-strip-box { position: relative; border-radius: 10px; background: #05030b; border: 1px solid #000; overflow: hidden; }
+  .rd-strip { overflow-x: auto; scrollbar-width: none; touch-action: pan-x; }
+  .rd-strip::-webkit-scrollbar { display: none; }
+  .rd-strip-in { display: inline-grid; gap: 3px; padding: 6px 50%; box-sizing: content-box; }
+  .rd-cells { position: relative; display: flex; }
+  .rd-cell { flex: none; background-repeat: no-repeat; background-color: #1a1430; image-rendering: pixelated; }
+  .rd-band { display: flex; height: 16px; font-size: 10px; font-weight: 700; color: #1a0716; }
+  .rd-band-s { flex: none; overflow: clip; white-space: nowrap; background: #a3449a; border-right: 1px solid #05030b; }
+  .rd-band-s.odd { background: #d465c4; }
+  .rd-band-s i { position: sticky; left: 0; display: inline-block; font-style: normal; padding: 1px 6px; }
+  .rd-mid { position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--acc); box-shadow: 0 0 8px var(--acc); pointer-events: none; }
+  .rd-zooms { position: absolute; right: 4px; top: 4px; display: flex; gap: 4px; z-index: 2; }
+  .rd-zoom { width: 26px; min-height: 26px; height: 26px; padding: 0; border-radius: 7px; background: rgba(11,7,22,.86); font-size: 15px; }
+  .rd-pin { position: absolute; top: 2px; width: 22px; height: 22px; margin-left: -11px; border-radius: 50%; background: var(--acc); border: 2px solid #05030b; color: #1a0716; font: 800 11px var(--ui); padding: 0; cursor: pointer; z-index: 1; }
+  .rd-scenes { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+  .rd-scenes::-webkit-scrollbar { display: none; }
+  .rd-chip { flex: none; padding: 5px 11px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--text-2); font: 700 12px var(--ui); cursor: pointer; white-space: nowrap; }
+  .rd-chip.on { background: var(--acc); border-color: var(--acc); color: #1a0716; }
+  .rd-said { margin: 0; min-height: 1.4em; font: italic 600 14px/1.4 var(--read); color: var(--text-2); }
+  .rd-new { display: grid; gap: 8px; padding: 12px; border-radius: 12px; background: #24102a; border: 1px solid rgba(255,95,210,.4); }
+  .rd-paras { display: flex; flex-wrap: wrap; gap: 6px; }
+  .rd-where { margin: 0; font: 700 12.5px var(--read); color: #ffb3ea; } .rd-where:empty { display: none; }
+  .rd-sec { display: grid; gap: 6px; } .rd-sec:empty { display: none; }
+  .rd-qa { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 6px 8px; align-items: center; padding: 8px 10px; border-radius: 10px; background: var(--panel); border: 1px solid var(--line); font: 600 13px/1.35 var(--read); color: var(--text-2); }
+  .rd-qa > i { font-style: normal; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font: 800 12px var(--ui); }
+  .rd-qa.ok > i { background: color-mix(in srgb, var(--up) 18%, transparent); color: var(--up); } .rd-qa.warn > i { background: color-mix(in srgb, var(--down) 18%, transparent); color: var(--down); }
+  .rd-qa b { color: var(--text); font-family: var(--ui); font-variant-numeric: tabular-nums; }
+  .rd-qa-acts { grid-column: 2; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .rd-small { min-height: 28px; padding: 0 10px; font-size: 11.5px; border-radius: 8px; }
+  .rd-small.acc { color: var(--acc); border-color: rgba(255,95,210,.45); background: none; }
+  .rd-done { font: 700 11.5px var(--ui); color: var(--up); }
+  .rd-note { display: grid; gap: 6px; padding: 8px 10px; border-radius: 10px; background: var(--panel); border: 1px solid var(--line); }
+  .rd-note-go { display: grid; grid-template-columns: 46px auto auto minmax(0, 1fr); grid-template-rows: auto auto auto; gap: 3px 8px; align-items: center; text-align: left; background: none; border: 0; padding: 0; color: var(--text-2); font: 600 13px/1.35 var(--read); cursor: pointer; }
+  .rd-photo { grid-row: span 3; align-self: start; position: relative; width: 46px; height: 46px; border-radius: 7px; background: #1a1430 center / cover no-repeat; image-rendering: pixelated; }
+  .rd-photo b { position: absolute; top: -6px; left: -6px; width: 20px; height: 20px; border-radius: 50%; background: var(--acc); color: #1a0716; display: grid; place-items: center; font: 800 10.5px var(--ui); }
+  .rd-at { color: var(--text); font-family: var(--ui); font-variant-numeric: tabular-nums; }
+  .rd-tag { justify-self: start; font: 700 10.5px var(--ui); padding: 2px 7px; border-radius: 999px; background: rgba(255,95,210,.16); color: #ffb3ea; white-space: nowrap; }
+  .rd-tag.script { background: rgba(160,130,255,.2); color: #cbb8ff; } .rd-tag.ok { background: color-mix(in srgb, var(--up) 16%, transparent); color: var(--up); }
+  .rd-note-t { grid-column: 2 / -1; color: var(--text); } .rd-note-m { grid-column: 2 / -1; color: var(--text-2); font-size: 11.5px; }
+  .rd-foot:empty { display: none; }
+  .rd-send { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border-radius: 12px; background: #24102a; border: 1px solid rgba(255,95,210,.4); font: 700 13.5px var(--read); }
+  .rd-send.sent { background: color-mix(in srgb, var(--up) 10%, var(--panel)); border-color: color-mix(in srgb, var(--up) 40%, transparent); color: var(--text); font-weight: 600; }
+  .rd-send .rd-b { min-height: 38px; padding: 0 14px; }
+  .rd-confirm { display: grid; gap: 6px; margin-top: 8px; padding: 12px; border-radius: 12px; background: var(--panel); border: 1px solid rgba(255,198,92,.45); }
+  .rd-side .err:empty { display: none; }
+  /* Wide screens: the video on the left at full height, everything else scrolls on the right */
+  @media (min-width: 900px) {
+    .rd-body { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); overflow: hidden; }
+    .rd-video { height: 100%; display: flex; align-items: center; }
+    .rd-frame { height: 100%; }
+    .rd-video video { height: 100%; width: auto; max-width: 52vw; aspect-ratio: 9 / 16; }
+    .rd-side { overflow-y: auto; height: 100%; box-sizing: border-box; margin: 0; max-width: none; padding: 14px 20px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .rs-wait::before { animation: none; } }
 </style>
 </head>
 <body>
@@ -2102,11 +2269,10 @@
           </div>
           <div class="wiz" id="av-s2" hidden>
             <input type="text" id="av-title" placeholder="Title" aria-label="Title">
-            <div class="row meter-row"><div class="note" id="av-count"></div><button class="btn grow-0" id="av-rewrite">↻ New script</button><button class="btn grow-0" id="av-copy">Copy script</button></div>
-            <div class="scenes" id="av-scenes"></div>
-            <button class="btn" id="av-add">＋ Add scene</button>
+            <div class="rs" id="av-scenes"></div>
+            <div class="row rs-tools"><button class="btn grow-0" id="av-add">＋ Add scene</button><button class="btn grow-0" id="av-rewrite">↻ New script</button><button class="btn grow-0" id="av-copy">Copy script</button></div>
             <textarea id="av-caption" rows="2" placeholder="Post caption and hashtags" aria-label="Caption"></textarea>
-            <div class="row"><button class="btn grow-0" id="av-back1">← Back</button><div class="note">Step 2 of 3: change anything. Each scene is one shot (what we see) plus what the voice says.</div><button class="btn primary" id="av-next">Next →</button></div>
+            <div class="row"><button class="btn grow-0" id="av-back1">← Back</button><div class="note">Step 2 of 3: review the script. Each scene is one shot (what we see) plus what the voice says.</div><button class="btn primary" id="av-next">Next →</button></div>
           </div>
           <div class="wiz" id="av-s3" hidden>
             <div class="note">What should I make?</div>
@@ -2200,7 +2366,7 @@
   </div>
   <div id="since"></div>
 
-  <section id="mixer-sec"><h2>Channels · tap one to solo</h2><div class="card mx" id="mixer"></div></section>
+  <section id="mixer-sec"><h2 class="sr-only">Channels</h2><div class="card mx" id="mixer"></div></section>
   <details class="card wk-fold" id="week-sec"><summary><b>Your week</b><small id="week-range"></small><span class="ch" aria-hidden="true">›</span></summary><div id="week"></div></details>
   <section id="hud-sec"><h2 id="hud-h">Followers per hour</h2><div class="mx-chart-h hud-ctl" id="hud-ctl"></div><p class="muted hud-note" id="hud-note"></p><div class="hudg" id="hudg"></div></section>
   <section id="videos-sec"><h2 class="ult-h"><span>Latest posts</span><button type="button" class="see-all" id="see-all">See all</button></h2><div class="card ultimos" id="videos"></div></section>
@@ -3892,6 +4058,7 @@ async function loadVideos() {
   try { AV.list = (await api("/videos")).videos; } catch (e) { $("av-err").textContent = e.message; AV.list = AV.list || []; }
   if (!AV.takesAt || Date.now() - AV.takesAt > 5 * 60e3) { AV.takesAt = Date.now(); api("/takes").then(r => { AV.takes = r.stats; drawHubHead(); }).catch(() => {}); }
   drawVideos2();
+  if (AVD.step === 2 && !AV.reviewed) { AV.reviewed = true; if (AVD.fixTask) avFixWait(); else avRate(); }
   clearTimeout(AV.timer);
   if (AV.list.some(v => ["queued", "working", "planning"].includes(v.status))) AV.timer = setTimeout(() => { if (location.hash === "#hub") loadVideos(); }, 20000);
 }
@@ -3916,9 +4083,9 @@ function videoCard(v) {
     more.setAttribute("aria-expanded", "false");
     more.addEventListener("click", () => { row2.hidden = !row2.hidden; more.setAttribute("aria-expanded", String(!row2.hidden)); more.textContent = row2.hidden ? "More ▾" : "Less ▴"; });
     const open = (v.notes || []).filter(n => !n.resolved).length, toCheck = (v.qa || []).filter(x => !x.ok).length + (v.hookOk?.version === v.version ? 0 : 1);
-    const rev = el("button", "btn grow-0", `📝 Review${open || toCheck ? ` · ${open ? open + " note" + (open > 1 ? "s" : "") : toCheck + " to check"}` : ""}`);
+    const rev = el("button", "btn grow-0", `📝 Review draft${open || toCheck ? ` · ${open ? open + " note" + (open > 1 ? "s" : "") : toCheck + " to check"}` : ""}`);
     rev.title = "Watch it, check the first 3 seconds and the quality findings, and leave notes at a second";
-    rev.addEventListener("click", () => busy(rev, null, () => openReview(v, it)));
+    rev.addEventListener("click", () => busy(rev, null, () => openReview(v)));
     if (mp3) rev.hidden = true;
     const pkg = el("button", "btn grow-0", "📦 Package");
     pkg.title = "One ZIP with the video, the approved cover, the captions (SRT), the texts for each network and a calendar with the best time to post on each";
@@ -4138,61 +4305,277 @@ async function exportPackage(v) {
   const a = el("a"); a.href = URL.createObjectURL(await makeZip(files)); a.download = base + " - package.zip"; document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 60e3);
 }
-async function openReview(v, it) {
-  const vid = await playerOf(v, it, false);
-  it.querySelector(".vh-review")?.remove();
-  const box = el("div", "vh-review"), err = el("div", "err");
-  const seek = (t, play = true) => { vid.currentTime = Math.max(0, t - 0.3); if (play) vid.play().catch(() => {}); vid.scrollIntoView({ block: "nearest", behavior: "smooth" }); };
-  const save = async (path, body, method = "POST") => { const r = await api(`/videos/${v.id}/${path}`, method, body); Object.assign(v, r.video); const i = AV.list.findIndex(x => x.id === v.id); if (i >= 0) AV.list[i] = v; draw(); };
-  const draw = () => {
-    box.replaceChildren();
-    // First 3 seconds
-    const hook = el("div", "vh-rv-sec"), okNow = v.hookOk?.version === v.version;
-    const h3 = el("button", "btn grow-0", "▶ First 3 s");
-    h3.addEventListener("click", () => { seek(0.3); const stop = () => { if (vid.currentTime >= 3) { vid.pause(); vid.removeEventListener("timeupdate", stop); } }; vid.addEventListener("timeupdate", stop); });
-    const ap = el("button", "btn grow-0" + (okNow ? " primary" : ""), okNow ? "✓ First 3 s approved" : "Approve the first 3 s");
-    ap.setAttribute("aria-pressed", String(okNow));
-    ap.addEventListener("click", () => busy(ap, err, () => save("hook", { ok: !okNow })));
-    hook.append(el("b", null, "Hook"), el("small", "note", okNow ? `approved for version ${v.version}` : `version ${v.version || 1}: watch the first 3 seconds and approve them`), h3, ap);
-    box.append(hook);
-    // Quality findings
-    if ((v.qa || []).length) {
-      const qa = el("div", "vh-rv-sec"); qa.append(el("b", null, "Quality check"));
-      v.qa.forEach((x, i) => {
-        const r = el("div", "vh-rv-row" + (x.ok ? " ok" : "")), t = el("button", "vh-at", mmss(x.at)); t.addEventListener("click", () => seek(x.at));
-        const ok = el("button", "btn grow-0", x.ok ? "✓ Meant to be" : "It's fine"); ok.title = "A pause or still shot you want there (a comic beat, for example)";
-        ok.addEventListener("click", () => busy(ok, err, () => save("qa/" + i, { ok: !x.ok })));
-        r.append(t, el("span", null, x.msg), ok); qa.append(r);
-      });
-      box.append(qa);
-    }
-    // Notes at a second
-    const notes = el("div", "vh-rv-sec"), add = el("div", "row"), ta = field("input", { placeholder: "What should change here? e.g. this part hides the valve", ariaLabel: "Note" });
-    const addB = el("button", "btn grow-0", "Add note at " + mmss(vid.currentTime || 0));
-    const tick = () => { addB.textContent = "Add note at " + mmss(vid.currentTime || 0); }; vid.addEventListener("timeupdate", tick);
-    addB.addEventListener("click", () => busy(addB, err, async () => { const text = ta.value.trim(); if (!text) { ta.focus(); return; } await save("notes", { at: vid.currentTime || 0, text }); }));
-    ta.addEventListener("keydown", e => { if (e.key === "Enter") addB.click(); });
-    add.append(ta, addB);
-    notes.append(el("b", null, "Notes"), add);
-    for (const n of [...(v.notes || [])].sort((a, b) => a.at - b.at)) {
-      const r = el("div", "vh-rv-row" + (n.resolved ? " ok" : "")), t = el("button", "vh-at", mmss(n.at)); t.addEventListener("click", () => seek(n.at));
-      const meta = n.checkIn && !n.resolved ? `fixed in version ${n.checkIn}? check it` : n.sent && !n.resolved ? "sent to Claude" : `version ${n.version}${n.scene ? " · scene " + n.scene : ""}`;
-      const txt = el("span"); txt.append(n.text, el("small", "note", " · " + meta));
-      const done = el("button", "btn grow-0", n.resolved ? "✓ Resolved" : "Resolved"); done.addEventListener("click", () => busy(done, err, () => save("notes/" + n.id, { resolved: !n.resolved })));
-      const del = el("button", "btn grow-0", "✕"); del.title = "Delete the note"; del.addEventListener("click", () => busy(del, err, () => save("notes/" + n.id, null, "DELETE")));
-      r.append(t, txt, done, del); notes.append(r);
-    }
-    const open = (v.notes || []).filter(n => !n.resolved && !n.sent);
-    if (open.length) {
-      const fix = el("button", "btn primary grow-0", `Fix with my notes (${open.length})`);
-      fix.title = "Claude changes only the shots your notes are about; the words stay, so the same voice is reused (no new credits)";
-      fix.addEventListener("click", () => busy(fix, err, async () => { await save("fix", {}); await loadVideos(); }));
-      notes.append(fix);
-    }
-    box.append(notes, err);
+// ── Review draft (like Atomic Studio): the video on a full screen sheet with frame steps, a frame strip with your notes
+// pinned on it, the scenes, the sentence you hear, the safe zones of each network, and notes you can pin to an area
+// of the frame. «Send to Claude» fixes them on your Mac; Pixel notes carry the area in the program's canvas pixels ──
+const NOTE_FOR = ["Animation", "Pixel art", "Effect", "On-screen text", "Script", "Audio"];
+const SAFE_ZONES = {
+  tiktok: { name: "TikTok", cover: [["Tabs", 0, 0, 1, 0.09], ["Buttons", 0.83, 0.38, 0.17, 0.44], ["Text & account", 0, 0.82, 0.83, 0.18]], safe: [0.06, 0.12, 0.74, 0.67] },
+  reels: { name: "Reels", cover: [["Top", 0, 0, 1, 0.08], ["Buttons", 0.85, 0.45, 0.15, 0.4], ["Text & account", 0, 0.8, 0.85, 0.2]], safe: [0.06, 0.11, 0.76, 0.66] },
+  shorts: { name: "Shorts", cover: [["Top", 0, 0, 1, 0.08], ["Buttons", 0.84, 0.4, 0.16, 0.45], ["Text & account", 0, 0.78, 0.84, 0.22]], safe: [0.06, 0.11, 0.75, 0.64] }
+};
+const RD_FPS = 30;
+const clockOf = t => `${mmss(t)}.${String(Math.floor((t % 1) * RD_FPS)).padStart(2, "0")}`;
+// The subtitles as [{a, b, text}] (the sentence you hear at each moment)
+const srtCues = s => String(s || "").split(/\r?\n\r?\n/).map(b => { const m = b.match(/(\d+):(\d+):(\d+)[,.](\d+)\s*-->\s*(\d+):(\d+):(\d+)[,.](\d+)\r?\n([\s\S]*)/); if (!m) return null; const t = (h, mi, se, ms) => +h * 3600 + +mi * 60 + +se + +ms / 1000; return { a: t(m[1], m[2], m[3], m[4]), b: t(m[5], m[6], m[7], m[8]), text: m[9].replace(/\s+/g, " ").trim() }; }).filter(Boolean);
+// Where the picture really sits inside the <video> box (object-fit: contain leaves bars)
+function imgRect(video) {
+  const W = video.clientWidth, H = video.clientHeight, r = (video.videoWidth || 9) / (video.videoHeight || 16);
+  const w = Math.min(W, H * r), h = w / r; return { x: video.offsetLeft + (W - w) / 2, y: video.offsetTop + (H - h) / 2, w, h };
+}
+const placeAt = (n, r) => Object.assign(n.style, { left: r.x + "px", top: r.y + "px", width: r.w + "px", height: r.h + "px" });
+let RD_CLOSE = null;
+async function openReview(v) {
+  RD_CLOSE?.();
+  const ac = new AbortController(), sig = ac.signal, pixel = v.look !== "3d";
+  const sheet = el("div", "rd"); sheet.setAttribute("role", "dialog"); sheet.setAttribute("aria-modal", "true"); sheet.setAttribute("aria-label", "Review draft: " + (v.title || v.topic));
+  const top = el("div", "rd-top"), back = el("button", "rd-back", "‹ Video Hub"), err = el("div", "err"); err.setAttribute("role", "alert");
+  const tt = el("div", "rd-title"); tt.append(el("b", null, v.title || v.topic), el("span", null, `Review draft · version ${v.version || 1}`));
+  top.append(back, tt);
+  // ── The video with the layer for the note's area and the safe zone ──
+  const vidW = el("div", "rd-video"), frame = el("div", "rd-frame"), video = el("video"), layer = el("canvas", "rd-layer"), zoneN = el("div", "rd-zone"), nets = el("div", "rd-nets");
+  video.crossOrigin = "anonymous"; video.controls = true; video.playsInline = true; video.preload = "auto"; video.setAttribute("playsinline", "");
+  zoneN.hidden = nets.hidden = true;
+  frame.append(video, layer, zoneN); vidW.append(frame, nets);
+  const side = el("div", "rd-side");
+  const body = el("div", "rd-body"); body.append(vidW, side);
+  sheet.append(top, body);
+  document.body.append(sheet); document.documentElement.classList.add("rd-on");
+  const close = () => { if (sig.aborted) return; ac.abort(); video.pause(); video.removeAttribute("src"); video.load(); sheet.remove(); document.documentElement.classList.remove("rd-on"); RD_CLOSE = null; drawVideos2(); };
+  RD_CLOSE = close;
+  // The phone's back button closes it too
+  history.pushState({ rd: v.id }, "");
+  addEventListener("popstate", close, { signal: sig });
+  back.addEventListener("click", () => history.back());
+  addEventListener("keydown", e => { if (e.key === "Escape" && !e.target.closest("textarea, input")) history.back(); }, { signal: sig });
+  try { video.src = await mediaUrl(v); } catch (e) { err.textContent = e.message; }
+  video.addEventListener("error", async () => { if (video.dataset.fell || sig.aborted) return; video.dataset.fell = "1"; const t = video.currentTime; video.removeAttribute("crossorigin"); video.src = await blobOf(`/videos/${v.id}/file`); video.currentTime = t; }, { signal: sig });
+  // ── Safe zones of each network ──
+  let net = "tiktok";
+  const drawZone = () => {
+    const z = SAFE_ZONES[net]; zoneN.replaceChildren(); placeAt(zoneN, imgRect(video));
+    const box = (cls, [x, y, w, h], label) => { const n = el("div", cls); Object.assign(n.style, { left: x * 100 + "%", top: y * 100 + "%", width: w * 100 + "%", height: h * 100 + "%" }); n.append(el("small", null, label)); return n; };
+    for (const [name, ...r] of z.cover) zoneN.append(box("rd-cover", r, name));
+    zoneN.append(box("rd-safe", z.safe, "Safe zone · " + z.name));
+    for (const b of nets.children) b.classList.toggle("on", b.dataset.net === net);
   };
-  draw();
-  vid.after(box);
+  for (const [k, z] of Object.entries(SAFE_ZONES)) { const b = el("button", "rd-net", z.name); b.type = "button"; b.dataset.net = k; b.addEventListener("click", () => { net = k; drawZone(); }); nets.append(b); }
+  // ── The controls: one frame back, the clock, one frame forward and «+ Note» ──
+  const clock = el("div", "rd-clock", "0:00.00");
+  const step = k => { video.pause(); video.currentTime = Math.max(0, Math.min(video.duration || 1e9, video.currentTime + k / RD_FPS)); };
+  const mk = (t, cls, fn, label) => { const b = el("button", "rd-b " + (cls || ""), t); b.type = "button"; if (label) { b.title = label; b.setAttribute("aria-label", label); } if (fn) b.addEventListener("click", fn); return b; };
+  const newB = el("button", "rd-note-b", "+ Note"); newB.type = "button";
+  const pad = el("div", "rd-pad"); pad.append(mk("‹ 1", "rd-step", () => step(-1), "One frame back"), clock, mk("1 ›", "rd-step", () => step(1), "One frame forward"), newB);
+  // The tool bar: speed, loop the scene, safe zone
+  const starts = v.sceneStarts?.length ? v.sceneStarts : [0], dur = () => video.duration || v.duration || 0;
+  const sceneAt = t => { let i = 0; starts.forEach((s, k) => { if (t >= s - 0.01) i = k; }); return i; };
+  const sceneEnd = i => i + 1 < starts.length ? starts[i + 1] : dur();
+  let speed = 1, loop = null;
+  const bSpeed = mk("1×", "", () => { speed = speed === 1 ? 0.5 : speed === 0.5 ? 0.25 : 1; video.playbackRate = speed; bSpeed.textContent = speed === 1 ? "1×" : speed === 0.5 ? "½×" : "¼×"; bSpeed.classList.toggle("on", speed !== 1); }, "Speed: 1×, ½× or ¼×");
+  const bLoop = mk("Loop", "", () => {
+    if (loop != null) { loop = null; bLoop.classList.remove("on"); bLoop.textContent = "Loop"; return; }
+    loop = sceneAt(video.currentTime); bLoop.classList.add("on"); bLoop.textContent = `Loop: scene ${loop + 1}`; video.play().catch(() => {});
+  }, "Play this scene over and over");
+  const bZone = mk("Safe zone", "", () => { const on = zoneN.hidden; zoneN.hidden = nets.hidden = !on; bZone.classList.toggle("on", on); if (on) drawZone(); }, "What TikTok, Reels and Shorts cover with their buttons and text");
+  const bar = el("div", "rd-tools"); bar.append(bSpeed, bLoop, bZone);
+  video.addEventListener("timeupdate", () => { if (loop != null && !video.paused && video.currentTime >= sceneEnd(loop) - 0.05) video.currentTime = starts[loop] + 0.01; }, { signal: sig });
+  // ── The first 3 seconds: watch them and approve them ──
+  const hookBox = el("div", "rd-hook");
+  const drawHook = () => {
+    const ok = v.hookOk?.version === v.version, play3 = mk("▶ First 3 s", "", () => { video.currentTime = 0; video.play().catch(() => {}); const stop = () => { if (video.currentTime >= 3) { video.pause(); video.removeEventListener("timeupdate", stop); } }; video.addEventListener("timeupdate", stop, { signal: sig }); });
+    const ap = mk(ok ? "✓ Approved" : "Approve", ok ? "on" : "primary", () => busy(ap, err, () => save("hook", { ok: !ok })));
+    ap.setAttribute("aria-pressed", String(ok));
+    const tx = el("div"); tx.append(el("b", null, "First 3 seconds"), el("small", null, ok ? `approved for version ${v.version}` : "the part that decides if people stay: watch it and approve it"));
+    hookBox.classList.toggle("ok", ok); hookBox.replaceChildren(tx, play3, ap);
+  };
+  // ── The frame strip: drag it to move through the video; a pin per pending note; the scenes underneath ──
+  let cell = 54, aim = null, touching = false, lastDrag = 0, cells = null;
+  const stripBox = el("div", "rd-strip-box"), strip = el("div", "rd-strip"), mid = el("div", "rd-mid");
+  const zm = mk("−", "rd-zoom", () => { cell = Math.max(30, cell - 12); buildStrip(); }, "Zoom the strip out"), zp = mk("+", "rd-zoom", () => { cell = Math.min(110, cell + 12); buildStrip(); }, "Zoom the strip in");
+  const zooms = el("div", "rd-zooms"); zooms.append(zm, zp);
+  stripBox.append(strip, mid, zooms);
+  const S = v.strip, every = S?.every || 0.5, pxOf = t => t / every * cell;
+  const toStrip = x => { aim = x; strip.scrollLeft = x; };
+  let stripUrl = null;
+  function drawPins() {
+    if (!cells) return;
+    for (const n of cells.querySelectorAll(".rd-pin")) n.remove();
+    pending().forEach((n, k) => { const p = mk(String(k + 1), "rd-pin", () => { touching = false; lastDrag = 0; go(n.at); }, n.text); p.style.left = pxOf(n.at) + "px"; p.addEventListener("pointerdown", e => e.stopPropagation()); cells.append(p); });
+  }
+  function buildStrip() {
+    strip.replaceChildren(); cells = null;
+    if (!S || !stripUrl) return;
+    const h = Math.round(cell * S.h / S.w), inner = el("div", "rd-strip-in"); cells = el("div", "rd-cells");
+    const frag = document.createDocumentFragment();
+    for (let i = 0; i < S.total; i++) {
+      const c = el("div", "rd-cell"); Object.assign(c.style, { width: cell + "px", height: h + "px", backgroundImage: `url("${stripUrl}")`, backgroundSize: `${S.cols * cell}px auto`, backgroundPosition: `${-(i % S.cols) * cell}px ${-Math.floor(i / S.cols) * h}px` });
+      frag.append(c);
+    }
+    cells.append(frag);
+    const band = el("div", "rd-band");
+    starts.forEach((s, k) => { const b = el("span", "rd-band-s" + (k % 2 ? " odd" : "")); b.append(el("i", null, String(k + 1))); b.style.width = pxOf(sceneEnd(k) - s) + "px"; band.append(b); });
+    inner.append(cells, band); strip.append(inner);
+    drawPins();
+    requestAnimationFrame(() => toStrip(pxOf(video.currentTime)));
+  }
+  strip.addEventListener("scroll", () => {
+    if (aim != null && Math.abs(strip.scrollLeft - aim) < 3) { aim = null; return; }
+    aim = null; lastDrag = Date.now();
+    video.pause(); const t = strip.scrollLeft / cell * every; if (Math.abs(t - video.currentTime) > 0.5 / RD_FPS) video.currentTime = Math.max(0, Math.min(dur(), t));
+  }, { passive: true, signal: sig });
+  const grab = () => { touching = true; }, letGo = () => { touching = false; lastDrag = Date.now(); };
+  strip.addEventListener("pointerdown", grab, { signal: sig }); strip.addEventListener("touchstart", grab, { passive: true, signal: sig });
+  for (const ev of ["pointerup", "touchend", "touchcancel"]) strip.addEventListener(ev, letGo, { passive: true, signal: sig });
+  video.addEventListener("play", () => { touching = false; }, { signal: sig });
+  const noStrip = el("p", "rd-help", "The frame strip comes with the next version your Mac renders.");
+  // ── The scenes and the sentence you hear ──
+  const chips = el("div", "rd-scenes"), said = el("p", "rd-said"), cues = srtCues(v.srt);
+  starts.forEach((s, k) => { const b = mk(`Scene ${k + 1}`, "rd-chip", () => { video.pause(); video.currentTime = s + 0.05; }); chips.append(b); });
+  let lastScene = -1, lastCue = null;
+  const onMove = () => {
+    const t = video.currentTime; clock.textContent = clockOf(t);
+    const c = cues.find(x => t >= x.a && t < x.b + 0.25) || null;
+    if (c !== lastCue) { lastCue = c; said.textContent = c ? `«${c.text}»` : ""; }
+    const sc = sceneAt(t);
+    if (sc !== lastScene) { lastScene = sc; [...chips.children].forEach((b, k) => b.classList.toggle("on", k === sc)); const b = chips.children[sc]; if (b) chips.scrollTo({ left: b.offsetLeft - chips.offsetLeft - 8, behavior: "smooth" }); }
+    if (cells && !touching && Date.now() - lastDrag > 600) { const x = pxOf(t); if (Math.abs(strip.scrollLeft - x) > 2) toStrip(x); }
+  };
+  for (const ev of ["timeupdate", "seeked", "loadedmetadata"]) video.addEventListener(ev, onMove, { signal: sig });
+  // Smooth strip while it plays (timeupdate only fires 4 times a second)
+  const follow = () => { if (sig.aborted || video.paused) return; onMove(); requestAnimationFrame(follow); };
+  video.addEventListener("play", () => requestAnimationFrame(follow), { signal: sig });
+  // ── «+ Note»: pause, mark the area with your finger (optional), choose what it's for and write ──
+  const panel = el("div", "rd-new"); panel.hidden = true;
+  let zone = null, para = "Animation";
+  const paras = el("div", "rd-paras");
+  const setPara = p => { para = p; for (const x of paras.children) x.classList.toggle("on", x.textContent === p); };
+  for (const p of NOTE_FOR) { if (p === "Pixel art" && !pixel) continue; paras.append(mk(p, "rd-chip", () => setPara(p))); }
+  const text = field("textarea", { rows: 3, maxLength: 500, placeholder: "What should change here? (you can dictate it with the keyboard)", ariaLabel: "Note" });
+  const where = el("p", "rd-where"), saveB = mk("Save note", "primary"), cancelB = mk("Cancel", "");
+  const btns = el("div", "rd-btns"); btns.append(saveB, cancelB);
+  panel.append(el("p", "rd-help", "If you want, mark the area of the frame with your finger. Without a mark, the note is for the whole frame."), paras, text, where, btns);
+  const paintZone = () => {
+    const g = layer.getContext("2d"); g.clearRect(0, 0, layer.width, layer.height);
+    if (zone) { g.strokeStyle = "#ff5fd2"; g.lineWidth = 3; g.setLineDash([8, 5]); g.strokeRect(zone.x * layer.width, zone.y * layer.height, zone.w * layer.width, zone.h * layer.height); }
+    where.textContent = !zone ? "" : pixel ? `Area: x ${Math.round(zone.x * 360)}-${Math.round((zone.x + zone.w) * 360)}, y ${Math.round(zone.y * 640)}-${Math.round((zone.y + zone.h) * 640)} of the 360×640 pixel canvas`
+      : `Area: ${Math.round(zone.x * 100)}-${Math.round((zone.x + zone.w) * 100)}% across, ${Math.round(zone.y * 100)}-${Math.round((zone.y + zone.h) * 100)}% down`;
+  };
+  const fitLayer = () => { const r = imgRect(video); placeAt(layer, r); layer.width = Math.round(r.w); layer.height = Math.round(r.h); paintZone(); };
+  const closeNote = () => { panel.hidden = true; layer.classList.remove("marking"); zone = null; paintZone(); text.value = ""; newB.hidden = false; };
+  const openNote = (pre = null) => {
+    video.pause(); fitLayer(); layer.classList.add("marking"); panel.hidden = false; newB.hidden = true;
+    setPara(pre?.para || "Animation"); text.value = pre?.text || "";
+    // The video and the note together on screen: the note opens right under the controls
+    (innerWidth >= 900 ? side : body).scrollTo({ top: 0, behavior: "smooth" }); text.focus({ preventScroll: true });
+  };
+  newB.addEventListener("click", () => openNote());
+  cancelB.addEventListener("click", closeNote);
+  let from = null;
+  const local = e => { const r = layer.getBoundingClientRect(); return { x: Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), y: Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)) }; };
+  layer.addEventListener("pointerdown", e => { if (!layer.classList.contains("marking")) return; from = local(e); try { layer.setPointerCapture(e.pointerId); } catch {} }, { signal: sig });
+  layer.addEventListener("pointermove", e => { if (!from) return; const q = local(e); zone = { x: Math.min(from.x, q.x), y: Math.min(from.y, q.y), w: Math.abs(q.x - from.x), h: Math.abs(q.y - from.y) }; paintZone(); }, { signal: sig });
+  layer.addEventListener("pointerup", () => { from = null; if (zone && (zone.w < 0.02 || zone.h < 0.02)) { zone = null; paintZone(); } }, { signal: sig });
+  // A small picture of the frame (with the area marked) so the note list shows what each note is about; none if the
+  // browser won't let the page read the frame: the note is saved all the same
+  const photo = z => {
+    try {
+      const c = document.createElement("canvas"); c.width = 108; c.height = 192; const g = c.getContext("2d");
+      g.imageSmoothingEnabled = !pixel; g.drawImage(video, 0, 0, c.width, c.height);
+      if (z) { g.strokeStyle = "#ff5fd2"; g.lineWidth = 2; g.strokeRect(z.x * c.width, z.y * c.height, z.w * c.width, z.h * c.height); }
+      const u = c.toDataURL("image/jpeg", 0.72); return u.length < 39000 ? u : null;
+    } catch { return null; }
+  };
+  saveB.addEventListener("click", () => busy(saveB, err, async () => {
+    const t = text.value.trim(); if (!t) { text.focus(); return; }
+    const z = zone ? { x: +zone.x.toFixed(4), y: +zone.y.toFixed(4), w: +zone.w.toFixed(4), h: +zone.h.toFixed(4) } : null;
+    await save("notes", { at: video.currentTime || 0, text: t, para, zone: z, photo: photo(z) });
+    closeNote();
+  }));
+  text.addEventListener("keydown", e => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) saveB.click(); });
+  // ── The draft review (the render's quality check) and your notes ──
+  const qaBox = el("div", "rd-sec"), list = el("div", "rd-sec"), foot = el("div", "rd-foot");
+  const go = t => { video.pause(); video.currentTime = Math.max(0, t); if (innerWidth < 900) vidW.scrollIntoView({ behavior: "smooth", block: "nearest" }); };
+  const pending = () => (v.notes || []).filter(n => !n.resolved).sort((a, b) => a.at - b.at);
+  function drawQa() {
+    qaBox.replaceChildren();
+    if (!(v.qa || []).length) return;
+    qaBox.append(el("h3", "rd-h3", "Draft review"));
+    const texts = new Set((v.notes || []).map(n => n.text));
+    v.qa.forEach((x, i) => {
+      const note = `Fix: ${x.msg}`, added = texts.has(note), ok = x.ok || added;
+      const f = el("div", "rd-qa " + (ok ? "ok" : "warn")); f.append(el("i", null, ok ? "✓" : "!"));
+      const tx = el("span"); tx.append(el("b", null, mmss(x.at)), " " + x.msg); f.append(tx);
+      const acts = el("div", "rd-qa-acts");
+      acts.append(mk("Go", "rd-small", () => go(x.at), "Go to " + mmss(x.at)));
+      if (added) acts.append(el("span", "rd-done", "✓ Note added"));
+      else {
+        acts.append(mk("+ Note", "rd-small acc", () => { go(x.at); openNote({ para: x.kind === "gap" || x.kind === "loud" ? "Audio" : "Animation", text: note }); }));
+        const fine = mk(x.ok ? "✓ Meant to be" : "It's fine", "rd-small", () => busy(fine, err, () => save("qa/" + i, { ok: !x.ok })), "A pause or still shot you want there (a comic beat, for example)");
+        acts.append(fine);
+      }
+      f.append(acts); qaBox.append(f);
+    });
+  }
+  function noteRow(n, num, tag, tagCls, extra) {
+    const f = el("div", "rd-note"), b = el("button", "rd-note-go"); b.type = "button";
+    const ph = el("span", "rd-photo"); if (num) ph.append(el("b", null, num)); if (n.photo) ph.style.backgroundImage = `url("${n.photo}")`;
+    const meta = n.checkIn && !n.resolved ? `fixed in version ${n.checkIn}? check it` : n.sent && !n.resolved ? "sent to Claude" : `version ${n.version}${n.scene ? " · scene " + n.scene : ""}`;
+    b.append(ph, el("b", "rd-at", mmss(n.at)), el("span", "rd-tag " + tagCls, tag), el("span", "rd-note-t", n.text), el("small", "rd-note-m", meta));
+    b.addEventListener("click", () => go(n.at)); f.append(b); if (extra) f.append(extra); return f;
+  }
+  let sent = false;
+  function drawNotes() {
+    list.replaceChildren();
+    const pend = pending(), done = (v.notes || []).filter(n => n.resolved);
+    list.append(el("h3", "rd-h3", "Notes"), el("p", "rd-help", pend.length ? `${pend.length} pending` : "No pending notes. Tap «+ Note» on the frame you want to change."));
+    pend.forEach((n, k) => {
+      const acts = el("div", "rd-btns");
+      if (n.checkIn) acts.append(mk("✓ It's fixed", "rd-small acc", () => busy(acts.firstChild, err, () => save("notes/" + n.id, { resolved: true }))), mk("Not yet", "rd-small", () => busy(acts.lastChild, err, () => save("notes/" + n.id, { reopen: true }))));
+      else acts.append(mk("Delete", "rd-small", () => busy(acts.firstChild, err, () => save("notes/" + n.id, null, "DELETE"))));
+      list.append(noteRow(n, String(k + 1), n.para || "Animation", n.para === "Script" ? "script" : "", acts));
+    });
+    if (done.length) {
+      list.append(el("p", "rd-help", `Done (${done.length})`));
+      for (const n of done) { const acts = el("div", "rd-btns"); const re = mk("Reopen", "rd-small", () => busy(re, err, () => save("notes/" + n.id, { reopen: true }))); acts.append(re); list.append(noteRow(n, "", "Done", "ok", acts)); }
+    }
+    // «Send to Claude»: the notes not sent yet, with how many scenes they touch
+    foot.replaceChildren();
+    const unsent = pend.filter(n => !n.sent);
+    if (unsent.length && !sent) {
+      const scenes = new Set(unsent.map(n => n.scene || sceneAt(n.at) + 1)).size, script = unsent.filter(n => n.para === "Script");
+      const row = el("div", "rd-send");
+      row.append(el("span", null, `${unsent.length} note${unsent.length > 1 ? "s" : ""} in ${scenes} scene${scenes > 1 ? "s" : ""}`));
+      const send = async b => busy(b, err, async () => { await save("fix", {}); sent = true; drawNotes(); loadVideos(); });
+      const sendB = mk(script.length ? "Send to Claude (new voice lines)" : "Send to Claude", "primary", () => {
+        if (!script.length) return send(sendB);
+        // Script notes change the words, so Mark says those lines again (ElevenLabs credits): ask first
+        const sc = new Set(script.map(n => n.scene || sceneAt(n.at) + 1)), chars = [...sc].reduce((a, k) => a + (v.scenes?.[k - 1]?.say || "").length, 0);
+        const conf = el("div", "rd-confirm");
+        conf.append(el("b", null, `Your ${script.length} Script note${script.length > 1 ? "s" : ""} change${script.length > 1 ? "" : "s"} the words.`),
+          el("p", "rd-help", `Claude rewrites those lines on your Mac and Mark says them again (about ${chars ? chars.toLocaleString("en-US") : "a few hundred"} ElevenLabs characters); every other line keeps its voice. Then it fixes the video with your other notes.`));
+        const two = el("div", "rd-btns"), yes = mk("Yes, with new voice lines", "primary", () => send(yes)), no = mk("Not yet", "", () => { conf.remove(); sendB.disabled = false; });
+        two.append(yes, no); conf.append(two); row.after(conf); sendB.disabled = true;
+      });
+      sendB.title = "Claude changes only what your notes are about; the words stay unless a note is for the Script";
+      row.append(sendB); foot.append(row);
+    } else if (pend.some(n => n.sent && !n.checkIn) || sent) foot.append(el("div", "rd-send sent", "✓ Sent to Claude: the new version shows up in Video Hub when your Mac renders it. Add or reopen a note to send more."));
+    drawPins();
+  }
+  async function save(path, body, method = "POST") {
+    const r = await api(`/videos/${v.id}/${path}`, method, body);
+    Object.assign(v, r.video); const i = AV.list.findIndex(x => x.id === v.id); if (i >= 0) AV.list[i] = v;
+    drawHook(); drawQa(); drawNotes();
+  }
+  // ── Put it together ──
+  side.append(pad, panel, bar, hookBox);
+  side.append(S ? stripBox : noStrip);
+  if (starts.length > 1) side.append(chips);
+  side.append(said, qaBox, list, foot, err);
+  drawHook(); drawQa(); drawNotes();
+  if (S) blobOf(`/videos/${v.id}/strip`).then(u => { if (sig.aborted) return; stripUrl = u; buildStrip(); }).catch(() => { stripBox.replaceWith(noStrip); });
+  const refit = () => { if (sig.aborted) return; if (!zoneN.hidden) drawZone(); if (!panel.hidden) fitLayer(); };
+  const ro = new ResizeObserver(() => requestAnimationFrame(refit)); ro.observe(video); sig.addEventListener("abort", () => ro.disconnect());
+  video.addEventListener("loadedmetadata", refit, { signal: sig });
 }
 // ── The 3-step video maker: idea → script (editable) → make it (video+voice / video / voice) ──
 const AVD_KEY = "av-draft";
@@ -4204,7 +4587,7 @@ function avStep(n) {
   if (n > 1) $("av").open = true;
   for (const i of [1, 2, 3]) $("av-s" + i).hidden = i !== n;
   for (const li of $("av-steps").children) { const k = +li.dataset.s; li.className = k === n ? "on" : k < n ? "done" : ""; }
-  if (n === 2) drawScenes();
+  if (n === 2) { drawScenes(); avRate(); }
   if (n === 3) avSummary();
 }
 // Longest video each look can make: Pixel Pro draws small pixelfx frames (fast, even in the cloud), 3D Pro renders
@@ -4221,29 +4604,228 @@ function avSec(v) {
   for (const c of $("av-sec-presets").children) c.classList.toggle("on", +c.dataset.v === +v);
   avSave();
 }
-function avCount() {
-  const w = avWords(), sec = Math.round(w / 2.5), target = AVD.seconds;
-  const off = Math.abs(sec - target) > Math.max(6, target * 0.2);
-  $("av-count").replaceChildren(el("b", null, `${AVD.scenes.length} scenes · ${w} words · about ${sec} s`), document.createTextNode(` (you asked for ${target} s)`));
-  $("av-count").classList.toggle("over", off);
+// ── Review script (like Atomic Studio): numbered sentences you tap to change, delete or leave a note for Claude.
+// Alfred (free Workers AI) rates the hook and the first sentence; the channel rules are checked right here, without
+// guessing; "Fix script with my notes" sends the notes to Claude on your Mac, which writes the next version ──
+const SAY_RATE = 2.5;   // words a second (Mark)
+const secOf = t => Math.max(1, Math.round((String(t).match(/\S+/g) || []).length / SAY_RATE));
+const sentencesOf = s => String(s || "").replace(/\s+/g, " ").trim().replace(/([.!?…]["”')\]]*)\s+(?=["“(¿¡]?[A-Z0-9])/g, "$1\u0001").split("\u0001").filter(Boolean);
+const lid = () => Math.random().toString(36).slice(2, 9);
+const normT = s => String(s || "").toLowerCase().replace(/[^\p{L}\p{N} ]+/gu, "").replace(/\s+/g, " ").trim();
+// Each scene keeps its sentences: o = as Claude (or you) first wrote it in this version, t = how it reads now ("" = deleted)
+function scLines(sc) {
+  const say = String(sc.say || "").replace(/\s+/g, " ").trim();
+  if (!Array.isArray(sc.lines) || sc.lines.map(l => l.t).filter(Boolean).join(" ") !== say) sc.lines = sentencesOf(say).map(t => ({ id: lid(), o: t, t }));
+  return sc.lines;
 }
+const syncSay = sc => { sc.say = sc.lines.map(l => l.t.trim()).filter(Boolean).join(" "); };
+function avFlat() { const out = []; AVD.scenes.forEach((sc, s) => scLines(sc).forEach((l, i) => out.push({ l, s, i, n: out.length + 1 }))); return out; }
+// A fresh script (Claude's, your own, or one used again): version 1, nothing noted yet
+function avNewScript(f) { Object.assign(AVD, { version: 1, prev: null, snotes: [], ruleOff: [], rating: null, fixTask: null }, f); RS.open = null; }
+const RS = { open: null, rating: false, rateErr: "", fixLine: "", fixErr: "" };
+// The channel rules Alfred counts without guessing (the same ones Claude writes with)
+function scriptRules(flat) {
+  const live = flat.filter(x => x.l.t.trim()), out = [];
+  if (!live.length) return out;
+  const add = (x, rule, text) => out.push({ key: rule + ":" + x.l.id, x, rule, text });
+  const h = live[0], hs = secOf(h.l.t);
+  if (hs > 4) add(h, "hook", `The hook takes ${hs} s: say it in about 3 s (9-10 words).`);
+  if (/^(hey|hi|hello|welcome|what'?s up|so,|in this video|today)\b/i.test(h.l.t) || /\?["”']?\s*$/.test(h.l.t)) add(h, "open", "Don't open with a greeting, a question or “in this video”: open with the most surprising moment.");
+  let at = 0, butAt = null, at8 = live.at(-1);
+  for (const x of live) { if (butAt == null && /\bbut\b/i.test(x.l.t)) butAt = at; if (at <= 8) at8 = x; at += secOf(x.l.t); }
+  const total = at;
+  if (total > 12 && (butAt == null || butAt > 8)) add(at8, "but", butAt == null ? "There's no “But” (the twist): bring one in before second 8." : `The first “But” comes at ${butAt} s: bring the twist in before second 8.`);
+  const target = AVD.seconds || 45, diff = total - target;
+  if (Math.abs(diff) > Math.max(6, target * 0.2)) add(live.at(-1), "length", `It lasts about ${mmss(total)} and you asked for ${mmss(target)}: ${diff > 0 ? "cut" : "add"} about ${Math.abs(diff)} s.`);
+  at = 0;
+  for (const x of live) { if (at >= 10) break; const m = x.l.t.match(/\b(maybe|probably|might|perhaps|some say|scientists think|it'?s possible|kind of|sort of)\b/i); if (m) add(x, "hedge", `“${m[1].toLowerCase()}” in the first 10 s weakens what you promise.`); at += secOf(x.l.t); }
+  for (const x of live) if (/\b(subscribe|follow (me|for more)|like (this|the) video|let me know|comment (below|down)|smash)\b/i.test(x.l.t)) add(x, "cta", "It asks to follow or comment: the channel closes by naming what was built, without asking.");
+  for (const x of live) { const n = (x.l.t.match(/\S+/g) || []).length; if (n > 20) add(x, "long", `${n} words (about ${secOf(x.l.t)} s): split it in two.`); }
+  const first3 = t => normT(t).split(" ").slice(0, 3).join(" ");
+  const same = (AV.list || []).map(v => sentencesOf(v.scenes?.[0]?.say || "")[0]).find(t => t && first3(t) && first3(t) === first3(h.l.t) && normT(t) !== normT(h.l.o));
+  if (same) add(h, "repeat", `It starts like another video («${same}»): change the hook.`);
+  const you = live.reduce((n, x) => n + (x.l.t.match(/\byou(r|rs|'re|'ll|'ve|'d)?\b/gi) || []).length, 0), perMin = you / (total / 60);
+  if (total >= 20 && perMin < 4) add(live[1] || h, "you", `“You/your” ${you} time${you === 1 ? "" : "s"} (${perMin.toFixed(1)} a minute): talk to the viewer at least 4 times a minute.`);
+  return out;
+}
+// The sentence an Alfred tip is about: the one it quotes, else the first one of its scene
+function tipLine(tp, flat) {
+  const o = normT(tp.old);
+  if (o) { const hit = flat.find(x => normT(x.l.o) === o || normT(x.l.t) === o) || (o.length > 12 ? flat.find(x => x.l.t && normT(x.l.t).includes(o)) : null); if (hit) return { x: hit, quoted: true }; }
+  const x = flat.find(f => f.s === tp.scene - 1 && f.l.t.trim()); return x ? { x, quoted: false } : null;
+}
+async function avRate(force) {
+  if (!D?.studio?.url || RS.rating || AVD.fixTask) return;
+  if (!force && AVD.rating?.v === (AVD.version || 1)) return;
+  const scenes = AVD.scenes.filter(x => x.say.trim()).map(x => ({ say: x.say, image: x.image }));
+  if (!scenes.length || scenes.reduce((n, x) => n + x.say.length, 0) < 40) return;
+  RS.rating = true; RS.rateErr = ""; if (AVD.step === 2) drawScenes();
+  try { const r = await api("/videos/script/rate", "POST", { title: AVD.title, scenes, look: AVD.look }); AVD.rating = { ...r.rating, v: AVD.version || 1, tips: r.rating.tips.map(x => ({ ...x, st: "new" })) }; avSave(); }
+  catch (e) { RS.rateErr = e.message; }
+  RS.rating = false; if (AVD.step === 2) drawScenes();
+}
+async function avFix(btn) {
+  const flat = avFlat();
+  const notes = (AVD.snotes || []).map(n => { const x = flat.find(f => f.l.id === n.line); return { scene: x ? x.s + 1 : n.scene || 0, text: x ? `sentence ${x.n} («${x.l.t || x.l.o}»): ${n.text}` : n.text }; });
+  await busy(btn, $("av-err"), async () => {
+    const r = await api("/videos/script/fix", "POST", { title: AVD.title, scenes: AVD.scenes.map(x => ({ say: x.say, image: x.image })), notes, seconds: AVD.seconds, look: AVD.look, version: AVD.version || 1 });
+    AVD.fixTask = r.task.id; avSave();
+  });
+  if (AVD.fixTask) avFixWait();
+}
+async function avFixWait() {
+  const id = AVD.fixTask; if (!id) return;
+  RS.fixErr = ""; RS.fixLine = "🧠 Sending your notes to your Mac…"; if (AVD.step === 2) drawScenes();
+  try {
+    const r = await brainWait(id, (t, mac) => { RS.fixLine = brainLine(t, mac); const n = $("rs-fixline"); if (n) n.textContent = RS.fixLine; });
+    if (AVD.fixTask !== id) return;
+    if (!Array.isArray(r.scenes) || !r.scenes.length) throw new Error("Claude's answer came back without the script");
+    // The version before is kept: «Back to version N» brings it back
+    AVD.prev = { version: AVD.version || 1, title: AVD.title, caption: AVD.caption, scenes: AVD.scenes.map(x => ({ say: x.say, image: x.image })), snotes: AVD.snotes };
+    Object.assign(AVD, { title: r.title || AVD.title, caption: r.caption || AVD.caption, scenes: r.scenes.map(x => ({ say: String(x.say || ""), image: String(x.image || "") })),
+      version: (AVD.version || 1) + 1, snotes: [], ruleOff: [], rating: null, fixTask: null });
+    avSave();
+  } catch (e) { if (AVD.fixTask === id) { AVD.fixTask = null; avSave(); } RS.fixErr = e.message; }
+  RS.fixLine = ""; RS.open = null;
+  if (AVD.step === 2) { drawScenes(); avRate(); }
+}
+const scoreCls = n => n >= 8 ? "hi" : n >= 5 ? "md" : "lo";
 function drawScenes() {
   $("av-title").value = AVD.title; $("av-caption").value = AVD.caption;
-  const box = $("av-scenes"); box.replaceChildren();
-  AVD.scenes.forEach((sc, i) => {
-    const row = el("div", "scene"), f = el("div", "fields"), tools = el("div", "tools");
-    const say = el("textarea"); say.rows = 2; say.value = sc.say; say.placeholder = "What the voice says"; say.setAttribute("aria-label", `Scene ${i + 1} narration`);
-    const img = el("input"); img.type = "text"; img.value = sc.image; img.placeholder = "Shot: what we see (which part appears, moves or glows)"; img.setAttribute("aria-label", `Scene ${i + 1} shot`);
-    say.addEventListener("input", () => { sc.say = say.value; avSave(); avCount(); });
-    img.addEventListener("input", () => { sc.image = img.value; avSave(); });
-    f.append(say, img);
-    const mk = (t, label, fn, dis) => { const b = el("button", "btn grow-0", t); b.title = label; b.setAttribute("aria-label", label); b.disabled = !!dis; b.addEventListener("click", () => { fn(); avSave(); drawScenes(); }); return b; };
-    tools.append(mk("↑", "Move up", () => AVD.scenes.splice(i - 1, 0, AVD.scenes.splice(i, 1)[0]), i === 0),
-      mk("↓", "Move down", () => AVD.scenes.splice(i + 1, 0, AVD.scenes.splice(i, 1)[0]), i === AVD.scenes.length - 1),
-      mk("✕", "Delete scene", () => AVD.scenes.splice(i, 1)));
-    row.append(el("div", "num", String(i + 1)), f, tools); box.append(row);
+  const box = $("av-scenes"), flat = avFlat(), live = flat.filter(x => x.l.t.trim()), ver = AVD.version || 1, pixel = AVD.look !== "3d";
+  const off = new Set(AVD.ruleOff || []), notes = AVD.snotes || (AVD.snotes = []), fixing = !!AVD.fixTask;
+  const rules = scriptRules(flat).filter(r => !off.has(r.key));
+  const rt = AVD.rating?.v === ver ? AVD.rating : null;
+  const tips = (rt?.tips || []).map((tp, k) => ({ tp, k, hit: tipLine(tp, flat) })).filter(t => t.tp.st === "new" && !(t.tp.better && t.hit?.quoted && normT(t.hit.x.l.t) === normT(t.tp.better)));
+  const flagged = new Set([...rules.map(r => r.x.l.id), ...tips.filter(t => t.hit).map(t => t.hit.x.l.id)]);
+  const redraw = () => { avSave(); drawScenes(); };
+  // ── The line on top: version, length, words, hook and your changes ──
+  const total = live.reduce((n, x) => n + secOf(x.l.t), 0), words = live.reduce((n, x) => n + (x.l.t.match(/\S+/g) || []).length, 0);
+  const changes = flat.filter(x => x.l.t !== x.l.o).length, target = AVD.seconds || 45, far = Math.abs(total - target) > Math.max(6, target * 0.2);
+  const cab = el("div", "rs-cab"), sub = el("p", "rs-sub" + (far ? " over" : ""));
+  sub.append(`v${ver} · ${mmss(total)} · ${words} words · hook ${live.length ? secOf(live[0].l.t) : 0} s${changes ? ` · ${changes} change${changes > 1 ? "s" : ""}` : ""}`, el("small", null, ` (you asked for ${mmss(target)})`));
+  const h = el("div", "rs-cab-t"); h.append(el("h3", "rs-h3", "Script"));
+  if (AVD.prev && !fixing) {
+    const back = el("button", "rs-link", `↶ Back to version ${AVD.prev.version}`);
+    back.addEventListener("click", () => { if (!confirm(`Go back to version ${AVD.prev.version}? This version (${ver}) is replaced.`)) return; const p = AVD.prev; avNewScript({ title: p.title, caption: p.caption, scenes: p.scenes, version: p.version, snotes: p.snotes || [] }); redraw(); avRate(); });
+    h.append(back);
+  }
+  cab.append(h, sub);
+  // ── Alfred's rating, on top, with the better first sentence next to it ──
+  const cal = el("div", "rs-cal");
+  if (RS.rating) cal.append(el("p", "rs-wait", `${aiNameText()} is reading your script…`));
+  else if (rt) {
+    const sc = (k, label) => { const o = rt[k]; if (!o?.score) return; const p = el("p", "rs-op"); p.append(el("b", "rs-score " + scoreCls(o.score), `${o.score}/10`), el("strong", null, label), " " + (o.why || "")); cal.append(p); };
+    cal.append(el("h4", "rs-h4", `${aiNameText()}'s rating`)); sc("hook", "Hook"); sc("first", "First sentence");
+    const f0 = live[0], better = rt.first?.better;
+    if (f0 && better && normT(better) !== normT(f0.l.t)) {
+      const p = el("p", "rs-better"); p.append(`Sentence 1 would read: «${better}»`);
+      const use = el("button", "btn primary grow-0", "Use this");
+      use.addEventListener("click", () => { f0.l.t = better.replace(/\s+/g, " ").trim(); syncSay(AVD.scenes[f0.s]); redraw(); });
+      cal.append(p, use);
+    }
+    const n = rules.length + tips.length;
+    if (n) { const go = el("button", "rs-link", `See the ${n} suggestion${n > 1 ? "s" : ""} ↓`); go.addEventListener("click", () => $("rs-rev")?.scrollIntoView({ behavior: "smooth", block: "start" })); cal.append(go); }
+  } else if (RS.rateErr) { cal.append(el("p", "err", RS.rateErr)); }
+  // ── The sentences, scene by scene ──
+  const list = el("ol", "rs-list");
+  const mkB = (t, fn, cls = "") => { const b = el("button", "btn grow-0 " + cls, t); b.type = "button"; b.addEventListener("click", e => { e.stopPropagation(); fn(b); }); return b; };
+  const tappable = (li, key) => {
+    li.tabIndex = 0; li.setAttribute("role", "button"); li.setAttribute("aria-expanded", String(RS.open === key));
+    const open = () => { RS.open = RS.open === key ? null : key; drawScenes(); };
+    li.addEventListener("click", e => { if (!e.target.closest(".rs-ed")) open(); });
+    li.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && !e.target.closest(".rs-ed")) { e.preventDefault(); open(); } });
+  };
+  let clock = 0;
+  AVD.scenes.forEach((sc, s) => {
+    // The shot (what we see): tap it to change it, move the scene or delete it
+    const shot = el("li", "rs-shot" + (RS.open === "shot:" + s ? " open" : ""));
+    const st = el("span", "rs-shot-t"); st.append(el("b", null, `Scene ${s + 1}`), el("span", null, ` ${pixel ? "👾" : "🧊"} ${sc.image || "Tap to write what we see"}`));
+    shot.append(st, el("span", "rs-s", mmss(clock)));
+    tappable(shot, "shot:" + s);
+    if (RS.open === "shot:" + s) {
+      const ed = el("div", "rs-ed"), inp = field("textarea", { rows: 2, value: sc.image, placeholder: "What we see: which part appears, moves or glows", ariaLabel: `Scene ${s + 1} shot` });
+      inp.addEventListener("input", () => { sc.image = inp.value; avSave(); });
+      const row = el("div", "rs-btns");
+      row.append(mkB("Done", () => { RS.open = null; redraw(); }, "primary"),
+        mkB("↑ Up", () => { AVD.scenes.splice(s - 1, 0, AVD.scenes.splice(s, 1)[0]); RS.open = "shot:" + (s - 1); redraw(); }),
+        mkB("↓ Down", () => { AVD.scenes.splice(s + 1, 0, AVD.scenes.splice(s, 1)[0]); RS.open = "shot:" + (s + 1); redraw(); }),
+        mkB("＋ Sentence", () => { const l = { id: lid(), o: "", t: "" }; sc.lines.push(l); RS.open = l.id; avSave(); drawScenes(); }),
+        mkB("Delete scene", () => { if (!sc.say.trim() || confirm(`Delete scene ${s + 1} and its ${sc.lines.length} sentence${sc.lines.length === 1 ? "" : "s"}?`)) { AVD.scenes.splice(s, 1); RS.open = null; redraw(); } }, "danger"));
+      row.children[1].disabled = s === 0; row.children[2].disabled = s === AVD.scenes.length - 1;
+      ed.append(inp, row); shot.append(ed); setTimeout(() => inp.focus({ preventScroll: true }), 0);
+    }
+    list.append(shot);
+    if (!sc.lines.length) sc.lines.push({ id: lid(), o: "", t: "" });   // an empty scene: one line to tap and write
+    sc.lines.forEach(l => {
+      const x = flat.find(f => f.l === l) || { n: "+", l, s };
+      const changed = l.t !== l.o, gone = !l.t.trim();
+      const li = el("li", "rs-fr" + (changed ? " edited" : "") + (gone && l.o ? " gone" : "") + (RS.open === l.id ? " open" : ""));
+      const tx = el("span", "rs-fr-t");
+      if (!l.o && !l.t) tx.append(el("em", null, "Tap to write what the voice says"));
+      else if (changed) { if (l.o) tx.append(el("s", null, l.o)); if (!gone) tx.append(l.o ? " " : "", el("b", null, l.t)); else tx.append(el("em", null, " (deleted)")); }
+      else tx.textContent = l.t;
+      li.append(el("span", "rs-n", String(x.n)), tx, el("span", "rs-s", gone ? "" : secOf(l.t) + " s"));
+      if (flagged.has(l.id)) li.append(el("span", "rs-flag", "● " + aiNameText()));
+      const mine = notes.filter(n => n.line === l.id);
+      if (mine.length) li.append(el("span", "rs-note", "✎ " + mine.map(n => n.text).join(" · ")));
+      tappable(li, l.id);
+      if (RS.open === l.id) {
+        const ed = el("div", "rs-ed"), area = field("textarea", { rows: 3, value: l.t, maxLength: 600, ariaLabel: `Sentence ${x.n}`, placeholder: "What the voice says" });
+        const row = el("div", "rs-btns");
+        const save = () => { l.t = area.value.replace(/\s+/g, " ").trim(); if (!l.o && !l.t) sc.lines = sc.lines.filter(z => z !== l); syncSay(sc); RS.open = null; redraw(); };
+        area.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); save(); } if (e.key === "Escape") { RS.open = null; drawScenes(); } });
+        row.append(mkB("Save", save, "primary"));
+        if (l.o || l.t) row.append(mkB("Delete sentence", () => { if (!l.o) sc.lines = sc.lines.filter(z => z !== l); else l.t = ""; syncSay(sc); RS.open = null; redraw(); }));
+        const nb = mkB("Note for Claude", () => {
+          nb.disabled = true;
+          const nbox = el("div", "rs-note-ed"), na = field("textarea", { rows: 2, maxLength: 500, placeholder: "What should Claude change here? (a fact, the tone, add something)", ariaLabel: "Note for Claude" });
+          const ok = mkB("Save note", () => { const t = na.value.trim(); if (!t) { na.focus(); return; } notes.push({ id: lid(), line: l.id, scene: s + 1, text: t }); RS.open = null; redraw(); }, "primary");
+          na.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); ok.click(); } });
+          nbox.append(na, ok); ed.append(nbox); na.focus();
+        });
+        row.append(nb);
+        if (changed && l.o) row.append(mkB("Undo", () => { l.t = l.o; syncSay(sc); RS.open = null; redraw(); }));
+        ed.append(area, row); li.append(ed);
+        setTimeout(() => { area.focus({ preventScroll: true }); area.setSelectionRange(area.value.length, area.value.length); }, 0);
+      }
+      list.append(li);
+      if (!gone) clock += secOf(l.t);
+    });
   });
-  avCount();
+  // ── What Alfred checks: the rules (counted here) and his tips (Workers AI), each with Accept and Dismiss ──
+  const rev = el("div", "rs-rev"); rev.id = "rs-rev";
+  rev.append(el("h4", "rs-h4", `What ${aiNameText()} checks${rules.length + tips.length ? ` (${rules.length + tips.length})` : ""}`));
+  const item = (num, text, better, accept, dismiss) => {
+    const f = el("div", "rs-sug"); f.append(el("p", null, `${num ? "Sentence " + num + " · " : ""}${text}`)); if (better) f.append(el("p", "rs-sug-p", `→ «${better}»`));
+    const b = el("div", "rs-btns"); b.append(mkB("Accept", accept, "primary"), mkB("Dismiss", dismiss)); f.append(b); return f;
+  };
+  for (const r of rules) rev.append(item(r.x.n, r.text, "", () => { notes.push({ id: lid(), line: r.x.l.id, scene: r.x.s + 1, text: `${aiNameText()}: ${r.text}` }); AVD.ruleOff = [...off, r.key]; redraw(); }, () => { AVD.ruleOff = [...off, r.key]; redraw(); }));
+  for (const { tp, hit } of tips) rev.append(item(hit?.x.n, tp.text, tp.better, () => {
+    if (tp.better && hit?.quoted) { hit.x.l.t = tp.better.replace(/\s+/g, " ").trim(); syncSay(AVD.scenes[hit.x.s]); }
+    else notes.push({ id: lid(), line: hit?.x.l.id || null, scene: tp.scene, text: `${aiNameText()}: ${tp.text}${tp.better ? ` («${tp.better}»)` : ""}` });
+    tp.st = "ok"; redraw();
+  }, () => { tp.st = "no"; redraw(); }));
+  if (!rules.length && !tips.length) rev.append(el("p", "rs-sub", rt ? "Nothing pending. If you change sentences, ask him to read it again." : RS.rating ? "Counting the channel rules…" : "The channel rules pass."));
+  if (!RS.rating && !fixing) rev.append(mkB(rt ? `Ask ${aiNameText()} to read it again` : `Ask ${aiNameText()} to rate it`, () => avRate(true)));
+  // ── Your notes for Claude and «Fix script with my notes» ──
+  const nbox = el("div", "rs-notes");
+  if (notes.length || fixing || RS.fixErr) {
+    const head = el("div", "rs-notes-cab"); head.append(el("h4", "rs-h4", `Notes for Claude (${notes.length})`));
+    if (!fixing && notes.length) head.append(mkB(`Fix script with my notes`, b => avFix(b), "primary"));
+    nbox.append(head);
+    if (fixing) { const w = el("p", "rs-wait"); w.id = "rs-fixline"; w.textContent = RS.fixLine || "🧠 Claude is fixing your script…"; nbox.append(w); }
+    else if (notes.length) nbox.append(el("p", "rs-help", `Claude fixes every note on your Mac and writes version ${ver + 1} here. This one is kept: you can go back to it. No voice is made yet.`));
+    if (RS.fixErr) nbox.append(el("p", "err", RS.fixErr));
+    for (const n of notes) {
+      const x = flat.find(f => f.l.id === n.line), r = el("div", "rs-gnote");
+      r.append(el("span", null, `${x ? "Sentence " + x.n + ": " : n.scene ? "Scene " + n.scene + ": " : ""}${n.text}`));
+      if (!fixing) r.append(mkB("Remove", () => { AVD.snotes = notes.filter(z => z !== n); redraw(); }));
+      nbox.append(r);
+    }
+  }
+  box.classList.toggle("fixing", fixing);
+  box.replaceChildren(cab, cal, list, rev, nbox, el("p", "rs-help", "Tap a sentence to change it, delete it or leave a note for Claude. Tap a scene to change what we see."));
 }
 function avSummary() {
   const w = avWords(), m = AVD.mode;
@@ -4284,7 +4866,7 @@ async function avPending(btn) {
   try {
     const r = await brainWait(id, (t, mac) => { note.textContent = brainLine(t, mac); if (btn) btn.textContent = "Working…"; });
     if (AVD.pending !== id) return;
-    Object.assign(AVD, { title: r.title, caption: r.caption, scenes: r.scenes, pending: null });
+    avNewScript({ title: r.title, caption: r.caption, scenes: r.scenes, pending: null });
     note.hidden = true; avStep(2);
   } catch (e) { if (AVD.pending === id) { AVD.pending = null; avSave(); } note.hidden = true; throw e; }
 }
@@ -4294,8 +4876,9 @@ $("av-write").addEventListener("click", () => avWrite($("av-write")));
 // A script Claude was still writing when the page closed: keep waiting for it
 if (AVD.pending) setTimeout(() => { if (D?.studio?.url) busy($("av-write"), $("av-err"), () => avPending($("av-write"))); }, 2500);
 $("av-rewrite").addEventListener("click", () => { if (!AVD.scenes.length || confirm("Replace this script with a new one?")) avWrite($("av-rewrite")); });
-$("av-own").addEventListener("click", () => { Object.assign(AVD, { topic: $("av-topic").value.trim(), title: $("av-topic").value.trim(), caption: "", scenes: [{ say: "", image: "" }] }); avStep(2); });
-$("av-add").addEventListener("click", () => { AVD.scenes.push({ say: "", image: "" }); avSave(); drawScenes(); $("av-scenes").lastElementChild?.querySelector("textarea")?.focus(); });
+$("av-own").addEventListener("click", () => { const l = { id: lid(), o: "", t: "" }; avNewScript({ topic: $("av-topic").value.trim(), title: $("av-topic").value.trim(), caption: "", scenes: [{ say: "", image: "", lines: [l] }] }); RS.open = l.id; avStep(2); });
+$("av-add").addEventListener("click", () => { const l = { id: lid(), o: "", t: "" }; AVD.scenes.push({ say: "", image: "", lines: [l] }); RS.open = l.id; avSave(); drawScenes(); });
+
 $("av-copy").addEventListener("click", () => navigator.clipboard.writeText(`${AVD.title}\n\n${AVD.scenes.map(x => x.say).join("\n\n")}`).then(() => { $("av-copy").textContent = "Copied ✓"; setTimeout(() => { $("av-copy").textContent = "Copy script"; }, 1500); }));
 $("av-title").addEventListener("input", e => { AVD.title = e.target.value; avSave(); });
 $("av-caption").addEventListener("input", e => { AVD.caption = e.target.value; avSave(); });
@@ -4312,14 +4895,14 @@ $("av-mode").addEventListener("click", e => { const b = e.target.closest(".avopt
 $("av-capt").addEventListener("change", e => { AVD.captions = e.target.checked; avSave(); });
 $("av-music").addEventListener("change", e => { AVD.music = e.target.checked; avSave(); });
 $("av-go").addEventListener("click", () => busy($("av-go"), $("av-err"), async () => {
-  await api("/videos", "POST", { topic: AVD.topic || AVD.title, title: AVD.title, caption: AVD.caption, scenes: AVD.scenes, seconds: AVD.seconds, mode: AVD.mode, voice: "mark",
+  await api("/videos", "POST", { topic: AVD.topic || AVD.title, title: AVD.title, caption: AVD.caption, scenes: AVD.scenes.map(x => ({ say: x.say, image: x.image })), seconds: AVD.seconds, mode: AVD.mode, voice: "mark",
     captions: AVD.captions, music: AVD.music, look: AVD.look, tone: AVD.tone || "", language: "English" });
-  Object.assign(AVD, { title: "", caption: "", scenes: [], topic: "" }); $("av-topic").value = ""; $("av-notes").value = "";
+  avNewScript({ title: "", caption: "", scenes: [], topic: "" }); $("av-topic").value = ""; $("av-notes").value = "";
   avStep(1); await loadVideos();
 }));
 function avReuse(v) {
   const scenes = v.scenes?.length ? v.scenes : (v.script || "").split(/\n\n+/).filter(Boolean).map(say => ({ say, image: "" }));
-  Object.assign(AVD, { topic: v.topic, title: v.title || v.topic, caption: v.caption || "", scenes: scenes.map(x => ({ ...x })), seconds: v.seconds || AVD.seconds, style: v.style, tone: v.tone });
+  avNewScript({ topic: v.topic, title: v.title || v.topic, caption: v.caption || "", scenes: scenes.map(x => ({ say: x.say || "", image: x.image || "" })), seconds: v.seconds || AVD.seconds, style: v.style, tone: v.tone });
   avStep(2); ($("av").open = true, $("av")).scrollIntoView({ behavior: "smooth" });
 }
 avSec(AVD.seconds); avStep(AVD.scenes.length ? AVD.step : 1);
@@ -6308,8 +6891,8 @@ function drawCore() {
     sub(ro("Render queue", queue.length ? `${queue.length} in line` : "Empty", "#hub"), queueLine(queue)));
   for (const c of D.channels.slice(0, 4)) {
     const pts = series(c.id), last = pts[pts.length - 1], d = change(pts, DAY);
-    const a = ro(plat(c.platform).label + " · " + (c.platform === "youtube" ? "subs" : "followers"), last ? compact(last.followers) : "—", "#home");
-    a.classList.add("ch"); brandVars(a, c.id);
+    const a = ro(plat(c.platform).label, last ? compact(last.followers) : "—", "#home");
+    a.classList.add("ch"); brandVars(a, c.id); a.title = `${plat(c.platform).label} ${c.platform === "youtube" ? "subscribers" : "followers"}: tap to see only this channel`;
     a.addEventListener("click", e => { e.preventDefault(); setSolo(c.id); $("mixer-sec")?.scrollIntoView({ behavior: "smooth", block: "start" }); });
     R.append(sub(a, d == null ? null : (d >= 0 ? "+" : "") + compact(d) + " in 24 h"));
   }

@@ -203,7 +203,7 @@ async function make(job) {
       sound = mixed;
     }
 
-    let out, thumb = null, fileType = "mp4", qa = [];
+    let out, thumb = null, strip = null, fileType = "mp4", qa = [];
     if (!wantVideo) {
       await step("Making the mp3", 80);
       out = path.join(dir, "voice.mp3"); fileType = "mp3";
@@ -222,6 +222,13 @@ async function make(job) {
       qa = qualityCheck(out, script, wantVoice);
       thumb = path.join(dir, "thumb.jpg");
       run("ffmpeg", ["-y", "-ss", String(Math.min(2.5, script.scenes[0].dur * 0.7)), "-i", vis.video, "-vf", "scale=1080:1920:flags=lanczos", "-q:v", "2", "-frames:v", "1", thumb]);
+      // The frame strip for "Review draft": a small frame every half second (at most 240), in a grid of 10 columns
+      try {
+        const secs = duration(out), every = Math.max(0.5, Math.ceil(secs / 240 * 2) / 2), total = Math.max(1, Math.ceil(secs / every)), rows = Math.ceil(total / 10);
+        const file = path.join(dir, "strip.jpg");
+        run("ffmpeg", ["-y", "-i", out, "-vf", `fps=1/${every},scale=72:128:flags=area,tile=10x${rows}`, "-frames:v", "1", "-q:v", "6", file]);
+        strip = { file, every, cols: 10, total, w: 72, h: 128 };
+      } catch (e) { console.log(`  ${job.id}: no frame strip (${String(e.message).slice(0, 120)})`); }
     }
 
     await step("Uploading", 96, 20);
@@ -231,9 +238,10 @@ async function make(job) {
       return parts;
     };
     const parts = await upload(out, "file"), thumbParts = thumb ? await upload(thumb, "thumb") : 0;
+    const stripInfo = strip ? { ...strip, file: undefined, parts: await upload(strip.file, "strip") } : null;
     await api(`/jobs/${job.id}/done`, { method: "POST", body: {
       title: script.title, caption: script.caption, script: script.scenes.map(s => s.say).join("\n\n"), fileType, voiceUsed: [...voice.used].join(" + ") || "No voice",
-      duration: Math.round(duration(out)), size: statSync(out).size, parts, partSize: CHUNK, thumbParts, qa, sceneStarts: sceneStarts(script.scenes),
+      duration: Math.round(duration(out)), size: statSync(out).size, parts, partSize: CHUNK, thumbParts, strip: stripInfo, qa, sceneStarts: sceneStarts(script.scenes),
       srt: wantVoice || script.scenes.some(x => x.say) ? toSrt(captionGroups(script.scenes)).slice(0, 120000) : "" } });
     if (qa.length) console.log(`  ${job.id}: ${qa.length} thing(s) to check (${[...new Set(qa.map(x => x.kind))].join(", ")})`);
     console.log(`  ${job.id}: ready (${fileType}, ${(statSync(out).size / 1048576).toFixed(1)} MB, ${Math.round(duration(out))} s)`);

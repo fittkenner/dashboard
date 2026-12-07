@@ -204,6 +204,8 @@ Rules:
 - Deterministic: never Math.random or Date (use px.rng(seed) or px.noise). No imports, no I/O, no async, no globals: only px, lib and math. Every frame must draw in under 30 ms (no loops over all 230,400 pixels; p.shade only on small areas).
 - No characters from games, films or brands, no logos. Short words only in p.text (max 12 chars), the narration carries the rest.`;
 const lookOf = x => x === "3d" ? "3d" : "pixel";
+// What a draft note is about (Review draft): Script notes may change the words (and so the voice of those lines)
+const NOTE_FOR = ["Animation", "Pixel art", "Effect", "On-screen text", "Script", "Audio"];
 const KIT_SPEC = `"kit":{"titles":[{"title":"...","score":0-6,"why":"which of the 6 questions it passes"}],
  "youtube":{"title":"best title, under 70 chars","description":"2-4 short paragraphs + 'Rat Society: strange facts from a suspicious source.' + 3-5 hashtags starting with #Shorts","tags":"15 comma-separated search tags without #"},
  "tiktok":{"caption":"hook line + 1-2 sentences + emoji","hashtags":"5 hashtags incl. #learnontiktok"},
@@ -228,7 +230,8 @@ ${CHANNEL_RULES}`;
 }
 function makePrompt(v) {
   const has = (v.scenes || []).length > 0, look = lookOf(v.look);
-  return CLAUDE_INTRO + (has ? `The creator approved this script for "${v.title || v.topic}" (one shot per scene, in order). Don't change the words.
+  const wordsMayChange = (v.notes || []).some(n => (v.fixing || []).includes(n.id) && n.para === "Script");
+  return CLAUDE_INTRO + (has ? `The creator approved this script for "${v.title || v.topic}" (one shot per scene, in order). ${wordsMayChange ? "Change the words only where a Script note below asks." : "Don't change the words."}
 ${v.scenes.map((x, i) => `${i + 1}. VOICE: ${x.say}\n   PICTURE: ${x.image}`).join("\n")}
 ` : `First write the script.\n${scriptPrompt(v)}\n`) + `
 Look of this video: ${LOOK_NOTE[look]}.
@@ -248,9 +251,15 @@ function fixNotes(v) {
   const open = (v.notes || []).filter(n => (v.fixing || []).includes(n.id));
   if (!open.length || !v.plan) return "";
   const t = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+  // Where on screen: the marked area in the program's canvas (360×640 for Pixel) or as % of the frame for 3D
+  const where = z => !z ? "" : lookOf(v.look) === "pixel"
+    ? ` [area x ${Math.round(z.x * 360)}-${Math.round((z.x + z.w) * 360)}, y ${Math.round(z.y * 640)}-${Math.round((z.y + z.h) * 640)} of the 360×640 canvas]`
+    : ` [area ${Math.round(z.x * 100)}-${Math.round((z.x + z.w) * 100)}% across, ${Math.round(z.y * 100)}-${Math.round((z.y + z.h) * 100)}% down]`;
+  const script = open.filter(n => n.para === "Script");
   return `
 THIS IS A FIX of version ${v.version || 1}. The creator watched it and noted:
-${open.map(n => `- at ${t(n.at)}${n.scene ? ` (scene ${n.scene})` : ""}: ${n.text}`).join("\n")}
+${open.map(n => `- at ${t(n.at)}${n.scene ? ` (scene ${n.scene})` : ""}${n.para ? ` · ${n.para}` : ""}${where(n.zone)}: ${n.text}`).join("\n")}
+${script.length ? `Notes marked "Script" may change the words of THEIR scenes only (keep every other scene word for word, same number of scenes): include "scenes" with ALL the scenes ({"say","image"}) in your JSON.` : `Keep the words exactly as they are.`}
 ${v.plan.kind === "pixelfx" ? `Previous program (keep everything the notes don't mention exactly as it is, change only what they ask, and send the WHOLE program again):
 \`\`\`js
 ${String(v.plan.program || "").slice(0, PROGRAM_MAX)}
@@ -399,6 +408,11 @@ export class Store extends DurableObject {
       const v = await this.get("video:" + t.videoId, null);
       if (!v) { t.result = {}; }
       else {
+        const scriptFix = (v.notes || []).some(n => (v.fixing || []).includes(n.id) && n.para === "Script");
+        if (scriptFix && Array.isArray(j.scenes) && j.scenes.length === (v.scenes || []).length) {
+          const list = j.scenes.map(cleanScene);
+          if (list.every(x => x.say)) { v.scenes = list; v.script = list.map(x => x.say).join("\n\n"); }
+        }
         if (!(v.scenes || []).length) {
           const list = (j.scenes || []).map(cleanScene).filter(x => x.say);
           if (!list.length) return "the script came back without scenes";
@@ -481,6 +495,7 @@ Add at the end 3 title options and a thumbnail idea.`,
     const keys = [];
     for (let i = 0; i < (v.parts || 0); i++) keys.push(`vbin:${v.id}:file:${i}`);
     for (let i = 0; i < (v.thumbParts || 0); i++) keys.push(`vbin:${v.id}:thumb:${i}`);
+    for (let i = 0; i < (v.strip?.parts || 0); i++) keys.push(`vbin:${v.id}:strip:${i}`);
     for (let i = 0; i < (v.narration?.parts || 0); i++) keys.push(`vbin:${v.id}:narr:${i}`);
     for (let i = 0; i < keys.length; i += 128) await this.ctx.storage.delete(keys.slice(i, i + 128));
   }
@@ -581,7 +596,7 @@ At most 40 bullets and about 4,000 characters. Reply with the notebook only, in 
 
   async fetch(req) {
     const url = new URL(req.url), p = url.pathname.replace(/\/+$/, ""), m = req.method;
-    const binary = /^\/jobs\/[\w-]+\/(file|thumb)\/\d+$/.test(p) || /^\/takes\/[a-f0-9]{64}$/.test(p) || /^\/videos\/[\w-]+\/narration\/\d+$/.test(p);
+    const binary = /^\/jobs\/[\w-]+\/(file|thumb|strip)\/\d+$/.test(p) || /^\/takes\/[a-f0-9]{64}$/.test(p) || /^\/videos\/[\w-]+\/narration\/\d+$/.test(p);
     const body = !binary && (m === "POST" || m === "PUT") ? await req.json().catch(() => ({})) : {};
     try {
       // Chat (the conversation is shared between your devices)
@@ -714,6 +729,51 @@ Answer ONLY with a JSON array: [{"title": "...", "hook": "first 3 seconds", "why
 ${TITLE_GUIDE}`, { seconds: b.seconds });
         return json({ task: this.taskView(task), mac: await this.macOnline() });
       }
+      // ───────── Review script: Alfred (free Workers AI) rates the hook and the first sentence and suggests changes;
+      // "Fix script with my notes" sends your notes to Claude on your Mac, which writes the next version ─────────
+      if (p === "/videos/script/rate" && m === "POST") {
+        const scenes = (Array.isArray(body.scenes) ? body.scenes : []).slice(0, 80).map(cleanScene).filter(x => x.say);
+        if (!scenes.length) return json({ error: "the script is empty" }, 400);
+        await this.cap("scriptrate", 60);
+        const lines = scenes.map((x, i) => `${i + 1}. VOICE: ${x.say}\n   PICTURE: ${x.image}`).join("\n");
+        const a = await ask(this.env, [
+          { role: "system", content: SYSTEM + await this.lessonsText() },
+          { role: "user", content: `Rate this vertical short's script${body.title ? ` ("${clip(body.title, 200)}")` : ""}, look: ${lookOf(body.look) === "3d" ? "3D" : "pixel art"}.
+Scenes:
+${lines}
+${CHANNEL_RULES}
+Answer ONLY with JSON: {"hook":{"score":1-10,"why":"one sentence"},"first":{"score":1-10,"why":"one sentence","better":"a stronger first sentence, 9-10 words, or empty if it's already a 10"},
+"tips":[{"scene":1,"old":"the exact sentence to change, copied from the script","text":"what to change and why, one sentence","better":"that sentence rewritten, or empty"}]}
+Give 0 to 4 tips, only real problems (rules above, unclear words, a slow part). Never invent facts.` }
+        ], { temperature: 0.3, maxTokens: 1200 });
+        const r = parseJSON(a.text);
+        if (!r || !r.hook) return json({ error: "Alfred answered in an unexpected format, try again." }, 502);
+        const sc = x => Math.max(1, Math.min(10, Math.round(+x || 0)));
+        return json({ rating: {
+          hook: { score: sc(r.hook.score), why: clip(r.hook.why, 300) },
+          first: { score: sc(r.first?.score), why: clip(r.first?.why, 300), better: clip(r.first?.better, 200) },
+          tips: (Array.isArray(r.tips) ? r.tips : []).slice(0, 4).map(x => ({ scene: Math.max(1, Math.min(scenes.length, Math.round(+x.scene || 1))), old: clip(x.old, 400), text: clip(x.text, 300), better: clip(x.better, 300) })).filter(x => x.text),
+          model: a.model, t: Date.now() } });
+      }
+      if (p === "/videos/script/fix" && m === "POST") {
+        const scenes = (Array.isArray(body.scenes) ? body.scenes : []).slice(0, 80).map(cleanScene).filter(x => x.say || x.image);
+        const notes = (Array.isArray(body.notes) ? body.notes : []).slice(0, 40).map(x => ({ scene: Math.round(+x.scene || 0), text: clip(x.text, 500).trim() })).filter(x => x.text);
+        if (!scenes.length) return json({ error: "the script is empty" }, 400);
+        if (!notes.length) return json({ error: "leave a note first: tap a sentence, then «Note for Claude»" }, 400);
+        const seconds = clampSec(body.seconds);
+        const task = await this.newTask("script", CLAUDE_INTRO + `Video: ${clip(body.title, 200)} (about ${seconds} seconds, ${lookOf(body.look) === "3d" ? "3D" : "pixel art"}).
+This is version ${Math.max(1, Math.round(+body.version || 1))} of the script (one shot per scene, in order):
+${scenes.map((x, i) => `${i + 1}. VOICE: ${x.say}\n   PICTURE: ${x.image}`).join("\n")}
+
+The creator's notes (apply EVERY one; keep everything they don't mention word for word):
+${notes.map(x => `- ${x.scene ? `scene ${x.scene}: ` : ""}${x.text}`).join("\n")}
+
+${CHANNEL_RULES}
+
+Reply with ONE JSON object only, in English, the WHOLE script again:
+{"title":"${clip(body.title, 200).replace(/"/g, "'")} (or a better one if a note asks)","caption":"post caption with max 5 on-topic hashtags","scenes":[{"say":"narration","image":"what we SEE in this shot"}]}`, { seconds });
+        return json({ task: this.taskView(task), mac: await this.macOnline() });
+      }
       if (p === "/videos" && m === "POST") {
         const scenes = Array.isArray(body.scenes) ? body.scenes.slice(0, 80).map(cleanScene).filter(x => x.say || x.image) : [];
         const topic = String(body.topic || body.title || scenes[0]?.say || "").trim().slice(0, 500);
@@ -757,11 +817,18 @@ ${TITLE_GUIDE}`, { seconds: b.seconds });
           const text = String(body.text || "").trim().slice(0, 500); if (!text) return json({ error: "write the note" }, 400);
           const at = Math.max(0, +body.at || 0), starts = v.sceneStarts || [];
           let scene = 0; starts.forEach((x, i) => { if (at >= x) scene = i; });
-          (v.notes ||= []).push({ id: uid(), at: Math.round(at * 10) / 10, text, scene: starts.length ? scene + 1 : null, version: v.version || 1, t: Date.now() });
+          const z = body.zone, zone = z && [z.x, z.y, z.w, z.h].every(n => Number.isFinite(+n) && +n >= 0 && +n <= 1) && +z.w > 0.01 && +z.h > 0.01
+            ? { x: +(+z.x).toFixed(4), y: +(+z.y).toFixed(4), w: +(+z.w).toFixed(4), h: +(+z.h).toFixed(4) } : null;
+          const para = NOTE_FOR.includes(body.para) ? body.para : "Animation";
+          // A small picture of the frame (a data: JPEG, made by the page) so the note list shows what it's about
+          const photo = typeof body.photo === "string" && /^data:image\/jpeg;base64,[\w+/=]+$/.test(body.photo) && body.photo.length < 40000 ? body.photo : null;
+          (v.notes ||= []).push({ id: uid(), at: Math.round(at * 10) / 10, text, para, zone, photo, scene: starts.length ? scene + 1 : null, version: v.version || 1, t: Date.now() });
           v.notes = v.notes.slice(-60);
         } else if (kind === "notes" && sub) {
           const n = (v.notes || []).find(x => x.id === sub); if (!n) return json({ error: "no such note" }, 404);
-          if (m === "DELETE") v.notes = v.notes.filter(x => x !== n); else n.resolved = !!body.resolved;
+          if (m === "DELETE") v.notes = v.notes.filter(x => x !== n);
+          else if (body.reopen) Object.assign(n, { resolved: false, sent: null, checkIn: null, reopened: Date.now() });
+          else n.resolved = !!body.resolved;
         } else if (kind === "qa" && sub != null) {
           const x = (v.qa || [])[+sub]; if (!x) return json({ error: "no such finding" }, 404);
           x.ok = !!body.ok;
@@ -825,7 +892,7 @@ ${TITLE_GUIDE}`, { seconds: b.seconds });
         }
         return json({ error: "not found" }, 404);
       }
-      mm = p.match(/^\/videos\/([\w-]+)(?:\/(file|thumb|retry|kit|srt|link))?$/);
+      mm = p.match(/^\/videos\/([\w-]+)(?:\/(file|thumb|strip|retry|kit|srt|link))?$/);
       if (mm) {
         const key = "video:" + mm[1], v = await this.get(key, null);
         if (!v) return json({ error: "not found" }, 404);
@@ -847,10 +914,10 @@ ${TITLE_GUIDE}`, { seconds: b.seconds });
           const base = `${url.origin}/media/${v.id}/${exp}/${sig}`;
           return json({ url: base + "/file", thumb: v.thumbParts ? base + "/thumb" : null, srt: v.srt ? base + "/srt" : null, expires: exp * 1000 });
         }
-        if (mm[2] === "file" || mm[2] === "thumb") {
-          const n = mm[2] === "file" ? v.parts : v.thumbParts, prefix = `vbin:${v.id}:${mm[2]}:`;
+        if (mm[2] === "file" || mm[2] === "thumb" || mm[2] === "strip") {
+          const n = mm[2] === "file" ? v.parts : mm[2] === "thumb" ? v.thumbParts : v.strip?.parts, prefix = `vbin:${v.id}:${mm[2]}:`;
           if (!n) return json({ error: "not ready" }, 404);
-          const ext = mm[2] === "thumb" ? "jpg" : v.fileType === "mp3" ? "mp3" : "mp4";
+          const ext = mm[2] !== "file" ? "jpg" : v.fileType === "mp3" ? "mp3" : "mp4";
           const head = { "content-type": { jpg: "image/jpeg", mp3: "audio/mpeg", mp4: "video/mp4" }[ext], "content-disposition": `inline; filename="${v.id}.${ext}"`, "accept-ranges": "bytes" };
           const size = mm[2] === "file" ? v.size : 0, rangeHeader = req.headers.get("range");
           const self = this;
@@ -958,13 +1025,15 @@ ${TITLE_GUIDE}`, { seconds: b.seconds });
           fileType: body.fileType === "mp3" ? "mp3" : "mp4", voiceUsed: String(body.voiceUsed || "").slice(0, 80), done: Date.now(),
           qa: (Array.isArray(body.qa) ? body.qa : []).slice(0, 20).map(x => ({ kind: String(x.kind || "").slice(0, 20), at: +x.at || 0, dur: +x.dur || 0, msg: String(x.msg || "").slice(0, 160) })),
           sceneStarts: (Array.isArray(body.sceneStarts) ? body.sceneStarts : []).slice(0, 80).map(x => +x || 0), version: (v.version || 0) + 1,
-          srt: String(body.srt || "").slice(0, 120000), partSize: +body.partSize || 0 });
+          srt: String(body.srt || "").slice(0, 120000), partSize: +body.partSize || 0,
+          // The frame strip for "Review draft": small frames every "every" seconds, in a grid of "cols" columns
+          strip: body.strip && +body.strip.parts ? { parts: Math.min(8, +body.strip.parts), every: +body.strip.every || 0.5, cols: +body.strip.cols || 10, total: +body.strip.total || 0, w: +body.strip.w || 72, h: +body.strip.h || 128 } : null });
         if (mm[2] === "done") for (const n of v.notes || []) if (n.sent && !n.resolved && !n.checkIn) n.checkIn = v.version;
         if (mm[2] === "done") await this.learnSpeed(v);
         v.updated = Date.now(); await this.put(key, v);
         return json({ video: v });
       }
-      mm = p.match(/^\/jobs\/([\w-]+)\/(file|thumb)\/(\d+)$/);
+      mm = p.match(/^\/jobs\/([\w-]+)\/(file|thumb|strip)\/(\d+)$/);
       if (mm && m === "PUT") {
         const buf = await req.arrayBuffer();
         if (buf.byteLength > 1.9 * 1024 * 1024) return json({ error: "chunk too big" }, 413);

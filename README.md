@@ -119,8 +119,16 @@ Each order shows its state: *Waiting for your Mac*, *Claude planning*, *Ready to
 
 - **Voice takes are reused**: the same sentence with the same voice is never paid to ElevenLabs twice (kept in the Studio and on the Mac).
 - **🎙 Use my recording** (WAV/MP3): the video is made with it instead of ElevenLabs; rendering works with no ElevenLabs key at all.
-- **📝 Review**: a quality check marks frozen picture, gaps in the voice, a silent ending and a slow first sentence; approve
-  the first 3 seconds; leave notes at a second and **Fix with my notes** (Claude gets the notes and the previous plan).
+- **Review script** (step 2, like Atomic Studio): numbered sentences you tap to change, delete or leave a note for Claude;
+  Alfred rates the hook and the first sentence (with a better one to use), the channel rules are checked (hook over 4 s,
+  greeting or question first, no "But" before 8 s, length, hedging, asking to subscribe, sentences over 20 words, a
+  repeated hook, "you" under 4 a minute); **Fix script with my notes** makes the next version on your Mac, and
+  **Back to version N** brings the old one back.
+- **📝 Review draft** (full screen, like Atomic Studio): frame steps, ½× and ¼× speed, loop a scene, the safe zones of
+  TikTok, Reels and Shorts, a frame strip with your notes pinned on it, the scenes and the sentence you hear. **+ Note**
+  says what it's for (Animation, Pixel art, Effect, On-screen text, Script, Audio), can mark an area of the frame (Pixel
+  notes reach Claude in the program's 360×640 pixels) and keeps a small photo; approve the first 3 seconds, turn the
+  quality check into notes, reopen done notes and **Send to Claude** (Script notes ask first: they redo those voice lines).
 - **Resume**: if the Mac sleeps or restarts mid-render, it takes its order back and goes on from the frames it kept (`~/.cache/rat-society/frames`, cleaned after 3 days).
 - **Watch** streams from a link that expires after 6 hours, so it starts at once and jumps to any second.
 - **📦 Package**: one ZIP with the MP4, the approved cover (1080×1920 and 1280×720), `captions.srt`, `texts.txt` (title,
