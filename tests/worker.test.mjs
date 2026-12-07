@@ -58,3 +58,16 @@ test("the wait says why, and Claude's planning time goes down as it runs", async
   assert.ok(p3.startsAt - Date.now() < 3 * 60e3, `starts in ${(p3.startsAt - Date.now()) / 60e3} min`);
   assert.equal(p3.waitFor, "plan");
 });
+test("while Claude thinks on the Mac for many minutes, the Mac still shows as on", async () => {
+  const s = await withVideos([{ id: "p1", look: "pixel", status: "planning", planAt: Date.now() - 5 * 60e3, brainId: "b1" }]);
+  await s.storage.put("gpu", { at: Date.now() - 12 * 60e3, device: "Mac", any: true, claude: true });
+  await s.storage.put("brain", ["b1"]); s.mem.set("brain:b1", { id: "b1", kind: "make", status: "working", claimedAt: Date.now() - 12 * 60e3, tries: 1 });
+  assert.equal((await s.call("/gpu")).body.gpu.online, true);
+  assert.ok((await s.call("/videos")).body.videos[0].startsAt, "the planning video has a time");
+  // the helper's beat keeps it fresh; once nothing is working and it's quiet, it's off
+  assert.equal((await s.call("/gpu/beat", "POST", { device: "Mac", task: "b1" })).body.ok, true);
+  assert.ok(s.mem.get("brain:b1").beatAt > Date.now() - 5000);
+  s.mem.set("brain:b1", { ...s.mem.get("brain:b1"), status: "done" });
+  await s.storage.put("gpu", { at: Date.now() - 12 * 60e3, device: "Mac", any: true });
+  assert.equal((await s.call("/gpu")).body.gpu.online, false);
+});

@@ -385,6 +385,7 @@ async function brainTurn() {
   let task = null;
   try { ({ task } = await api("/brain/next", { method: "POST", body: { device: hostname() } })); } catch { return false; }
   if (!task) return false;
+  busyTask = task.id;
   console.log(`Claude task ${task.id} (${task.kind}) on ${task.hard ? HARD_MODEL + " (falls back to " + MODEL + ")" : MODEL}, ${EFFORT} effort`);
   try {
     let text = await claudeCode(task.prompt, { hard: !!task.hard });
@@ -406,7 +407,7 @@ async function brainTurn() {
   } catch (e) {
     console.log(`Claude task ${task.id} failed: ${e.message}`);
     await api(`/brain/${task.id}/fail`, { method: "POST", body: { error: String(e.message).slice(0, 400) } }).catch(() => {});
-  }
+  } finally { busyTask = null; }
   return true;
 }
 
@@ -508,6 +509,9 @@ function pullBrain() {
 }
 // --gpu: keep running on your computer: Claude tasks first, then 3D orders (checks every 20 s; the app shows it as online)
 if (GPU) console.log(`Helper on (${hostname()}): Claude Code for scripts and shot plans (in ${BRAIN_DIR}), Blender for 3D and Pixel. Keep this Mac awake and plugged in.`);
+// Every minute: "this Mac is on" to Studio, also while Claude thinks for 10+ minutes (otherwise the app shows it as off)
+let busyTask = null;
+if (GPU) setInterval(() => { api("/gpu/beat", { method: "POST", body: { device: hostname(), task: busyTask } }).catch(() => {}); }, 60e3).unref();
 let made = 0;
 for (let i = 0; GPU || i < MAX_JOBS; i++) {
   let job;

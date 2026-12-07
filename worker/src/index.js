@@ -369,7 +369,12 @@ export class Store extends DurableObject {
     const st = await this.get("takes:stats", { reused: 0, reusedChars: 0, made: 0, madeChars: 0 });
     st[kind]++; st[kind + "Chars"] += Math.max(0, chars || 0); await this.put("takes:stats", st);
   }
-  async macOnline() { const g = await this.get("gpu", null); return !!g && Date.now() - g.at < 3 * 60e3; }
+  async macOnline() { const g = await this.get("gpu", null); return !!g && (Date.now() - g.at < 3 * 60e3 || await this.thinking()); }
+  // Claude on the Mac is busy with a task (it can think 10+ minutes without calling): the Mac is on even if it's quiet
+  async thinking() {
+    const ids = (await this.get("brain", [])).slice(-12), all = await this.ctx.storage.get(ids.map(id => "brain:" + id));
+    return [...all.values()].some(t => t?.status === "working" && Date.now() - (t.beatAt || t.claimedAt || 0) < 30 * 60e3);
+  }
   async patchVideo(id, patch) { const v = await this.get("video:" + id, null); if (v) { Object.assign(v, patch, { updated: Date.now() }); await this.put("video:" + id, v); } return v; }
   // A new video waits in "planning" until Claude sends its shot plan and publishing kit
   async planVideo(v) {
@@ -1040,6 +1045,16 @@ Reply with ONE JSON object only, in English, the WHOLE script again:
         const t = await this.get("brain:" + mm[1], null);
         return t ? json({ task: this.taskView(t), mac: await this.macOnline() }) : json({ error: "not found" }, 404);
       }
+      // The Mac helper says it's alive every minute, also while Claude thinks or a backfill runs (no other call for minutes)
+      if (p === "/gpu/beat" && m === "POST") {
+        const g = await this.get("gpu", {});
+        await this.put("gpu", { ...g, at: Date.now(), device: String(body.device || g.device || "").slice(0, 80) });
+        if (/^[\w-]{1,40}$/.test(String(body.task || ""))) {
+          const t = await this.get("brain:" + body.task, null);
+          if (t && t.status === "working") { t.beatAt = Date.now(); await this.put("brain:" + t.id, t); }
+        }
+        return json({ ok: true });
+      }
       if (p === "/brain/next" && m === "POST") {
         const g = await this.get("gpu", {});
         await this.put("gpu", { ...g, at: Date.now(), device: String(body.device || g.device || "").slice(0, 80), claude: true });
@@ -1098,6 +1113,7 @@ Reply with ONE JSON object only, in English, the WHOLE script again:
         if (!v) return json({ error: "not found" }, 404);
         if (mm[2] === "progress") {
           Object.assign(v, pick(body, ["step"]), { pct: Math.max(0, Math.min(99, +body.pct || 0)), claimedAt: Date.now() });
+          if (v.by === "mac") { const g = await this.get("gpu", {}); await this.put("gpu", { ...g, at: Date.now(), busy: true }); }   // a render on the Mac means it's on
           // The runner measures its own speed while drawing frames and says how many seconds are left
           if (+body.eta > 0) Object.assign(v, { eta: Date.now() + Math.min(+body.eta, 48 * 3600) * 1000, etaAt: Date.now() });
         }
@@ -1219,7 +1235,8 @@ Give 6 viralBets, best odds first: original videos built on the viral formula, e
       }
       if (p === "/gpu" && m === "GET") {
         const g = await this.get("gpu", null);
-        return json({ gpu: g ? { ...g, online: Date.now() - g.at < 3 * 60e3 || (g.busy && Date.now() - g.at < 90 * 60e3) } : null });
+        const thinking = g ? await this.thinking() : false;
+        return json({ gpu: g ? { ...g, thinking, online: Date.now() - g.at < 3 * 60e3 || (g.busy && Date.now() - g.at < 90 * 60e3) || thinking } : null });
       }
       if (p === "/ai/voice" && m === "POST") {
         // Mark (ElevenLabs) made here with the studio's key, so the computer helper needs no ElevenLabs key
