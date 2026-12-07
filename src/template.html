@@ -3819,8 +3819,10 @@ async function blobOf(path) {
   if (AV.urls.has(path)) return AV.urls.get(path);
   const r = await fetch(D.studio.url.replace(/\/$/, "") + path, { cache: "no-store", headers: { authorization: "Bearer " + D.studio.token } });
   if (!r.ok) throw new Error("Couldn't load the file (" + r.status + ")");
-  const u = URL.createObjectURL(await r.blob()); AV.urls.set(path, u); return u;
+  const blob = await r.blob(), u = URL.createObjectURL(blob); AV.urls.set(path, u); (AV.blobs ||= new Map()).set(path, blob); return u;
 }
+// The file's bytes (the page's security policy doesn't let it read a blob: link back, so the downloaded file is kept)
+async function bytesOf(path) { await blobOf(path); return new Uint8Array(await AV.blobs.get(path).arrayBuffer()); }
 async function loadVideos() {
   try { AV.list = (await api("/videos")).videos; } catch (e) { $("av-err").textContent = e.message; AV.list = AV.list || []; }
   if (!AV.takesAt || Date.now() - AV.takesAt > 5 * 60e3) { AV.takesAt = Date.now(); api("/takes").then(r => { AV.takes = r.stats; drawHubHead(); }).catch(() => {}); }
@@ -3853,8 +3855,12 @@ function videoCard(v) {
     rev.title = "Watch it, check the first 3 seconds and the quality findings, and leave notes at a second";
     rev.addEventListener("click", () => busy(rev, null, () => openReview(v, it)));
     if (mp3) rev.hidden = true;
-    row.append(play, rev, dl, kitB, more); row2.append(thB, again, copyBtn(`${v.title}\n\n${v.caption || ""}`, "Copy caption"), copyBtn(v.script || "", "Copy script"), del);
-    info.append(row, row2);
+    const pkg = el("button", "btn grow-0", "📦 Package");
+    pkg.title = "One ZIP with the video, the approved cover, the captions (SRT), the texts for each network and a calendar with the best time to post on each";
+    const pkgErr = el("div", "err"); pkgErr.setAttribute("role", "alert");
+    pkg.addEventListener("click", () => busy(pkg, pkgErr, () => exportPackage(v)));
+    row.append(play, rev, dl, pkg, kitB, more); row2.append(thB, again, copyBtn(`${v.title}\n\n${v.caption || ""}`, "Copy caption"), copyBtn(v.script || "", "Copy script"), del);
+    info.append(row, pkgErr, row2);
     const nr = narrationRow(v); if (nr) row2.after(nr), nr.hidden = true, more.addEventListener("click", () => { nr.hidden = row2.hidden; });
   } else if (v.status === "failed") {
     info.append(el("div", "err", "Didn't work: " + (v.error || "unknown error")));
@@ -3875,10 +3881,100 @@ function videoCard(v) {
 function drawVideos2() { drawHub(); }
 // ── Reviewing a draft (like Atomic): the first 3 seconds, the quality findings and notes at a second ──
 const mmss = x => `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, "0")}`;
+// A signed link that lasts 6 hours: the player streams from it, so it starts at once and jumps to any second
+// without downloading the whole video first (an older Studio without links falls back to downloading it)
+async function mediaUrl(v) {
+  const k = v.id + ":" + (v.version || 0), have = (AV.links ||= {})[k];
+  if (have && have.expires - Date.now() > 10 * 60e3) return have.url;
+  try { AV.links[k] = await api(`/videos/${v.id}/link`, "POST", {}); return AV.links[k].url; } catch { return blobOf(`/videos/${v.id}/file`); }
+}
 async function playerOf(v, it, mp3) {
   let vid = it.querySelector("video, audio");
-  if (!vid) { vid = el(mp3 ? "audio" : "video", "vh-player"); vid.controls = true; vid.playsInline = true; vid.preload = "metadata"; vid.src = await blobOf(`/videos/${v.id}/file`); it.append(vid); }
+  if (!vid) {
+    vid = el(mp3 ? "audio" : "video", "vh-player"); vid.controls = true; vid.playsInline = true; vid.preload = "metadata";
+    const src = await mediaUrl(v); vid.src = src;
+    // A link that stopped working (expired, blocked) → the whole file, as before
+    if (!src.startsWith("blob:")) vid.addEventListener("error", async () => { if (vid.dataset.fell) return; vid.dataset.fell = "1"; const t = vid.currentTime; vid.src = await blobOf(`/videos/${v.id}/file`); vid.currentTime = t; }, { once: true });
+    it.append(vid);
+  }
   return vid;
+}
+
+// ── Delivery package (📦): MP4, approved cover, SRT, texts per network and a calendar, in one ZIP made on this device ──
+// delivery:begin
+function crc32(u, c = 0xffffffff) {
+  let t = crc32.t; if (!t) { t = crc32.t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let x = n; for (let k = 0; k < 8; k++) x = x & 1 ? 0xedb88320 ^ (x >>> 1) : x >>> 1; t[n] = x >>> 0; } }
+  for (let i = 0; i < u.length; i++) c = t[(c ^ u[i]) & 0xff] ^ (c >>> 8);
+  return c;
+}
+// A ZIP without compression (videos and PNGs don't shrink anyway): any computer and phone opens it
+async function makeZip(files, when = new Date()) {
+  const enc = new TextEncoder(), out = [], central = []; let off = 0;
+  const time = (when.getHours() << 11) | (when.getMinutes() << 5) | (when.getSeconds() >> 1), date = ((when.getFullYear() - 1980) << 9) | ((when.getMonth() + 1) << 5) | when.getDate();
+  for (const f of files) {
+    const name = enc.encode(f.name), data = typeof f.data === "string" ? enc.encode(f.data) : f.data;
+    let c = 0xffffffff; for (let o = 0; o < data.length; o += 4 << 20) { c = crc32(data.subarray(o, o + (4 << 20)), c); if (data.length > 4 << 20) await new Promise(r => setTimeout(r)); }
+    const crc = (c ^ 0xffffffff) >>> 0;
+    const h = new DataView(new ArrayBuffer(30));
+    [[0, 0x04034b50, 4], [4, 20, 2], [6, 0x0800, 2], [8, 0, 2], [10, time, 2], [12, date, 2], [14, crc, 4], [18, data.length, 4], [22, data.length, 4], [26, name.length, 2], [28, 0, 2]].forEach(([o, x, n]) => n === 4 ? h.setUint32(o, x, true) : h.setUint16(o, x, true));
+    const cd = new DataView(new ArrayBuffer(46));
+    [[0, 0x02014b50, 4], [4, 20, 2], [6, 20, 2], [8, 0x0800, 2], [10, 0, 2], [12, time, 2], [14, date, 2], [16, crc, 4], [20, data.length, 4], [24, data.length, 4], [28, name.length, 2], [30, 0, 2], [32, 0, 2], [34, 0, 2], [36, 0, 2], [38, 0, 4], [42, off, 4]].forEach(([o, x, n]) => n === 4 ? cd.setUint32(o, x, true) : cd.setUint16(o, x, true));
+    out.push(h, name, data); central.push(cd, name); off += 30 + name.length + data.length;
+  }
+  const size = central.reduce((a, x) => a + x.byteLength, 0), e = new DataView(new ArrayBuffer(22));
+  [[0, 0x06054b50, 4], [8, files.length, 2], [10, files.length, 2], [12, size, 4], [16, off, 4]].forEach(([o, x, n]) => n === 4 ? e.setUint32(o, x, true) : e.setUint16(o, x, true));
+  return new Blob([...out, ...central, e], { type: "application/zip" });
+}
+// What to paste on each network, and whether each part was approved
+function deliveryTexts(v, slots) {
+  const k = v.kit || {}, L = [], line = (a = "") => L.push(a);
+  const cur = v.version || 1, hookOk = v.hookOk?.version === cur, coverOk = v.cover?.version === cur;
+  const open = (v.notes || []).filter(n => !n.resolved).length, qaOpen = (v.qa || []).filter(x => !x.ok).length;
+  line(v.title || v.topic || "Video"); line("=".repeat(Math.min(60, (v.title || v.topic || "Video").length)));
+  line(`Version ${cur} · ${v.duration || "?"} s · ${v.voiceUsed || "no voice"}`);
+  line(`First 3 seconds: ${hookOk ? "approved" : "not approved yet"} · Cover: ${v.cover ? (coverOk ? "approved" : "approved for an older version") : "not approved yet"}`);
+  line(`Open notes: ${open} · Quality findings to check: ${qaOpen}`);
+  line();
+  const yt = k.youtube || {}, tt = k.tiktok || {}, ig = k.instagram || {}, fb = k.facebook || {};
+  const sec = (name, when, rows) => { line(`── ${name}${when ? " · post " + when : ""} ──`); for (const [a, b] of rows) if (b) { line(a + ":"); line(String(b)); line(); } if (!rows.some(r => r[1])) { line("(no text yet: make the post kit with 🏷️ Titles & captions)"); line(); } };
+  const at = p => slots?.[p] ? new Date(slots[p]).toLocaleString("en-US", { weekday: "long", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
+  sec("YouTube Shorts", at("youtube"), [["Title", yt.title || v.title], ["Description", yt.description], ["Tags", yt.tags]]);
+  sec("TikTok", at("tiktok"), [["Caption", [tt.caption, tt.hashtags].filter(Boolean).join("\n")]]);
+  sec("Instagram Reels", at("instagram"), [["Caption", [ig.caption, ig.hashtags].filter(Boolean).join("\n")]]);
+  sec("Facebook Reels", at("facebook"), [["Caption", [fb.caption, fb.hashtags].filter(Boolean).join("\n")]]);
+  if (k.titles?.length) { line("── Other titles (score out of 6) ──"); for (const t of k.titles) line(`${t.score ?? "?"}/6 · ${t.title}`); line(); }
+  if (v.caption) { line("── Short caption ──"); line(v.caption); line(); }
+  return L.join("\n").replace(/\r?\n/g, "\r\n");
+}
+// One reminder per network at its next best time to post (opens in Google Calendar, Apple Calendar, Outlook)
+function deliveryIcs(v, slots, labels = {}) {
+  const z = t => new Date(t).toISOString().replace(/[-:]/g, "").replace(/\.\d+/, "");
+  const esc = x => String(x || "").replace(/\\/g, "\\\\").replace(/[;,]/g, m => "\\" + m).replace(/\r?\n/g, "\\n");
+  const fold = l => { const out = []; while (l.length > 74) { out.push(l.slice(0, 74)); l = " " + l.slice(74); } out.push(l); return out.join("\r\n"); };
+  const L = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Rat Society//Video Hub//EN", "CALSCALE:GREGORIAN"];
+  for (const [p, t] of Object.entries(slots || {})) if (t) L.push("BEGIN:VEVENT", `UID:${v.id}-${p}@video-hub`, `DTSTAMP:${z(Date.now())}`, `DTSTART:${z(t)}`, "DURATION:PT15M",
+    fold(`SUMMARY:${esc(`Post on ${labels[p] || p}: ${v.title || v.topic || "video"}`)}`), fold(`DESCRIPTION:${esc("Texts in texts.txt of the package. Video: " + (v.title || v.topic || ""))}`),
+    "BEGIN:VALARM", "TRIGGER:-PT15M", "ACTION:DISPLAY", "DESCRIPTION:Time to post", "END:VALARM", "END:VEVENT");
+  L.push("END:VCALENDAR");
+  return L.join("\r\n") + "\r\n";
+}
+// delivery:end
+async function exportPackage(v) {
+  const mp3 = v.fileType === "mp3", base = (v.title || "video").replace(/[^\w\- ]+/g, "").trim().slice(0, 60) || "video";
+  const files = [{ name: base + (mp3 ? ".mp3" : ".mp4"), data: await bytesOf(`/videos/${v.id}/file`) }];
+  if (!mp3) {
+    const img = await firstPicture(v), text = v.cover?.text || v.kit?.thumbnail?.[0] || (v.title || "").split(/\s+/).slice(0, 4).join(" "), color = v.cover?.color || "#ffe14d";
+    for (const [W, H] of [[1080, 1920], [1280, 720]]) {
+      const c = el("canvas"); c.width = W; c.height = H; paintCover(c.getContext("2d"), W, H, img, text, color);
+      files.push({ name: `cover-${W}x${H}.png`, data: new Uint8Array(await (await new Promise(r => c.toBlob(r, "image/png"))).arrayBuffer()) });
+    }
+  }
+  if (v.srt) files.push({ name: "captions.srt", data: v.srt });
+  const plats = [...new Set((D.channels || []).map(c => c.platform))].filter(p => SLOTS[p]);
+  const slots = Object.fromEntries((plats.length ? plats : Object.keys(SLOTS)).map(p => [p, nextSlot(p)?.getTime()]));
+  files.push({ name: "texts.txt", data: deliveryTexts(v, slots) }, { name: "calendar.ics", data: deliveryIcs(v, slots, Object.fromEntries(Object.entries(SLOTS).map(([p, s]) => [p, s.label]))) });
+  const a = el("a"); a.href = URL.createObjectURL(await makeZip(files)); a.download = base + " - package.zip"; document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60e3);
 }
 async function openReview(v, it) {
   const vid = await playerOf(v, it, false);
@@ -5642,37 +5738,45 @@ async function openKit(v, it, btn) {
 }
 
 // ───────── Thumbnail maker: the video's first picture + big words, made on this device ─────────
+function paintCover(ctx, W, H, img, text, color) {
+  const words = size => {
+    const lines = []; let line = "";
+    ctx.font = `900 ${size}px "DejaVu Sans", Impact, system-ui, sans-serif`;
+    for (const w of String(text || "").toUpperCase().split(/\s+/).filter(Boolean)) { const t = line ? line + " " + w : w; if (ctx.measureText(t).width > W * 0.86 && line) { lines.push(line); line = w; } else line = t; }
+    if (line) lines.push(line); return lines;
+  };
+  ctx.fillStyle = "#12041f"; ctx.fillRect(0, 0, W, H);
+  if (img) { const k = Math.max(W / img.width, H / img.height); ctx.drawImage(img, (W - img.width * k) / 2, (H - img.height * k) / 2, img.width * k, img.height * k); }
+  const g = ctx.createLinearGradient(0, H * 0.45, 0, H); g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(10,0,20,.85)"); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  const size = Math.round(Math.min(W, H) * (W > H ? 0.13 : 0.15)), lines = words(size);
+  ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineJoin = "round";
+  const y0 = (W > H ? H * 0.72 : H * 0.74) - (lines.length - 1) * size * 0.55;
+  lines.forEach((l, i) => { const y = y0 + i * size * 1.1; ctx.lineWidth = size * 0.2; ctx.strokeStyle = "#000"; ctx.strokeText(l, W / 2, y); ctx.fillStyle = color; ctx.fillText(l, W / 2, y); });
+}
+const firstPicture = async v => { try { const u = await blobOf(`/videos/${v.id}/thumb`); return await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = u; }); } catch { return null; } };
 async function openThumb(v, it) {
   it.querySelector(".thumb-maker")?.remove();
   const box = el("div", "thumb-maker"), c = el("canvas"), txt = el("input"), colors = el("div", "chips");
   c.width = 540; c.height = 960; txt.type = "text"; txt.maxLength = 40;
-  txt.value = (v.kit?.thumbnail?.[0] || (v.title || "").split(/\s+/).slice(0, 4).join(" ")).toUpperCase(); txt.setAttribute("aria-label", "Thumbnail words");
-  let color = "#ffe14d", img = null;
+  txt.value = (v.cover?.text || v.kit?.thumbnail?.[0] || (v.title || "").split(/\s+/).slice(0, 4).join(" ")).toUpperCase(); txt.setAttribute("aria-label", "Thumbnail words");
+  let color = v.cover?.color || "#ffe14d", img = null;
   for (const col of ["#ffe14d", "#ffffff", "#ff4fd8", "#5ef2b0", "#ff5c5c"]) { const b = el("button", "chip"); b.style.background = col; b.style.width = "34px"; b.setAttribute("aria-label", "Text color"); b.addEventListener("click", () => { color = col; paint(); }); colors.append(b); }
-  try { const u = await blobOf(`/videos/${v.id}/thumb`); img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = u; }); } catch {}
-  const words = (ctx, W, H, size) => {
-    const lines = []; let line = "";
-    for (const w of txt.value.toUpperCase().split(/\s+/).filter(Boolean)) { const t = line ? line + " " + w : w; ctx.font = `900 ${size}px "DejaVu Sans", Impact, system-ui, sans-serif`; if (ctx.measureText(t).width > W * 0.86 && line) { lines.push(line); line = w; } else line = t; }
-    if (line) lines.push(line); return lines;
-  };
-  function draw(ctx, W, H) {
-    ctx.fillStyle = "#12041f"; ctx.fillRect(0, 0, W, H);
-    if (img) { const k = Math.max(W / img.width, H / img.height); ctx.drawImage(img, (W - img.width * k) / 2, (H - img.height * k) / 2, img.width * k, img.height * k); }
-    const g = ctx.createLinearGradient(0, H * 0.45, 0, H); g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(10,0,20,.85)"); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-    const size = Math.round(Math.min(W, H) * (W > H ? 0.13 : 0.15)), lines = words(ctx, W, H, size);
-    ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineJoin = "round";
-    const y0 = (W > H ? H * 0.72 : H * 0.74) - (lines.length - 1) * size * 0.55;
-    lines.forEach((l, i) => { const y = y0 + i * size * 1.1; ctx.lineWidth = size * 0.2; ctx.strokeStyle = "#000"; ctx.strokeText(l, W / 2, y); ctx.fillStyle = color; ctx.fillText(l, W / 2, y); });
-  }
+  img = await firstPicture(v);
+  const draw = (ctx, W, H) => paintCover(ctx, W, H, img, txt.value, color);
   function paint() { draw(c.getContext("2d"), c.width, c.height); }
   const save = (W, H, name) => { const k = el("canvas"); k.width = W; k.height = H; draw(k.getContext("2d"), W, H); const a = el("a"); a.href = k.toDataURL("image/png"); a.download = name; document.body.append(a); a.click(); a.remove(); };
   txt.addEventListener("input", paint);
   const r = el("div", "row"), b1 = el("button", "btn primary grow-0", "Download 1080×1920"), b2 = el("button", "btn grow-0", "Download 1280×720 (YouTube)");
   const base = (v.title || "thumbnail").replace(/[^\w\- ]+/g, "").trim().slice(0, 40) || "thumbnail";
   b1.addEventListener("click", () => save(1080, 1920, base + " 1080x1920.png")); b2.addEventListener("click", () => save(1280, 720, base + " 1280x720.png"));
-  r.append(b1, b2);
+  // Approve it: the delivery package (📦) uses these words and this color
+  const ok = el("button", "btn grow-0"), err = el("div", "err");
+  const okState = () => { const on = v.cover && v.cover.text === txt.value.trim().toUpperCase() && v.cover.color === color; ok.textContent = on ? "✓ Approved cover" : "Approve this cover"; ok.classList.toggle("primary", !!on); ok.setAttribute("aria-pressed", String(!!on)); };
+  ok.addEventListener("click", () => busy(ok, err, async () => { const r = await api(`/videos/${v.id}/cover`, "POST", { text: txt.value.trim().toUpperCase(), color }); Object.assign(v, r.video); okState(); }));
+  txt.addEventListener("input", okState); colors.addEventListener("click", () => setTimeout(okState));
+  r.append(b1, b2, ok); okState();
   const ideas = el("div", "chips"); for (const t of v.kit?.thumbnail || []) { const b = el("button", "chip", t); b.addEventListener("click", () => { txt.value = t.toUpperCase(); paint(); }); ideas.append(b); }
-  box.append(c, txt, ideas, colors, r); it.append(box); paint();
+  box.append(c, txt, ideas, colors, r, err); it.append(box); paint();
 }
 
 // ───────── Game layer: level, XP, rank, daily quests, streak ─────────

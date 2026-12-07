@@ -10,7 +10,7 @@ export async function loadStore(env = {}) {
   const dir = mkdtempSync(path.join(tmpdir(), "studio-"));
   writeFileSync(path.join(dir, "cf.mjs"), "export class DurableObject { constructor(ctx, env) { this.ctx = ctx; this.env = env; } }\n");
   writeFileSync(path.join(dir, "index.mjs"), readFileSync(path.join(here, "..", "worker", "src", "index.js"), "utf8").replace(/from "cloudflare:workers"/, 'from "./cf.mjs"'));
-  const { Store } = await import(pathToFileURL(path.join(dir, "index.mjs")).href);
+  const mod = await import(pathToFileURL(path.join(dir, "index.mjs")).href), { Store } = mod;
   const mem = new Map();
   const storage = {
     get: async k => Array.isArray(k) ? new Map(k.filter(x => mem.has(x)).map(x => [x, structuredClone(mem.get(x))])) : structuredClone(mem.get(k)),
@@ -24,5 +24,5 @@ export async function loadStore(env = {}) {
     const type = r.headers.get("content-type") || "";
     return { status: r.status, headers: r.headers, body: type.includes("json") ? await r.json() : new Uint8Array(await r.arrayBuffer()) };
   };
-  return { store, mem, storage, call };
+  return { store, mem, storage, call, mod };
 }

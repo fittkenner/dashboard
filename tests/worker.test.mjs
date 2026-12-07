@@ -15,7 +15,8 @@ const MAC = { look: "3d", any: true, device: "Mac" };
 test("the Mac takes 3D first, then Pixel, oldest first", async () => {
   const s = await withVideos([{ id: "p1", look: "pixel" }, { id: "d1", look: "3d" }, { id: "p2", look: "pixel" }]);
   const got = [];
-  for (let i = 0; i < 4; i++) got.push((await s.call("/jobs/next", "POST", MAC)).body.job?.id ?? null);
+  // The helper asks only when it's free: each order is finished before the next one
+  for (let i = 0; i < 4; i++) { const id = (await s.call("/jobs/next", "POST", MAC)).body.job?.id ?? null; got.push(id); if (id) await s.call(`/jobs/${id}/done`, "POST", { parts: 1 }); }
   assert.deepEqual(got, ["d1", "p1", "p2", null]);
 });
 test("the cloud only takes Pixel; an older helper only takes 3D", async () => {

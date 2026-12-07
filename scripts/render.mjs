@@ -17,7 +17,7 @@ import { tmpdir, hostname, homedir } from "node:os";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { studioToken, readStudio } from "./lib.mjs";
-import { takeHash, splitByWords, parseFreezes, parseSilences, qaChecks, sceneStarts } from "./render-lib.mjs";
+import { takeHash, splitByWords, parseFreezes, parseSilences, qaChecks, sceneStarts, framesKey, framesToRedo, captionGroups, toSrt } from "./render-lib.mjs";
 
 const pw = process.env.DASHBOARD_PASSWORD;
 const BASE = (process.env.STUDIO_URL || readStudio()?.url || "").replace(/\/$/, "");
@@ -126,16 +126,7 @@ function voiceMaker(job, lang) {
 const assTime = t => { const cs = Math.max(0, Math.round(t * 100)); return `${Math.floor(cs / 360000)}:${String(Math.floor(cs / 6000) % 60).padStart(2, "0")}:${String(Math.floor(cs / 100) % 60).padStart(2, "0")}.${String(cs % 100).padStart(2, "0")}`; };
 const assText = s => s.replace(/[{}\\]/g, "").replace(/\n/g, " ");
 function subtitles(scenes) {
-  const lines = [];
-  let t0 = 0;
-  for (const s of scenes) {
-    const words = s.say.split(" ").filter(Boolean), groups = [];
-    for (let i = 0; i < words.length;) { const n = words.length - i === 4 ? 2 : Math.min(3, words.length - i); groups.push(words.slice(i, i + n).join(" ")); i += n; }
-    const weight = g => g.replace(/[^\p{L}\p{N}]/gu, "").length + 3, total = groups.reduce((a, g) => a + weight(g), 0);
-    let t = t0;
-    for (const g of groups) { const d = s.voice * weight(g) / total; lines.push(`Dialogue: 0,${assTime(t)},${assTime(t + d)},Main,,0,0,0,,${assText(g.toUpperCase())}`); t += d; }
-    t0 += s.dur;
-  }
+  const lines = captionGroups(scenes).map(g => `Dialogue: 0,${assTime(g.start)},${assTime(g.end)},Main,,0,0,0,,${assText(g.text.toUpperCase())}`);
   return `[Script Info]
 ScriptType: v4.00+
 PlayResX: ${W}
@@ -235,10 +226,12 @@ async function make(job) {
     const parts = await upload(out, "file"), thumbParts = thumb ? await upload(thumb, "thumb") : 0;
     await api(`/jobs/${job.id}/done`, { method: "POST", body: {
       title: script.title, caption: script.caption, script: script.scenes.map(s => s.say).join("\n\n"), fileType, voiceUsed: [...voice.used].join(" + ") || "No voice",
-      duration: Math.round(duration(out)), size: statSync(out).size, parts, thumbParts, qa, sceneStarts: sceneStarts(script.scenes) } });
+      duration: Math.round(duration(out)), size: statSync(out).size, parts, partSize: CHUNK, thumbParts, qa, sceneStarts: sceneStarts(script.scenes),
+      srt: wantVoice || script.scenes.some(x => x.say) ? toSrt(captionGroups(script.scenes)).slice(0, 120000) : "" } });
     if (qa.length) console.log(`  ${job.id}: ${qa.length} thing(s) to check (${[...new Set(qa.map(x => x.kind))].join(", ")})`);
     console.log(`  ${job.id}: ready (${fileType}, ${(statSync(out).size / 1048576).toFixed(1)} MB, ${Math.round(duration(out))} s)`);
-  } finally { rmSync(dir, { recursive: true, force: true }); }
+    for (const f of done) if (FRAMES_DIR && f.startsWith(FRAMES_DIR)) rmSync(f, { recursive: true, force: true });
+  } finally { done = []; rmSync(dir, { recursive: true, force: true }); cleanFrames(); }
 }
 
 // The quality check runs ffmpeg's own detectors on the finished file (a few seconds even for a long video)
@@ -259,6 +252,12 @@ function blenderCmd() {
   const bin = process.env.BLENDER || (existsSync(mac) ? mac : "blender");
   return [bin, ["-b", "--factory-startup", "-P", SCENE3D, "--"]];
 }
+const FRAMES_DIR = GPU ? path.join(homedir(), ".cache", "rat-society", "frames") : null;
+let done = [];   // frame folders of the video being made: deleted once it's uploaded
+function cleanFrames() {
+  if (!FRAMES_DIR || !existsSync(FRAMES_DIR)) return;
+  for (const n of readdirSync(FRAMES_DIR)) { const f = path.join(FRAMES_DIR, n); try { if (Date.now() - statSync(f).mtimeMs > 3 * 864e5) rmSync(f, { recursive: true, force: true }); } catch {} }
+}
 async function visuals(job, script, dir, step) {
   const pixel = job.look !== "3d";
   await step("Planning the shots", 17);
@@ -268,8 +267,15 @@ async function visuals(job, script, dir, step) {
   Object.assign(plan, { durations: script.scenes.map(s => s.dur) },
     pixel ? { width: 180, height: 320, fps: 12, samples: 10, cpu: true }
       : { width: 1080, height: 1920, fps: 30 });
-  const planFile = path.join(dir, "plan.json"), frames = path.join(dir, "frames");
+  const planFile = path.join(dir, "plan.json"), frames = FRAMES_DIR ? path.join(FRAMES_DIR, framesKey(job.id, plan)) : path.join(dir, "frames");
   writeFileSync(planFile, JSON.stringify(plan));
+  let had = 0;
+  if (existsSync(frames)) {
+    const { keep, drop } = framesToRedo(readdirSync(frames), n => statSync(path.join(frames, n)).size);
+    for (const n of drop) rmSync(path.join(frames, n), { force: true });
+    had = keep;
+    if (had) console.log(`  ${job.id}: going on from frame ${had + 1} (the frames drawn before were kept)`);
+  }
   const total = plan.durations.reduce((a, d) => a + Math.max(2, Math.round(Math.max(0.8, d) * plan.fps)), 0);
   const [bin, pre] = blenderCmd();
   let gpuName = "";
@@ -281,14 +287,15 @@ async function visuals(job, script, dir, step) {
     // Time left = the frames still to draw at the speed measured so far, plus putting it together and uploading
     const t0 = Date.now();
     const tick = setInterval(() => {
-      const n = existsSync(frames) ? readdirSync(frames).length : 0, spent = (Date.now() - t0) / 1000;
-      const eta = n >= 3 ? Math.round((total - n) * spent / n + postSeconds(script)) : undefined;
+      const n = existsSync(frames) ? readdirSync(frames).length : 0, spent = (Date.now() - t0) / 1000, fresh = n - had;
+      const eta = fresh >= 3 ? Math.round((total - n) * spent / fresh + postSeconds(script)) : undefined;
       step(`${pixel ? "Drawing" : "Rendering"} frame ${n} of ${total}`, 18 + Math.round(70 * n / total), eta);
     }, 15000);
     p.on("error", e => { clearInterval(tick); reject(new Error(`Blender didn't start (${e.message})`)); });
     p.on("close", code => { clearInterval(tick); code === 0 ? resolve() : reject(new Error(`Blender stopped (${code}): ${tail.split("\n").filter(l => /error|Error|Traceback/.test(l)).slice(-2).join(" ").slice(0, 300)}`)); });
   });
   if (gpuName) console.log(`  ${job.id}: rendered on ${gpuName}`);
+  done.push(frames);
   const video = path.join(dir, "visual.mp4"), input = ["-framerate", String(plan.fps), "-i", path.join(frames, "f_%04d.jpg")];
   if (pixel) {
     // Pixel art: few colors, hard edges, blown up 6× without smoothing

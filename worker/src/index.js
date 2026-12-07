@@ -19,6 +19,22 @@ function cors(env, req) {
     "access-control-allow-methods": "GET, POST, PUT, DELETE, OPTIONS", "access-control-max-age": "86400", vary: "origin"
   } : {};
 }
+// Media links: HMAC of the Studio token over "id.expiry", so a link works only for that video and only until it expires
+export async function signMedia(token, id, exp) {
+  if (!token) return "";
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(token), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`media:${id}.${exp}`)));
+  return [...sig.slice(0, 16)].map(b => b.toString(16).padStart(2, "0")).join("");
+}
+// "bytes=a-b" → [start, end] inside a file of `size` bytes, or null when it can't be served (→ 416)
+export function parseRange(header, size) {
+  const m = /^bytes=(\d*)-(\d*)$/.exec(String(header || "").trim());
+  if (!m || (!m[1] && !m[2]) || !size) return null;
+  let start, end;
+  if (!m[1]) { start = Math.max(0, size - +m[2]); end = size - 1; }
+  else { start = +m[1]; end = m[2] ? Math.min(+m[2], size - 1) : size - 1; }
+  return start <= end && start < size ? [start, end] : null;
+}
 async function sameToken(a, b) {
   if (!a || !b) return false;
   const enc = new TextEncoder(), [x, y] = await Promise.all([a, b].map(s => crypto.subtle.digest("SHA-256", enc.encode(s))));
@@ -33,6 +49,19 @@ export default {
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: h });
     const url = new URL(req.url);
     if (url.pathname === "/health") return json({ ok: true, service: "studio" }, 200, h);
+    // Signed links that expire (made by POST /videos/:id/link): the player streams the video straight from here,
+    // jumping to any second without downloading the whole file first. Nothing else is reachable without the token.
+    const media = url.pathname.match(/^\/media\/([\w-]+)\/(\d+)\/([a-f0-9]{32})\/(file|thumb|srt)$/);
+    if (media && (req.method === "GET" || req.method === "HEAD")) {
+      const [, id, exp, sig, kind] = media;
+      if (+exp < Date.now() / 1000 || !(await sameToken(sig, await signMedia(env.STUDIO_TOKEN, id, exp)))) return json({ error: "this link expired" }, 403, h);
+      const stub = env.STORE.get(env.STORE.idFromName("main"));
+      const inner = new Request(new URL(`/videos/${id}/${kind}`, url), { method: req.method, headers: req.headers.get("range") ? { range: req.headers.get("range") } : {} });
+      const res = await stub.fetch(inner), out = new Response(res.body, res);
+      for (const [k, v] of Object.entries(h)) out.headers.set(k, v);
+      out.headers.set("cache-control", "private, max-age=3600");
+      return out;
+    }
     const auth = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
     if (!(await sameToken(auth, env.STUDIO_TOKEN))) return json({ error: "unauthorized" }, 401, h);
     const stub = env.STORE.get(env.STORE.idFromName("main"));
@@ -665,7 +694,7 @@ ${TITLE_GUIDE}`, { seconds: b.seconds });
       if (p === "/takes" && m === "GET") return json({ stats: await this.get("takes:stats", { reused: 0, reusedChars: 0, made: 0, madeChars: 0 }), count: (await this.get("takes", [])).length });
       // ───────── Reviewing a draft: notes at a time ("at 0:04 this part hides the valve"), the quality findings,
       // the first 3 seconds approved for this version, and "fix with my notes" (Claude redoes the shots, the voice is reused)
-      mm = p.match(/^\/videos\/([\w-]+)\/(notes|qa|hook|fix)(?:\/([\w-]+))?$/);
+      mm = p.match(/^\/videos\/([\w-]+)\/(notes|qa|hook|fix|cover)(?:\/([\w-]+))?$/);
       if (mm && m !== "GET") {
         const key = "video:" + mm[1], v = await this.get(key, null);
         if (!v) return json({ error: "not found" }, 404);
@@ -684,6 +713,10 @@ ${TITLE_GUIDE}`, { seconds: b.seconds });
           x.ok = !!body.ok;
         } else if (kind === "hook") {
           v.hookOk = body.ok ? { version: v.version || 1, t: Date.now() } : null;
+        } else if (kind === "cover" && m === "POST") {
+          // The thumbnail you approved (its words and color): the delivery package draws it again from the video's first picture
+          const text = String(body.text || "").trim().slice(0, 40);
+          v.cover = text ? { text, color: /^#[0-9a-f]{6}$/i.test(body.color) ? body.color : "#ffe14d", version: v.version || 1, t: Date.now() } : null;
         } else if (kind === "fix" && m === "POST") {
           const open = (v.notes || []).filter(n => !n.resolved);
           if (!open.length) return json({ error: "add a note first: what should change, and at what second" }, 400);
@@ -729,7 +762,7 @@ ${TITLE_GUIDE}`, { seconds: b.seconds });
         }
         return json({ error: "not found" }, 404);
       }
-      mm = p.match(/^\/videos\/([\w-]+)(?:\/(file|thumb|retry|kit))?$/);
+      mm = p.match(/^\/videos\/([\w-]+)(?:\/(file|thumb|retry|kit|srt|link))?$/);
       if (mm) {
         const key = "video:" + mm[1], v = await this.get(key, null);
         if (!v) return json({ error: "not found" }, 404);
@@ -738,13 +771,46 @@ ${TITLE_GUIDE}`, { seconds: b.seconds });
           const task = await this.newTask("kit", kitPrompt(v), { videoId: v.id });
           return json({ task: this.taskView(task), mac: await this.macOnline() });
         }
+        // Captions with their times (made by the runner from the same groups it burns into the video)
+        if (mm[2] === "srt" && m === "GET") {
+          if (!v.srt) return json({ error: "no captions for this video" }, 404);
+          return new Response(v.srt, { headers: { "content-type": "application/x-subrip; charset=utf-8", "content-disposition": `attachment; filename="${v.id}.srt"` } });
+        }
+        // A link the player can stream from without the token (it stops working after 6 hours)
+        if (mm[2] === "link" && m === "POST") {
+          if (v.status !== "done") return json({ error: "not ready" }, 404);
+          const exp = Math.floor(Date.now() / 1000) + 6 * 3600, sig = await signMedia(this.env.STUDIO_TOKEN, v.id, exp);
+          if (!sig) return json({ error: "no token" }, 500);
+          const base = `${url.origin}/media/${v.id}/${exp}/${sig}`;
+          return json({ url: base + "/file", thumb: v.thumbParts ? base + "/thumb" : null, srt: v.srt ? base + "/srt" : null, expires: exp * 1000 });
+        }
         if (mm[2] === "file" || mm[2] === "thumb") {
           const n = mm[2] === "file" ? v.parts : v.thumbParts, prefix = `vbin:${v.id}:${mm[2]}:`;
           if (!n) return json({ error: "not ready" }, 404);
-          const self = this;
-          const stream = new ReadableStream({ async start(c) { for (let i = 0; i < n; i++) { const b = await self.ctx.storage.get(prefix + i); if (b) c.enqueue(new Uint8Array(b)); } c.close(); } });
           const ext = mm[2] === "thumb" ? "jpg" : v.fileType === "mp3" ? "mp3" : "mp4";
-          return new Response(stream, { headers: { "content-type": { jpg: "image/jpeg", mp3: "audio/mpeg", mp4: "video/mp4" }[ext], "content-disposition": `inline; filename="${v.id}.${ext}"` } });
+          const head = { "content-type": { jpg: "image/jpeg", mp3: "audio/mpeg", mp4: "video/mp4" }[ext], "content-disposition": `inline; filename="${v.id}.${ext}"`, "accept-ranges": "bytes" };
+          const size = mm[2] === "file" ? v.size : 0, rangeHeader = req.headers.get("range");
+          const self = this;
+          // Part of the file (the player asks for the bytes of the second it jumps to): only the parts that hold them are read
+          if (rangeHeader && size) {
+            const r = parseRange(rangeHeader, size);
+            if (!r) return new Response(null, { status: 416, headers: { ...head, "content-range": `bytes */${size}` } });
+            const [start, end] = r, ps = v.partSize || 0;
+            const stream = new ReadableStream({ async start(c) {
+              let off = 0, i = 0;
+              if (ps) { i = Math.floor(start / ps); off = i * ps; }
+              for (; i < n && off <= end; i++) {
+                const b = await self.ctx.storage.get(prefix + i); if (!b) break;
+                const u = new Uint8Array(b), from = Math.max(0, start - off), to = Math.min(u.length, end - off + 1);
+                if (to > from) c.enqueue(u.subarray(from, to));
+                off += u.length;
+              }
+              c.close();
+            } });
+            return new Response(stream, { status: 206, headers: { ...head, "content-range": `bytes ${start}-${end}/${size}`, "content-length": String(end - start + 1) } });
+          }
+          const stream = new ReadableStream({ async start(c) { for (let i = 0; i < n; i++) { const b = await self.ctx.storage.get(prefix + i); if (b) c.enqueue(new Uint8Array(b)); } c.close(); } });
+          return new Response(stream, { headers: size ? { ...head, "content-length": String(size) } : head });
         }
         if (mm[2] === "retry" && m === "POST") {
           Object.assign(v, { status: "queued", step: "In line", pct: 0, error: null, claimedAt: null, updated: Date.now() });
@@ -799,10 +865,15 @@ ${TITLE_GUIDE}`, { seconds: b.seconds });
         const fits = x => any || (x.look === "3d") === gpu, stale = x => x.look === "3d" ? 90 * 60e3 : 40 * 60e3;
         if (gpu) await this.put("gpu", { at: Date.now(), device: String(body.device || "").slice(0, 80), busy: false, any });
         const order = any ? [...list.filter(x => x.look === "3d"), ...list.filter(x => x.look !== "3d")] : list;
-        const v = order.find(x => fits(x) && x.status === "queued") || order.find(x => fits(x) && x.status === "working" && Date.now() - (x.claimedAt || 0) > stale(x));
+        // The helper only asks when it's free, so an order still "working" on this same Mac was cut off (sleep, restart):
+        // it goes back to it right away and the render goes on from the frames it kept
+        const device = String(body.device || "").slice(0, 80);
+        const v = (gpu && device && order.find(x => x.status === "working" && x.byDevice === device))
+          || order.find(x => fits(x) && x.status === "queued") || order.find(x => fits(x) && x.status === "working" && Date.now() - (x.claimedAt || 0) > stale(x));
         if (!v) return json({ job: null });
-        if (gpu) await this.put("gpu", { at: Date.now(), device: String(body.device || "").slice(0, 80), busy: true, any });
-        Object.assign(v, { status: "working", claimedAt: Date.now(), startedAt: Date.now(), step: "Starting", pct: 2, eta: null, updated: Date.now(), by: gpu ? "mac" : "cloud" });
+        if (gpu) await this.put("gpu", { at: Date.now(), device, busy: true, any });
+        const wasWorking = v.status === "working";
+        Object.assign(v, { status: "working", claimedAt: Date.now(), startedAt: Date.now(), step: "Starting", pct: 2, eta: null, updated: Date.now(), by: gpu ? "mac" : "cloud", byDevice: gpu ? device : null, resumed: wasWorking ? (v.resumed || 0) + 1 : v.resumed || 0 });
         await this.put("video:" + v.id, v);
         return json({ job: v });
       }
@@ -820,7 +891,8 @@ ${TITLE_GUIDE}`, { seconds: b.seconds });
           script: String(body.script || "").slice(0, 24000), duration: +body.duration || 0, size: +body.size || 0, parts: +body.parts || 0, thumbParts: +body.thumbParts || 0,
           fileType: body.fileType === "mp3" ? "mp3" : "mp4", voiceUsed: String(body.voiceUsed || "").slice(0, 80), done: Date.now(),
           qa: (Array.isArray(body.qa) ? body.qa : []).slice(0, 20).map(x => ({ kind: String(x.kind || "").slice(0, 20), at: +x.at || 0, dur: +x.dur || 0, msg: String(x.msg || "").slice(0, 160) })),
-          sceneStarts: (Array.isArray(body.sceneStarts) ? body.sceneStarts : []).slice(0, 80).map(x => +x || 0), version: (v.version || 0) + 1 });
+          sceneStarts: (Array.isArray(body.sceneStarts) ? body.sceneStarts : []).slice(0, 80).map(x => +x || 0), version: (v.version || 0) + 1,
+          srt: String(body.srt || "").slice(0, 120000), partSize: +body.partSize || 0 });
         if (mm[2] === "done") for (const n of v.notes || []) if (n.sent && !n.resolved && !n.checkIn) n.checkIn = v.version;
         if (mm[2] === "done") await this.learnSpeed(v);
         v.updated = Date.now(); await this.put(key, v);

@@ -337,6 +337,9 @@ def build(plan, out_dir, preview=False):
             bpy.ops.render.render(write_still=True)
         return scene
     scene.render.filepath = os.path.join(out_dir, "f_")
+    # Frames already in out_dir are kept (a render stopped halfway goes on from where it was)
+    scene.render.use_overwrite = False
+    scene.render.use_placeholder = False
     bpy.ops.render.render(animation=True)
     return scene
 

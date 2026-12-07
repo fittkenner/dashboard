@@ -41,3 +41,31 @@ export function qaChecks({ freezes = [], silences = [], total = 0, firstVoice = 
 }
 // Where each scene starts in the final video, so a note at 0:04 knows it's about scene 2
 export const sceneStarts = scenes => scenes.reduce((a, s, i) => (a.push(i ? a[i - 1] + scenes[i - 1].dur : 0), a), []).map(num);
+
+// Resuming: a render stopped halfway (the Mac slept, restarted, lost power) keeps the frames it drew. They live in a folder
+// named after the order and its exact plan, so a changed plan never mixes old frames in. The newest frame may be half
+// written when it stopped, so it is drawn again, and empty files too.
+export const framesKey = (jobId, plan) => `${String(jobId).replace(/[^\w-]/g, "")}-${createHash("sha256").update(JSON.stringify(plan)).digest("hex").slice(0, 12)}`;
+export function framesToRedo(names, sizeOf) {
+  const frames = names.filter(n => /^f_\d+\.jpg$/.test(n)).sort();
+  const drop = frames.filter(n => !sizeOf(n));
+  const good = frames.filter(n => sizeOf(n));
+  if (good.length) drop.push(good.at(-1));
+  return { keep: good.length - (good.length ? 1 : 0), drop };
+}
+
+// Subtitles as an SRT file for the networks (YouTube, TikTok, Facebook take it), with the same groups and times as the video
+const srtTime = t => { const ms = Math.max(0, Math.round(t * 1000)); return `${String(Math.floor(ms / 3600000)).padStart(2, "0")}:${String(Math.floor(ms / 60000) % 60).padStart(2, "0")}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")},${String(ms % 1000).padStart(3, "0")}`; };
+export function captionGroups(scenes) {
+  const out = []; let t0 = 0;
+  for (const s of scenes) {
+    const words = String(s.say || "").split(" ").filter(Boolean), groups = [];
+    for (let i = 0; i < words.length;) { const n = words.length - i === 4 ? 2 : Math.min(3, words.length - i); groups.push(words.slice(i, i + n).join(" ")); i += n; }
+    const weight = g => g.replace(/[^\p{L}\p{N}]/gu, "").length + 3, total = groups.reduce((a, g) => a + weight(g), 0);
+    let t = t0;
+    for (const g of groups) { const d = s.voice * weight(g) / total; out.push({ start: t, end: t + d, text: g }); t += d; }
+    t0 += s.dur;
+  }
+  return out;
+}
+export const toSrt = groups => groups.map((g, i) => `${i + 1}\n${srtTime(g.start)} --> ${srtTime(g.end)}\n${g.text}\n`).join("\n");
