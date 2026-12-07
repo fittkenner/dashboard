@@ -454,12 +454,13 @@ function claudeOnce(prompt, { hard = false, long = hard } = {}) {
 // Gemini CLI with the Google account you signed in with (`gemini` in Terminal, your Gemini plan), never an API key.
 // The helper looks for it every 10 minutes, so installing it later needs no restart.
 const GEMINI_BIN = process.env.GEMINI_BIN || "gemini";
-let geminiOk = false, geminiCheck = 0;
+let geminiOk = null, geminiCheck = 0;   // null: not looked yet, so the first look always says what it found
 function geminiReady() {
   if (Date.now() - geminiCheck > 10 * 60e3) {
     geminiCheck = Date.now();
     const was = geminiOk, r = spawnSync(GEMINI_BIN, ["--version"], { timeout: 20e3, env: cleanEnv(), encoding: "utf8" });
     geminiOk = r.status === 0 && /\d+\.\d+/.test(r.stdout || "");
+    if (!geminiOk && was === null && r.error) console.log(`  (looked for "${GEMINI_BIN}" in ${process.env.PATH}: ${r.error.code || r.error.message})`);
     if (geminiOk !== was) console.log(geminiOk ? `Gemini CLI ${String(r.stdout).trim()} found: Gemini can watch your drafts` : "Gemini CLI isn't on this Mac (npm i -g @google/gemini-cli to add it)");
   }
   return geminiOk;
