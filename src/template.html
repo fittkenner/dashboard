@@ -1837,6 +1837,18 @@
   .arch-row .punto { width: 8px; height: 8px; border-radius: 50%; background: var(--c, var(--mg)); grid-row: span 2; }
   .arch-row b { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .arch-row small { font-size: 11.5px; color: var(--text-2); }
+  /* reviewing a draft: the player and the review take the card's whole width */
+  .vh-player { grid-column: 1 / -1; justify-self: center; width: min(100%, 420px); max-height: 72vh; border-radius: 14px; margin-top: 10px; background: #000; }
+  .vh-review { grid-column: 1 / -1; display: grid; gap: 10px; margin-top: 10px; }
+  .vh-rv-sec { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 12px; border-radius: 14px; background: rgba(255,255,255,.035); border: 1px solid rgba(255,255,255,.09); }
+  .vh-rv-sec > b { flex: 1 0 100%; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: #ff8fe0; }
+  .vh-rv-sec > small { flex: 1 1 200px; }
+  .vh-rv-sec > .row { flex: 1 0 100%; flex-wrap: nowrap; }
+  .vh-rv-sec > .row input { flex: 1; min-width: 0; }
+  .vh-rv-row { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; }
+  .vh-rv-row > span { flex: 1 1 180px; min-width: 0; }
+  .vh-rv-row.ok { opacity: .55; }
+  .vh-at { font: 700 12px/1 var(--mono); padding: 5px 8px; border-radius: 8px; border: 1px solid rgba(255,140,225,.5); background: rgba(255,95,210,.12); color: #ffd0f1; cursor: pointer; }
 </style>
 </head>
 <body>
@@ -3827,10 +3839,7 @@ function videoCard(v) {
     info.append(el("div", "note", `${kind} · ${v.duration || "?"} s · ${(v.size / 1048576).toFixed(1)} MB${v.voiceUsed ? " · " + v.voiceUsed : ""} · ${ago(v.done)}`));
     const row = el("div", "row"), play = el("button", "btn primary grow-0", mp3 ? "▶ Listen" : "▶ Watch"), dl = el("button", "btn grow-0", "Download"), del = el("button", "btn danger grow-0", "Delete");
     const again = el("button", "btn grow-0", "✎ Use script again"); again.addEventListener("click", () => avReuse(v));
-    play.addEventListener("click", () => busy(play, null, async () => {
-      const u = await blobOf(`/videos/${v.id}/file`), vid = el(mp3 ? "audio" : "video"); vid.controls = true; vid.playsInline = true; vid.src = u;
-      it.querySelector("video, audio")?.remove(); it.append(vid); vid.play().catch(() => {});
-    }));
+    play.addEventListener("click", () => busy(play, null, async () => { (await playerOf(v, it, mp3)).play().catch(() => {}); }));
     dl.addEventListener("click", () => busy(dl, null, async () => { const a = el("a"); a.href = await blobOf(`/videos/${v.id}/file`); a.download = (v.title || "video").replace(/[^\w\- ]+/g, "").trim().slice(0, 60) + (mp3 ? ".mp3" : ".mp4"); document.body.append(a); a.click(); a.remove(); }));
     del.addEventListener("click", () => { if (confirm("Delete this video?")) busy(del, null, async () => { await api("/videos/" + v.id, "DELETE"); await loadVideos(); }); });
     const kitB = el("button", "btn grow-0", v.kit ? "🏷️ Post kit" : "🏷️ Titles & captions"), thB = el("button", "btn grow-0", "🖼️ Thumbnail");
@@ -3839,7 +3848,12 @@ function videoCard(v) {
     const more = el("button", "btn grow-0", "More ▾"), row2 = el("div", "row"); row2.hidden = true;
     more.setAttribute("aria-expanded", "false");
     more.addEventListener("click", () => { row2.hidden = !row2.hidden; more.setAttribute("aria-expanded", String(!row2.hidden)); more.textContent = row2.hidden ? "More ▾" : "Less ▴"; });
-    row.append(play, dl, kitB, more); row2.append(thB, again, copyBtn(`${v.title}\n\n${v.caption || ""}`, "Copy caption"), copyBtn(v.script || "", "Copy script"), del);
+    const open = (v.notes || []).filter(n => !n.resolved).length, toCheck = (v.qa || []).filter(x => !x.ok).length + (v.hookOk?.version === v.version ? 0 : 1);
+    const rev = el("button", "btn grow-0", `📝 Review${open || toCheck ? ` · ${open ? open + " note" + (open > 1 ? "s" : "") : toCheck + " to check"}` : ""}`);
+    rev.title = "Watch it, check the first 3 seconds and the quality findings, and leave notes at a second";
+    rev.addEventListener("click", () => busy(rev, null, () => openReview(v, it)));
+    if (mp3) rev.hidden = true;
+    row.append(play, rev, dl, kitB, more); row2.append(thB, again, copyBtn(`${v.title}\n\n${v.caption || ""}`, "Copy caption"), copyBtn(v.script || "", "Copy script"), del);
     info.append(row, row2);
     const nr = narrationRow(v); if (nr) row2.after(nr), nr.hidden = true, more.addEventListener("click", () => { nr.hidden = row2.hidden; });
   } else if (v.status === "failed") {
@@ -3859,6 +3873,69 @@ function videoCard(v) {
   return it;
 }
 function drawVideos2() { drawHub(); }
+// ── Reviewing a draft (like Atomic): the first 3 seconds, the quality findings and notes at a second ──
+const mmss = x => `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, "0")}`;
+async function playerOf(v, it, mp3) {
+  let vid = it.querySelector("video, audio");
+  if (!vid) { vid = el(mp3 ? "audio" : "video", "vh-player"); vid.controls = true; vid.playsInline = true; vid.preload = "metadata"; vid.src = await blobOf(`/videos/${v.id}/file`); it.append(vid); }
+  return vid;
+}
+async function openReview(v, it) {
+  const vid = await playerOf(v, it, false);
+  it.querySelector(".vh-review")?.remove();
+  const box = el("div", "vh-review"), err = el("div", "err");
+  const seek = (t, play = true) => { vid.currentTime = Math.max(0, t - 0.3); if (play) vid.play().catch(() => {}); vid.scrollIntoView({ block: "nearest", behavior: "smooth" }); };
+  const save = async (path, body, method = "POST") => { const r = await api(`/videos/${v.id}/${path}`, method, body); Object.assign(v, r.video); const i = AV.list.findIndex(x => x.id === v.id); if (i >= 0) AV.list[i] = v; draw(); };
+  const draw = () => {
+    box.replaceChildren();
+    // First 3 seconds
+    const hook = el("div", "vh-rv-sec"), okNow = v.hookOk?.version === v.version;
+    const h3 = el("button", "btn grow-0", "▶ First 3 s");
+    h3.addEventListener("click", () => { seek(0.3); const stop = () => { if (vid.currentTime >= 3) { vid.pause(); vid.removeEventListener("timeupdate", stop); } }; vid.addEventListener("timeupdate", stop); });
+    const ap = el("button", "btn grow-0" + (okNow ? " primary" : ""), okNow ? "✓ First 3 s approved" : "Approve the first 3 s");
+    ap.setAttribute("aria-pressed", String(okNow));
+    ap.addEventListener("click", () => busy(ap, err, () => save("hook", { ok: !okNow })));
+    hook.append(el("b", null, "Hook"), el("small", "note", okNow ? `approved for version ${v.version}` : `version ${v.version || 1}: watch the first 3 seconds and approve them`), h3, ap);
+    box.append(hook);
+    // Quality findings
+    if ((v.qa || []).length) {
+      const qa = el("div", "vh-rv-sec"); qa.append(el("b", null, "Quality check"));
+      v.qa.forEach((x, i) => {
+        const r = el("div", "vh-rv-row" + (x.ok ? " ok" : "")), t = el("button", "vh-at", mmss(x.at)); t.addEventListener("click", () => seek(x.at));
+        const ok = el("button", "btn grow-0", x.ok ? "✓ Meant to be" : "It's fine"); ok.title = "A pause or still shot you want there (a comic beat, for example)";
+        ok.addEventListener("click", () => busy(ok, err, () => save("qa/" + i, { ok: !x.ok })));
+        r.append(t, el("span", null, x.msg), ok); qa.append(r);
+      });
+      box.append(qa);
+    }
+    // Notes at a second
+    const notes = el("div", "vh-rv-sec"), add = el("div", "row"), ta = field("input", { placeholder: "What should change here? e.g. this part hides the valve", ariaLabel: "Note" });
+    const addB = el("button", "btn grow-0", "Add note at " + mmss(vid.currentTime || 0));
+    const tick = () => { addB.textContent = "Add note at " + mmss(vid.currentTime || 0); }; vid.addEventListener("timeupdate", tick);
+    addB.addEventListener("click", () => busy(addB, err, async () => { const text = ta.value.trim(); if (!text) { ta.focus(); return; } await save("notes", { at: vid.currentTime || 0, text }); }));
+    ta.addEventListener("keydown", e => { if (e.key === "Enter") addB.click(); });
+    add.append(ta, addB);
+    notes.append(el("b", null, "Notes"), add);
+    for (const n of [...(v.notes || [])].sort((a, b) => a.at - b.at)) {
+      const r = el("div", "vh-rv-row" + (n.resolved ? " ok" : "")), t = el("button", "vh-at", mmss(n.at)); t.addEventListener("click", () => seek(n.at));
+      const meta = n.checkIn && !n.resolved ? `fixed in version ${n.checkIn}? check it` : n.sent && !n.resolved ? "sent to Claude" : `version ${n.version}${n.scene ? " · scene " + n.scene : ""}`;
+      const txt = el("span"); txt.append(n.text, el("small", "note", " · " + meta));
+      const done = el("button", "btn grow-0", n.resolved ? "✓ Resolved" : "Resolved"); done.addEventListener("click", () => busy(done, err, () => save("notes/" + n.id, { resolved: !n.resolved })));
+      const del = el("button", "btn grow-0", "✕"); del.title = "Delete the note"; del.addEventListener("click", () => busy(del, err, () => save("notes/" + n.id, null, "DELETE")));
+      r.append(t, txt, done, del); notes.append(r);
+    }
+    const open = (v.notes || []).filter(n => !n.resolved && !n.sent);
+    if (open.length) {
+      const fix = el("button", "btn primary grow-0", `Fix with my notes (${open.length})`);
+      fix.title = "Claude changes only the shots your notes are about; the words stay, so the same voice is reused (no new credits)";
+      fix.addEventListener("click", () => busy(fix, err, async () => { await save("fix", {}); await loadVideos(); }));
+      notes.append(fix);
+    }
+    box.append(notes, err);
+  };
+  draw();
+  vid.after(box);
+}
 // ── The 3-step video maker: idea → script (editable) → make it (video+voice / video / voice) ──
 const AVD_KEY = "av-draft";
 const AVD = Object.assign({ step: 1, seconds: 45, title: "", caption: "", scenes: [], mode: "video+voice", voice: "mark", look: "pixel", captions: true, music: false }, JSON.parse(localStorage.getItem(AVD_KEY) || "{}"));

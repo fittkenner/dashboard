@@ -10,14 +10,14 @@
 //   4. ffmpeg adds the voice and big word-by-word subtitles, 1080×1920
 //   5. uploads the mp4 + thumbnail back to Studio, where the dashboard plays it
 // The logs are public (public repo): they only ever show order IDs and steps, never the topic or the script.
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { mkdtempSync, writeFileSync, readFileSync, rmSync, statSync, readdirSync, existsSync, mkdirSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { tmpdir, hostname, homedir } from "node:os";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { studioToken, readStudio } from "./lib.mjs";
-import { takeHash, splitByWords } from "./render-lib.mjs";
+import { takeHash, splitByWords, parseFreezes, parseSilences, qaChecks, sceneStarts } from "./render-lib.mjs";
 
 const pw = process.env.DASHBOARD_PASSWORD;
 const BASE = (process.env.STUDIO_URL || readStudio()?.url || "").replace(/\/$/, "");
@@ -205,7 +205,7 @@ async function make(job) {
       sound = mixed;
     }
 
-    let out, thumb = null, fileType = "mp4";
+    let out, thumb = null, fileType = "mp4", qa = [];
     if (!wantVideo) {
       await step("Making the mp3", 80);
       out = path.join(dir, "voice.mp3"); fileType = "mp3";
@@ -220,6 +220,8 @@ async function make(job) {
       run("ffmpeg", ["-y", "-i", vis.video, "-i", sound,
         "-vf", `tpad=stop_mode=clone:stop_duration=2${captions ? `,ass=${path.join(dir, "subs.ass")}` : ""}`, "-c:v", "libx264", "-preset", "medium", "-crf", "23", "-maxrate", "6M", "-bufsize", "12M",
         "-c:a", "aac", "-b:a", "160k", "-shortest", "-movflags", "+faststart", out]);
+      await step("Checking the video", 94, 30);
+      qa = qualityCheck(out, script, wantVoice);
       thumb = path.join(dir, "thumb.jpg");
       run("ffmpeg", ["-y", "-ss", String(Math.min(2.5, script.scenes[0].dur * 0.7)), "-i", vis.video, "-vf", "scale=720:1280", "-q:v", "3", "-frames:v", "1", thumb]);
     }
@@ -233,9 +235,21 @@ async function make(job) {
     const parts = await upload(out, "file"), thumbParts = thumb ? await upload(thumb, "thumb") : 0;
     await api(`/jobs/${job.id}/done`, { method: "POST", body: {
       title: script.title, caption: script.caption, script: script.scenes.map(s => s.say).join("\n\n"), fileType, voiceUsed: [...voice.used].join(" + ") || "No voice",
-      duration: Math.round(duration(out)), size: statSync(out).size, parts, thumbParts } });
+      duration: Math.round(duration(out)), size: statSync(out).size, parts, thumbParts, qa, sceneStarts: sceneStarts(script.scenes) } });
+    if (qa.length) console.log(`  ${job.id}: ${qa.length} thing(s) to check (${[...new Set(qa.map(x => x.kind))].join(", ")})`);
     console.log(`  ${job.id}: ready (${fileType}, ${(statSync(out).size / 1048576).toFixed(1)} MB, ${Math.round(duration(out))} s)`);
   } finally { rmSync(dir, { recursive: true, force: true }); }
+}
+
+// The quality check runs ffmpeg's own detectors on the finished file (a few seconds even for a long video)
+function qualityCheck(file, script, voiced) {
+  // ffmpeg writes what its detectors find on stderr
+  const log = args => spawnSync("ffmpeg", ["-hide_banner", "-nostats", ...args, "-f", "null", "-"], { encoding: "utf8", maxBuffer: 64 << 20 }).stderr || "";
+  try {
+    const freezes = parseFreezes(log(["-i", file, "-map", "0:v", "-vf", "freezedetect=n=-60dB:d=2"]));
+    const silences = voiced ? parseSilences(log(["-i", file, "-map", "0:a", "-af", "silencedetect=n=-42dB:d=1.2"])) : [];
+    return qaChecks({ freezes, silences, total: duration(file), firstVoice: script.scenes[0]?.voice ?? null, voiced });
+  } catch { return []; }
 }
 
 // The look: Claude plans the shots, Blender builds the object part by part and renders the frames

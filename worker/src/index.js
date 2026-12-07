@@ -175,7 +175,7 @@ ${v.scenes.map((x, i) => `${i + 1}. VOICE: ${x.say}\n   PICTURE: ${x.image}`).jo
 ` : `First write the script.\n${scriptPrompt(v)}\n`) + `
 Look of this video: ${LOOK_NOTE[look]}.
 ${SCENE3D_GUIDE}
-
+${fixNotes(v)}
 ${TITLE_GUIDE}
 
 Reply with ONE JSON object only, no text around it:
@@ -183,6 +183,19 @@ Reply with ONE JSON object only, no text around it:
  "plan":{"palette":{...},"objects":[...],"shots":[one per scene, same order]},
  ${KIT_SPEC}}
 Give 6 kit titles, sorted best first. Never invent facts that aren't in the script.`;
+}
+// "Fix with my notes": the creator watched the draft and wrote what to change at which second. Claude keeps the
+// previous plan and changes only the shots the notes are about; the words stay, so the same voice takes are reused.
+function fixNotes(v) {
+  const open = (v.notes || []).filter(n => (v.fixing || []).includes(n.id));
+  if (!open.length || !v.plan) return "";
+  const t = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+  return `
+THIS IS A FIX of version ${v.version || 1}. The creator watched it and noted:
+${open.map(n => `- at ${t(n.at)}${n.scene ? ` (scene ${n.scene})` : ""}: ${n.text}`).join("\n")}
+Previous plan (keep everything the notes don't mention exactly as it is, change only what they ask):
+${JSON.stringify(v.plan).slice(0, 14000)}
+`;
 }
 function kitPrompt(v) {
   const script = String(v.script || (v.scenes || []).map(x => x.say).join("\n\n")).slice(0, 16000);
@@ -650,6 +663,37 @@ ${TITLE_GUIDE}`, { seconds: b.seconds });
         }
       }
       if (p === "/takes" && m === "GET") return json({ stats: await this.get("takes:stats", { reused: 0, reusedChars: 0, made: 0, madeChars: 0 }), count: (await this.get("takes", [])).length });
+      // ───────── Reviewing a draft: notes at a time ("at 0:04 this part hides the valve"), the quality findings,
+      // the first 3 seconds approved for this version, and "fix with my notes" (Claude redoes the shots, the voice is reused)
+      mm = p.match(/^\/videos\/([\w-]+)\/(notes|qa|hook|fix)(?:\/([\w-]+))?$/);
+      if (mm && m !== "GET") {
+        const key = "video:" + mm[1], v = await this.get(key, null);
+        if (!v) return json({ error: "not found" }, 404);
+        const kind = mm[2], sub = mm[3];
+        if (kind === "notes" && !sub && m === "POST") {
+          const text = String(body.text || "").trim().slice(0, 500); if (!text) return json({ error: "write the note" }, 400);
+          const at = Math.max(0, +body.at || 0), starts = v.sceneStarts || [];
+          let scene = 0; starts.forEach((x, i) => { if (at >= x) scene = i; });
+          (v.notes ||= []).push({ id: uid(), at: Math.round(at * 10) / 10, text, scene: starts.length ? scene + 1 : null, version: v.version || 1, t: Date.now() });
+          v.notes = v.notes.slice(-60);
+        } else if (kind === "notes" && sub) {
+          const n = (v.notes || []).find(x => x.id === sub); if (!n) return json({ error: "no such note" }, 404);
+          if (m === "DELETE") v.notes = v.notes.filter(x => x !== n); else n.resolved = !!body.resolved;
+        } else if (kind === "qa" && sub != null) {
+          const x = (v.qa || [])[+sub]; if (!x) return json({ error: "no such finding" }, 404);
+          x.ok = !!body.ok;
+        } else if (kind === "hook") {
+          v.hookOk = body.ok ? { version: v.version || 1, t: Date.now() } : null;
+        } else if (kind === "fix" && m === "POST") {
+          const open = (v.notes || []).filter(n => !n.resolved);
+          if (!open.length) return json({ error: "add a note first: what should change, and at what second" }, 400);
+          if (v.mode === "voice") return json({ error: "a voice-only file has no shots to fix" }, 400);
+          for (const n of open) n.sent = Date.now();
+          Object.assign(v, { status: "queued", step: "In line", pct: 0, error: null, claimedAt: null, fixing: open.map(n => n.id) });
+          await this.planVideo(v);
+        } else return json({ error: "not found" }, 404);
+        v.updated = Date.now(); await this.put(key, v); return json({ video: v });
+      }
       // ───────── Your own recording for a video (WAV/MP3): the render uses it instead of ElevenLabs ─────────
       mm = p.match(/^\/videos\/([\w-]+)\/narration(?:\/(\d+))?$/);
       if (mm) {
@@ -774,7 +818,10 @@ ${TITLE_GUIDE}`, { seconds: b.seconds });
         if (mm[2] === "fail") Object.assign(v, { status: "failed", error: String(body.error || "failed").slice(0, 500), step: "Failed" });
         if (mm[2] === "done") Object.assign(v, { status: "done", step: "Ready", pct: 100, title: String(body.title || v.topic).slice(0, 200), caption: String(body.caption || "").slice(0, 2200),
           script: String(body.script || "").slice(0, 24000), duration: +body.duration || 0, size: +body.size || 0, parts: +body.parts || 0, thumbParts: +body.thumbParts || 0,
-          fileType: body.fileType === "mp3" ? "mp3" : "mp4", voiceUsed: String(body.voiceUsed || "").slice(0, 80), done: Date.now() });
+          fileType: body.fileType === "mp3" ? "mp3" : "mp4", voiceUsed: String(body.voiceUsed || "").slice(0, 80), done: Date.now(),
+          qa: (Array.isArray(body.qa) ? body.qa : []).slice(0, 20).map(x => ({ kind: String(x.kind || "").slice(0, 20), at: +x.at || 0, dur: +x.dur || 0, msg: String(x.msg || "").slice(0, 160) })),
+          sceneStarts: (Array.isArray(body.sceneStarts) ? body.sceneStarts : []).slice(0, 80).map(x => +x || 0), version: (v.version || 0) + 1 });
+        if (mm[2] === "done") for (const n of v.notes || []) if (n.sent && !n.resolved && !n.checkIn) n.checkIn = v.version;
         if (mm[2] === "done") await this.learnSpeed(v);
         v.updated = Date.now(); await this.put(key, v);
         return json({ video: v });
