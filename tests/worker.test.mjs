@@ -44,3 +44,17 @@ test("with the Mac off, Pixel waits for the cloud and 3D has no time", async () 
   assert.equal(by.d1.startsAt, null);
   assert.ok(by.p1.startsAt > Date.now() && !by.p1.onMac);
 });
+test("the wait says why, and Claude's planning time goes down as it runs", async () => {
+  const s = await withVideos([{ id: "d1", look: "3d" }, { id: "p1", look: "pixel", status: "planning", planAt: Date.now() - 6 * 60e3 }, { id: "p2", look: "pixel", status: "planning", planAt: Date.now() }]);
+  await s.storage.put("gpu", { at: Date.now(), device: "Mac", any: true });
+  const { body } = await s.call("/videos");
+  const by = Object.fromEntries(body.videos.map(v => [v.id, v]));
+  assert.equal(by.d1.waitFor, "pickup");
+  assert.ok(by.p1.waitFor.startsWith("plan") && by.p2.waitFor.startsWith("plan"));
+  // asked 6 min ago: about 2 min of plan left, not the full 8
+  const fresh = await withVideos([{ id: "p3", look: "pixel", status: "planning", planAt: Date.now() - 6 * 60e3 }]);
+  await fresh.storage.put("gpu", { at: Date.now(), device: "Mac", any: true });
+  const p3 = (await fresh.call("/videos")).body.videos[0];
+  assert.ok(p3.startsAt - Date.now() < 3 * 60e3, `starts in ${(p3.startsAt - Date.now()) / 60e3} min`);
+  assert.equal(p3.waitFor, "plan");
+});

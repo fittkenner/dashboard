@@ -349,8 +349,12 @@ export class Store extends DurableObject {
       const look = lookOf(v.look);
       // 3D and Claude's planning both need your Mac: while it's off nobody can say when
       if ((look === "3d" || v.status === "planning") && !mac) { v.startsAt = v.readyAt = null; continue; }
-      const ready = now + (v.status === "planning" ? CLAUDE_PLAN_MS : 0) + START_WAIT[laneOf(look)];
+      // Claude's plan counts from when it was asked for (so the wait goes down), at least a minute while it isn't back
+      const plan = v.status === "planning" ? Math.max(60e3, (v.planAt || now) + CLAUDE_PLAN_MS - now) : 0;
+      const ready = now + plan + START_WAIT[laneOf(look)], behind = lane[laneOf(look)] > ready;
       v.startsAt = Math.max(lane[laneOf(look)], ready); v.readyAt = v.startsAt + est(v); v.etaLive = false; v.onMac = laneOf(look) === "3d";
+      // What it's waiting for, said on its card: Claude's plan, the video ahead in line, or the machine picking it up
+      v.waitFor = [plan && "plan", behind && "ahead"].filter(Boolean).join("+") || "pickup";
       lane[laneOf(look)] = v.readyAt;
     }
   }
@@ -370,7 +374,7 @@ export class Store extends DurableObject {
   // A new video waits in "planning" until Claude sends its shot plan and publishing kit
   async planVideo(v) {
     const task = await this.newTask("make", makePrompt(v), { videoId: v.id, hard: true });
-    Object.assign(v, { status: "planning", step: "Waiting for Claude on your Mac", pct: 1, plan: undefined, brainId: task.id });
+    Object.assign(v, { status: "planning", step: "Waiting for Claude on your Mac", pct: 1, plan: undefined, brainId: task.id, planAt: Date.now() });
   }
   async failTask(t, error) {
     Object.assign(t, { status: "failed", error }); await this.put("brain:" + t.id, t);

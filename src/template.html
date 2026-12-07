@@ -3929,7 +3929,9 @@ const clockAt = at => new Date(at).toLocaleTimeString([], { hour: "numeric", min
 function vhEta(v) {
   if (v.status === "working") return v.readyAt ? `${leftText(v.readyAt)} left · ready around ${clockAt(v.readyAt)}${v.etaLive ? "" : " (estimate)"}` : "";
   if (!v.readyAt) return v.look === "3d" || v.status === "planning" ? "Time left shows when your Mac is on" : "";
-  const starts = v.startsAt && v.startsAt - Date.now() > 90e3 ? `starts in ${leftText(v.startsAt)} · ` : "";
+  // Before the render: what it's waiting for (Claude planning the shots, the video ahead, the machine picking it up)
+  const why = { plan: "Claude is planning the shots first", ahead: "after the video ahead", "plan+ahead": "Claude is planning the shots, then the video ahead goes first", pickup: v.onMac ? "your Mac picks it up" : "the cloud picks it up" }[v.waitFor] || "";
+  const starts = v.startsAt && v.startsAt - Date.now() > 90e3 ? `${why ? why + " · " : ""}render starts in ${leftText(v.startsAt)} · ` : "";
   return `${starts}ready in ${leftText(v.readyAt)}, around ${clockAt(v.readyAt)} (estimate)`;
 }
 // Your own recording (WAV/MP3/M4A): uploaded in pieces to Studio; the render uses it instead of ElevenLabs
