@@ -340,7 +340,7 @@ export class Store extends DurableObject {
 
   // ── Brain tasks: work for Claude Code on the creator's Mac ──
   async newTask(kind, prompt, extra = {}) {
-    const t = { id: uid(), kind, prompt, status: "queued", tries: 0, t: Date.now(), ...extra };
+    const t = { id: uid(), kind, prompt, status: "queued", tries: 0, restarts: 0, t: Date.now(), ...extra };
     await this.put("brain:" + t.id, t);
     const ids = await this.get("brain", []), keep = [t.id, ...ids].slice(0, 60);
     for (const old of ids.slice(59)) await this.ctx.storage.delete("brain:" + old);
@@ -1168,7 +1168,9 @@ Reply with ONE JSON object only, in English, the WHOLE script again:
         const fit = x => x.kind !== "watch" || can.includes("watch");
         const t = list.find(x => fit(x) && cutOff(x)) || list.find(x => fit(x) && x.status === "queued");
         if (!t) return json({ task: null });
-        if (++t.tries > 3) { await this.failTask(t, "Claude didn't finish after 3 tries"); return json({ task: null }); }
+        // A restart of the helper on this Mac isn't Claude failing: it has its own, larger limit (tries count real failures)
+        const restarted = t.status === "working" && !!device && (!t.device || t.device === device) && Date.now() - (t.beatAt || t.claimedAt) < 30 * 60e3;
+        if (restarted ? (t.restarts = (t.restarts || 0) + 1) > 6 : ++t.tries > 3) { await this.failTask(t, restarted ? "the helper on your Mac restarted too many times while Claude was working" : "Claude didn't finish after 3 tries"); return json({ task: null }); }
         Object.assign(t, { status: "working", claimedAt: Date.now(), device: device || null }); await this.put("brain:" + t.id, t);
         if (t.videoId && t.kind === "make") await this.patchVideo(t.videoId, { step: "Claude is planning the shots on your Mac", pct: 4 });
         if (t.kind === "watch") { const v = await this.get("video:" + t.videoId, null); if (v?.watch?.task === t.id) await this.patchVideo(v.id, { watch: { ...v.watch, status: "working", started: Date.now() } }); }

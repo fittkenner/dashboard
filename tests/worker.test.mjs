@@ -83,6 +83,16 @@ test("a Claude task cut off by a helper restart is taken back at once", async ()
   s.mem.set("brain:b0", { ...s.mem.get("brain:b0"), status: "done" });
   assert.equal((await s.call("/brain/next", "POST", { device: "Other Mac" })).body.task, null);
 });
+test("restarting the helper doesn't use up Claude's 3 tries", async () => {
+  const s = await loadStore();
+  await s.storage.put("brain", ["b1"]);
+  s.mem.set("brain:b1", { id: "b1", kind: "make", status: "queued", prompt: "y", tries: 0, t: Date.now() });
+  for (let i = 0; i < 6; i++) assert.equal((await s.call("/brain/next", "POST", { device: "Mac" })).body.task?.id, "b1");   // taken, then 5 restarts
+  assert.deepEqual([s.mem.get("brain:b1").tries, s.mem.get("brain:b1").restarts, s.mem.get("brain:b1").status], [1, 5, "working"]);
+  await s.call("/brain/next", "POST", { device: "Mac" }); await s.call("/brain/next", "POST", { device: "Mac" });
+  assert.equal(s.mem.get("brain:b1").status, "failed");
+  assert.match(s.mem.get("brain:b1").error, /restarted too many times/);
+});
 test("the helper's upkeep knows when something you asked for is waiting", async () => {
   const s = await withVideos([{ id: "d1", look: "pixel", status: "done" }]);
   assert.equal((await s.call("/work/waiting?device=Mac")).body.waiting, false);
