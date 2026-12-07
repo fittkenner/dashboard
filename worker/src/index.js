@@ -7,6 +7,7 @@
 // Everything is stored in one SQLite-backed Durable Object.
 // Every request needs "Authorization: Bearer <STUDIO_TOKEN>"; the token travels inside the encrypted page.
 import { DurableObject } from "cloudflare:workers";
+import { PIXELFX_CATALOG } from "./pixelfx-catalog.js";
 
 const json = (data, status = 200, headers = {}) => new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json", ...headers } });
 const uid = () => crypto.randomUUID().slice(0, 8);
@@ -173,7 +174,35 @@ Rules: 6-30 objects; pos is the CENTER of the shape (a 1 m tall cylinder standin
 Shot 1 must show the payoff/most surprising thing right away. Something new appears, moves or gets highlighted in EVERY shot. Vary the camera (never the same two shots in a row).
 Use moves for exploded views, lids opening, parts sliding in, liquids rising (scale a tube by moving it). Prefer metal/plastic/glass for realism, glow only for energy, light, heat or signals.
 Colors: dark moody background, the object in believable colors, the accent on the key part. No characters, logos or brand names.`;
-const LOOK_NOTE = { pixel: "pixel art (rendered tiny and scaled up: bold simple shapes, strong color contrast, few small details)", "3d": "3D (Blender, realistic materials and lighting, camera moves around the object)" };
+const LOOK_NOTE = { pixel: "pixel art made with the pixelfx skill (a 360×640 canvas blown up 4× to 1440×2560: crisp pixels, hard color steps, light and glow, library effects for every burst, spark and splash)", "3d": "3D (Blender, realistic materials and lighting, camera moves around the object)" };
+// Pixel videos: Claude writes a small JavaScript program that draws every frame with pixelfx (vendor/pixelfx, MIT,
+// github.com/patch-gg/pixelfx); scripts/pixel/run.mjs runs it in a sandbox (no files, no network secrets, no programs).
+const PIXELFX_GUIDE = `Use the pixelfx skill (and vendor/pixelfx/docs/AUTHORING.md + CATALOG.md if they are in this folder): this video is drawn in code with pixelfx.
+Write ONE JavaScript module for the whole video. Its default export gets the pixelfx core and returns the scenes, one per script scene, same order:
+export default function video(px, lib) {
+  const { PAL, hex, mix, ease, seg, lerp, clamp, bump, rng, noise, fbm, TAU, Particles, P, sparkle, flare } = px;
+  return { size: 360, fps: 24, bg: "dark", light: 1, scenes: [
+    { bg: "dark",                      // optional: "dark" | "ground" | "sky" | "light" | "black" | "#rrggbb"
+      draw(p, t, s) {},                // behind the effects. t = seconds into this scene; s = { i, dur, k (0..1 of the scene), T (seconds into the video), total, w: 360, h: 640 }
+      front(p, t, s) {},               // between "back" and "front" effects
+      top(p, t, s) {},                 // over everything (labels, arrows)
+      fx: [{ id: "explosions/cartoon-pow", at: 0.6, x: 180, y: 230, layer: "front", until: 2.5, o: { palette: PAL.ice, seed: 3, flip: false, angle: 0, light: 0.8 } }] } ] };
+}
+Canvas: 360×640 (size 480 → 480×853, 180 → 180×320), x right, y down; it is blown up 4× with no smoothing to 1440×2560. fps 24 (12, 15, 24 or 30).
+Painter p (coords are floats, c is a color number from hex("#rrggbb") or a ramp like PAL.fire.map(hex)[i], a is alpha 0..1):
+p.px(x,y,c) p.dot(x,y,c,a) p.blend(x,y,c,a) p.disc(x,y,r,c,a) p.line(x0,y0,x1,y1,c,a) p.polyline([[x,y],...],c,a) p.beam(x0,y0,x1,y1,w,c,a)
+p.circle(x,y,r,c,a) p.ellipse(x,y,rx,ry,c,a) p.ring(x,y,r,w,c,a) p.arc(x,y,r,w,a0,a1,c,a) p.rect(x,y,w,h,c,a) p.poly([[x,y],...],c,a) p.tri(x0,y0,x1,y1,x2,y2,c,a)
+p.glow(x,y,r,c,k) p.glowLine(x0,y0,x1,y1,r,c,k) p.glowRing(x,y,R,r,c,k) p.light(x,y,c,k)   (additive light; k 0.2-0.6)
+p.sprite(["..aa..",".abba."], {a: c1, b: c2}, x, y, {scale}) p.text("WORD", x, y, c, {font: "big"|"mini", scale: 2-4, align: "center", outline: c, shadow: c})
+Ramps (dark to bright, hex strings): PAL.fire ember lava smoke dust ice water electric volt poison holy heal arcane shadow blood earth stone gold leaf wood metal bone neon cyber matrix candy night.
+Library effects (fx): play at x,y (their origin: ground effects stand on y, directional ones face right; "flip" faces left), from "at" seconds into the scene. One-shots play to their end; loops stop at the scene's end or at "until". Use their real size (WxH below) to place them. Only ids from this list:
+${PIXELFX_CATALOG}
+Rules:
+- The object is built in front of the viewer, part by part, in its REAL order and place, each part looking like the real one (show, don't decorate). Shot 1 shows the payoff right away. Something new appears, moves or lights up in EVERY scene.
+- Pixel art quality bar (pixelfx's "The bar"): lines and light, not flat fills; hard color steps from a ramp (3-5 steps per material, lit top-left, darker bottom-right); white only for the hottest core; light on every spark; fast in, slow out (ease.outQuart/outBack); a 1-2 frame flash on impacts; a library effect on every burst, splash, spark, pickup or transition.
+- Subtitles cover the middle band (y 270 to 370): put the focal object above it (y 60-260) or below it (y 380-600), never text of yours inside it. Keep 12 px from the edges.
+- Deterministic: never Math.random or Date (use px.rng(seed) or px.noise). No imports, no I/O, no async, no globals: only px, lib and math. Every frame must draw in under 30 ms (no loops over all 230,400 pixels; p.shade only on small areas).
+- No characters from games, films or brands, no logos. Short words only in p.text (max 12 chars), the narration carries the rest.`;
 const lookOf = x => x === "3d" ? "3d" : "pixel";
 const KIT_SPEC = `"kit":{"titles":[{"title":"...","score":0-6,"why":"which of the 6 questions it passes"}],
  "youtube":{"title":"best title, under 70 chars","description":"2-4 short paragraphs + 'Rat Society: strange facts from a suspicious source.' + 3-5 hashtags starting with #Shorts","tags":"15 comma-separated search tags without #"},
@@ -182,8 +211,8 @@ const KIT_SPEC = `"kit":{"titles":[{"title":"...","score":0-6,"why":"which of th
  "facebook":{"caption":"hook + 2 sentences + a question to drive comments","hashtags":"3-5 hashtags"},
  "thumbnail":["3 options of 2-4 BIG words for the cover"]}`;
 // Render time guess before any video has finished: fixed seconds + seconds per second of video (Pixel on GitHub's
-// small CPUs at 12 fps; 3D in full HD at 30 fps on your Mac's GPU). Then the helper waits for GitHub's 5-min check or the Mac's 20 s one.
-const RENDER_GUESS = { pixel: { fixed: 150, perSec: 10 }, "3d": { fixed: 180, perSec: 120 } };
+// small CPUs, drawn with pixelfx; 3D at 1440p, 30 fps on your Mac's GPU). Then the helper waits for GitHub's 5-min check or the Mac's 20 s one.
+const RENDER_GUESS = { pixel: { fixed: 120, perSec: 4 }, "3d": { fixed: 180, perSec: 120 } };
 const START_WAIT = { pixel: 4 * 60e3, "3d": 30e3 }, CLAUDE_PLAN_MS = 8 * 60e3;
 const STAGE_FIELD = { script: "scriptId", record: "shotList", edit: "editPlan", thumbnail: "thumbs", publish: "captions" };
 const CLAUDE_INTRO = `You are Alfred's video brain for the Rat Society channel (@ratsocietty). Use the rat-society-channel skill and CLAUDE.md if they are available. Don't use tools to change files: just answer.
@@ -203,15 +232,15 @@ function makePrompt(v) {
 ${v.scenes.map((x, i) => `${i + 1}. VOICE: ${x.say}\n   PICTURE: ${x.image}`).join("\n")}
 ` : `First write the script.\n${scriptPrompt(v)}\n`) + `
 Look of this video: ${LOOK_NOTE[look]}.
-${SCENE3D_GUIDE}
+${look === "pixel" ? PIXELFX_GUIDE : SCENE3D_GUIDE}
 ${fixNotes(v)}
 ${TITLE_GUIDE}
 
-Reply with ONE JSON object only, no text around it:
+Reply with ONE JSON object${look === "pixel" ? ", then the program in ONE ```js block after it" : " only"}, no other text:
 {${has ? "" : `"title":"best title","caption":"post caption with max 5 on-topic hashtags","scenes":[{"say":"narration","image":"what we SEE in this shot"}],`}
- "plan":{"palette":{...},"objects":[...],"shots":[one per scene, same order]},
+ ${look === "pixel" ? `"plan":{"kind":"pixelfx","notes":"one line: the look and the effects you used"},` : `"plan":{"palette":{...},"objects":[...],"shots":[one per scene, same order]},`}
  ${KIT_SPEC}}
-Give 6 kit titles, sorted best first. Never invent facts that aren't in the script.`;
+${look === "pixel" ? "```js\nexport default function video(px, lib) { ... }\n```\n" : ""}Give 6 kit titles, sorted best first. Never invent facts that aren't in the script.`;
 }
 // "Fix with my notes": the creator watched the draft and wrote what to change at which second. Claude keeps the
 // previous plan and changes only the shots the notes are about; the words stay, so the same voice takes are reused.
@@ -222,8 +251,11 @@ function fixNotes(v) {
   return `
 THIS IS A FIX of version ${v.version || 1}. The creator watched it and noted:
 ${open.map(n => `- at ${t(n.at)}${n.scene ? ` (scene ${n.scene})` : ""}: ${n.text}`).join("\n")}
-Previous plan (keep everything the notes don't mention exactly as it is, change only what they ask):
-${JSON.stringify(v.plan).slice(0, 14000)}
+${v.plan.kind === "pixelfx" ? `Previous program (keep everything the notes don't mention exactly as it is, change only what they ask, and send the WHOLE program again):
+\`\`\`js
+${String(v.plan.program || "").slice(0, PROGRAM_MAX)}
+\`\`\`` : `Previous plan (keep everything the notes don't mention exactly as it is, change only what they ask):
+${JSON.stringify(v.plan).slice(0, 14000)}`}
 `;
 }
 function kitPrompt(v) {
@@ -245,6 +277,24 @@ function parseJSON(text) {
     const i = s.indexOf(o), j = s.lastIndexOf(c);
     if (i >= 0 && j > i) { try { return JSON.parse(s.slice(i, j + 1)); } catch {} }
   }
+  return null;
+}
+
+// A Pixel answer: the JSON, then the program in a ```js block. Takes the program out first (its braces would confuse
+// parseJSON) and checks it looks like a pixelfx video program.
+const PROGRAM_MAX = 60000;
+export function splitProgram(text) {
+  const s = String(text || "");
+  const blocks = [...s.matchAll(/```(?:js|javascript|mjs)\s*\n([\s\S]*?)```/g)];
+  const hit = blocks.reverse().find(b => /export\s+default/.test(b[1]));
+  if (!hit) return { rest: s, program: null };
+  return { rest: s.slice(0, hit.index) + s.slice(hit.index + hit[0].length), program: hit[1].trim() };
+}
+export function checkProgram(code) {
+  if (!code) return "the answer has no pixelfx program (a ```js block with export default function video)";
+  if (code.length > PROGRAM_MAX) return `the pixelfx program is too long (${code.length} characters, max ${PROGRAM_MAX})`;
+  if (!/export\s+default/.test(code)) return "the pixelfx program has no export default";
+  if (/^\s*import\s|\bimport\s*\(|\brequire\s*\(|\bprocess\.|\bMath\.random\b|\bfetch\s*\(/m.test(code)) return "the pixelfx program uses imports, process, fetch or Math.random (not allowed)";
   return null;
 }
 
@@ -322,7 +372,7 @@ export class Store extends DurableObject {
     }
   }
   // Checks Claude's answer and puts it where it belongs; returns an error message when it's unusable
-  async finishTask(t, j, raw) {
+  async finishTask(t, j, raw, program = null) {
     if (t.kind === "notebook") {
       const text = String(raw || "").trim();
       if (text.length < 20) return "the notebook came back empty";
@@ -355,7 +405,11 @@ export class Store extends DurableObject {
           Object.assign(v, { scenes: list, title: v.title || String(j.title || v.topic).slice(0, 200), caption: v.caption || String(j.caption || "").slice(0, 2200) });
         }
         const plan = j.plan;
-        if (v.mode !== "voice") {
+        if (v.mode !== "voice" && lookOf(v.look) === "pixel") {
+          const err = checkProgram(program);
+          if (err) return err;
+          v.plan = { kind: "pixelfx", program, notes: String(plan?.notes || "").slice(0, 300) };
+        } else if (v.mode !== "voice") {
           if (!plan || !Array.isArray(plan.objects) || !plan.objects.length || !Array.isArray(plan.shots)) return "the shot plan came back empty";
           plan.shots = v.scenes.map((_, i) => plan.shots[i] || {});
           v.plan = plan;
@@ -646,7 +700,7 @@ Answer ONLY with a JSON array: [{"title": "...", "hook": "first 3 seconds", "why
       // ───────── AI videos: you order, the cloud runner (GitHub Actions) makes them ─────────
       if (p === "/videos" && m === "GET") {
         const ids = await this.get("videos", []), all = await this.ctx.storage.get(ids.map(id => "video:" + id));
-        const list = ids.map(id => all.get("video:" + id)).filter(Boolean).map(({ plan, ...v }) => v);
+        const list = ids.map(id => all.get("video:" + id)).filter(Boolean).map(({ plan, ...v }) => plan?.kind ? { ...v, planKind: plan.kind } : v);
         await this.etas(list);
         return json({ videos: list });
       }
@@ -847,14 +901,17 @@ ${TITLE_GUIDE}`, { seconds: b.seconds });
         if (++t.tries > 3) { await this.failTask(t, "Claude didn't finish after 3 tries"); return json({ task: null }); }
         Object.assign(t, { status: "working", claimedAt: Date.now() }); await this.put("brain:" + t.id, t);
         if (t.videoId && t.kind === "make") await this.patchVideo(t.videoId, { step: "Claude is planning the shots on your Mac", pct: 4 });
-        return json({ task: { id: t.id, kind: t.kind, prompt: t.prompt, hard: !!t.hard } });
+        let pixel = null;
+        if (t.kind === "make" && t.videoId) { const v = await this.get("video:" + t.videoId, null); if (v && v.mode !== "voice" && lookOf(v.look) === "pixel") pixel = { pixel: true, scenes: (v.scenes || []).length || undefined }; }
+        return json({ task: { id: t.id, kind: t.kind, prompt: t.prompt, hard: !!t.hard, ...pixel } });
       }
       mm = p.match(/^\/brain\/([\w-]+)\/(done|fail)$/);
       if (mm && m === "POST") {
         const t = await this.get("brain:" + mm[1], null);
         if (!t) return json({ error: "not found" }, 404);
         if (mm[2] === "fail") { await this.failTask(t, String(body.error || "failed").slice(0, 400)); return json({ ok: true }); }
-        const err = await this.finishTask(t, parseJSON(String(body.text || "")), String(body.text || ""));
+        const { rest, program } = t.kind === "make" ? splitProgram(body.text) : { rest: String(body.text || ""), program: null };
+        const err = await this.finishTask(t, parseJSON(rest), String(body.text || ""), program);
         if (err) {
           // A bad answer goes back in line (up to 3 tries in total)
           if (t.tries < 3) { Object.assign(t, { status: "queued", claimedAt: 0, note: err }); await this.put("brain:" + t.id, t); }

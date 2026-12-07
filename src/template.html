@@ -2092,8 +2092,8 @@
               <select id="av-tone" aria-label="Tone"><option>Curious and surprising</option><option>Funny</option><option>Dark mystery</option><option>Calm and clear</option><option>Hype, fast</option><option>Scary story</option></select>
             </div>
             <div class="avseg" id="av-look" role="radiogroup" aria-label="Look">
-              <button class="avopt on" data-v="pixel" role="radio"><b>👾 Pixel Pro</b><span>On your Mac, the cloud as backup</span></button>
-              <button class="avopt" data-v="3d" role="radio"><b>🧊 3D Pro · Blender</b><span>Rendered on your Mac's GPU</span></button>
+              <button class="avopt on" data-v="pixel" role="radio"><b>👾 Pixel Pro · pixelfx</b><span>Real pixel art and 244 effects, 1440p</span></button>
+              <button class="avopt" data-v="3d" role="radio"><b>🧊 3D Pro · Blender</b><span>Rendered on your Mac's GPU, 1440p</span></button>
             </div>
             <textarea id="av-notes" rows="2" placeholder="Notes for the script (optional): facts to include, who it's for, ending…" aria-label="Notes"></textarea>
             <div class="row"><button class="btn grow-0" id="av-own">I'll write it myself</button><div class="note">Step 1 of 3: Claude writes a script on your Mac that you can edit before anything is made.</div><button class="btn primary" id="av-write">✨ Write script</button></div>
@@ -3816,7 +3816,7 @@ function drawHubHead() {
   const r3d = list.find(v => v.look === "3d" && v.status === "working");
   const who = el("div"), pill = el("span", "vh-gpu " + (on ? (gpu.busy || r3d ? "busy" : "on") : "off"),
     on ? (r3d ? `● GPU · RENDERING ${Math.round(r3d.pct || 0)} %` : gpu.busy ? "● GPU · BUSY" : "● GPU · ONLINE") : "○ GPU · OFFLINE");
-  who.append(el("strong", null, `${aiNameText()}'s studio`), el("div", "note", "Claude Opus 5.5 (high) writes every step on your Mac and Fable 5.2 (high) builds the shot plans; 🧊 3D and 👾 Pixel render on your Mac (3D first), with the cloud as Pixel's backup when the Mac is off."));
+  who.append(el("strong", null, `${aiNameText()}'s studio`), el("div", "note", "Claude Opus 5.5 (high) writes every step on your Mac and Fable 5.2 (high) builds the shot plans (👾 Pixel: a pixelfx program; 🧊 3D: a Blender scene); both render on your Mac (3D first), with the cloud as Pixel's backup when the Mac is off."));
   const tk = AV.takes;
   if (tk?.reused) who.append(el("div", "note vh-saved", `🎙 ${tk.reused} voice take${tk.reused > 1 ? "s" : ""} reused instead of paying ElevenLabs again${tk.reusedChars ? ` (~${compact(tk.reusedChars)} characters of credits saved)` : ""}`));
   const ps = predictionSummary(list.flatMap(v => v.status === "done" ? predChecks(v) : []));
@@ -4207,8 +4207,8 @@ function avStep(n) {
   if (n === 2) drawScenes();
   if (n === 3) avSummary();
 }
-// Longest video each look can make: Pixel Pro renders small frames in the cloud (90 min per run), 3D Pro renders
-// full-HD frames on your Mac, which takes hours past 3 minutes
+// Longest video each look can make: Pixel Pro draws small pixelfx frames (fast, even in the cloud), 3D Pro renders
+// 1440p frames on your Mac, which takes hours past 3 minutes
 const AV_MAX = { pixel: 600, "3d": 180 };
 function avSec(v) {
   const max = AV_MAX[AVD.look] || 600; v = Math.max(10, Math.min(max, +v || 45));

@@ -17,6 +17,7 @@ import { tmpdir, hostname, homedir } from "node:os";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { studioToken, readStudio } from "./lib.mjs";
+import { makePixelVideo, testPixelProgram, programOf } from "./pixel/make.mjs";
 import { takeHash, splitByWords, parseFreezes, parseSilences, qaChecks, sceneStarts, framesKey, framesToRedo, captionGroups, toSrt } from "./render-lib.mjs";
 
 const pw = process.env.DASHBOARD_PASSWORD;
@@ -264,7 +265,15 @@ function cleanFrames() {
   if (!FRAMES_DIR || !existsSync(FRAMES_DIR)) return;
   for (const n of readdirSync(FRAMES_DIR)) { const f = path.join(FRAMES_DIR, n); try { if (Date.now() - statSync(f).mtimeMs > 3 * 864e5) rmSync(f, { recursive: true, force: true }); } catch {} }
 }
+async function pixelVideo(job, script, dir, step) {
+  await step("Drawing with pixelfx", 18);
+  const durations = script.scenes.map(s => s.dur);
+  const video = await makePixelVideo({ program: job.plan.program, durations, dir, width: W, height: H, fps: FPS,
+    progress: (n, total, eta) => step(`Drawing frame ${n} of ${total}`, 18 + Math.round(70 * n / total), eta == null ? undefined : Math.round(eta + postSeconds(script))) });
+  return { video };
+}
 async function visuals(job, script, dir, step) {
+  if (job.plan?.kind === "pixelfx") return pixelVideo(job, script, dir, step);
   const pixel = job.look !== "3d";
   await step("Planning the shots", 17);
   // Claude already planned the shots on the Mac (job.plan); older orders fall back to the studio's planner
@@ -322,9 +331,10 @@ if (process.argv.includes("--order")) {
 // --check: only say whether anything is waiting (so the workflow installs ffmpeg only when needed)
 if (process.argv.includes("--check")) {
   const { videos } = await api("/videos");
-  const waiting = videos.filter(v => v.look !== "3d").filter(v => v.status === "queued" || (v.status === "working" && Date.now() - (v.claimedAt || 0) > 40 * 60e3)).length;
+  const list = videos.filter(v => v.look !== "3d").filter(v => v.status === "queued" || (v.status === "working" && Date.now() - (v.claimedAt || 0) > 40 * 60e3));
+  const waiting = list.length, blender = list.some(v => v.planKind !== "pixelfx" && v.mode !== "voice") ? 1 : 0;   // pixelfx videos need only Node and ffmpeg
   console.log(waiting ? `${waiting} video(s) waiting.` : "No videos waiting.");
-  if (process.env.GITHUB_OUTPUT) (await import("node:fs")).appendFileSync(process.env.GITHUB_OUTPUT, `waiting=${waiting}\n`);
+  if (process.env.GITHUB_OUTPUT) (await import("node:fs")).appendFileSync(process.env.GITHUB_OUTPUT, `waiting=${waiting}\nblender=${blender}\n`);
   process.exit(0);
 }
 
@@ -368,7 +378,20 @@ async function brainTurn() {
   if (!task) return false;
   console.log(`Claude task ${task.id} (${task.kind}) on ${task.hard ? HARD_MODEL + " (falls back to " + MODEL + ")" : MODEL}, ${EFFORT} effort`);
   try {
-    const text = await claudeCode(task.prompt, { hard: !!task.hard });
+    let text = await claudeCode(task.prompt, { hard: !!task.hard });
+    // Pixel: run Claude's pixelfx program once here before handing it in; if it crashes, Claude gets the error and fixes it
+    if (task.pixel) {
+      for (let round = 1; round <= 2; round++) {
+        const dir = mkdtempSync(path.join(tmpdir(), "pixeltest-"));
+        let problem;
+        try { problem = programOf(text) ? await testPixelProgram({ program: programOf(text), scenes: task.scenes, dir }) : "there was no ```js block with the program"; }
+        finally { rmSync(dir, { recursive: true, force: true }); }
+        if (!problem) { console.log(`  the pixelfx program runs clean`); break; }
+        console.log(`  the pixelfx program has a problem (${problem.slice(0, 160)}): ${round < 2 ? "asking Claude to fix it" : "handing it in anyway"}`);
+        if (round === 2) break;
+        text = await claudeCode(`${task.prompt}\n\nYOUR PREVIOUS ANSWER:\n${text.slice(0, 70000)}\n\nWhen it was run, ${problem}.\nFix that and send the WHOLE answer again (the JSON, then the whole program in one \`\`\`js block).`, { hard: !!task.hard });
+      }
+    }
     const r = await api(`/brain/${task.id}/done`, { method: "POST", body: { text } });
     console.log(r.ok ? `Claude task ${task.id} done` : `Claude task ${task.id}: ${r.error} (trying again)`);
   } catch (e) {

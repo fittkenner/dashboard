@@ -97,15 +97,21 @@ order of `AI_MODELS` in `worker/wrangler.toml`.
 
 ## Video Hub
 
-The **Video Hub** makes animated Shorts (👾 Pixel or 🧊 3D) from a script. Claude Code on your Mac writes the scripts and
-plans the shots; Blender draws them; Mark (ElevenLabs) or your own recording is the voice.
+The **Video Hub** makes animated Shorts (👾 Pixel or 🧊 3D) at **1440×2560** from a script. Claude Code on your Mac writes the scripts and
+plans the shots; Mark (ElevenLabs) or your own recording is the voice.
+
+- **👾 Pixel** is made with [pixelfx](https://github.com/patch-gg/pixelfx) (MIT, in `vendor/pixelfx`): Claude writes a small program that
+  draws every frame on a 360×640 canvas with pixelfx and its 244 effects (fire, explosions, water, sparks, pickups...). `scripts/pixel/run.mjs`
+  runs it in a sandbox (Node's permission model: it can't write files or start programs, and it gets no secrets), and ffmpeg blows it up 4×
+  without smoothing, so every pixel stays a sharp square. Before handing it in, the Mac runs the program once; if it crashes, Claude gets the error and fixes it.
+- **🧊 3D** is a Blender scene Claude plans from simple shapes, rendered on your Mac's GPU.
 
 **Two lanes**
 
 | | Renders | When |
 |---|---|---|
 | Your Mac (`node scripts/render.mjs --gpu`) | 3D first, then Pixel | while the helper runs: the Mac awake, plugged in, online. Without it, Claude's planning and every 3D video wait |
-| The cloud (the *Make AI videos* workflow on GitHub) | Pixel only | backup when the Mac is off; GitHub may start it hours late |
+| The cloud (the *Make AI videos* workflow on GitHub) | Pixel only (needs no Blender) | backup when the Mac is off; GitHub may start it hours late |
 
 Each order shows its state: *Waiting for your Mac*, *Claude planning*, *Ready to render*, *Voice*, the lane and its %, or *Error*.
 
