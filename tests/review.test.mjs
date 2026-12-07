@@ -120,3 +120,27 @@ test("videos made before the frame strip get one later: listed until the Mac sen
   assert.deepEqual(v.strip, { parts: 1, every: 0.5, cols: 10, total: 12, w: 72, h: 128 });
   assert.deepEqual((await s.call("/strips/missing")).body.videos, []);
 });
+test("old voices: offered once per video, kept only when Whisper hears the scene's words, never counted as paid", async () => {
+  let heard = "a soda can is a tiny pressure tank";
+  const s = await loadStore({ AI: { run: async () => ({ text: heard }) } });
+  await s.storage.put("videos", ["o1", "o2", "o3"]);
+  const old = { status: "done", parts: 1, mode: "video+voice", voiceUsed: "ElevenLabs Mark", done: 5, scenes: [{ say: "A soda can is a tiny pressure tank." }, { say: "Open it." }] };
+  s.mem.set("video:o1", { id: "o1", ...old });
+  s.mem.set("video:o2", { id: "o2", ...old, music: true });                                   // music under the voice: can't be cut out
+  s.mem.set("video:o3", { id: "o3", ...old, voiceUsed: "Your recording" });
+  const list = (await s.call("/takes/old")).body.videos;
+  assert.deepEqual(list.map(v => [v.id, v.says.length, v.starts]), [["o1", 2, null]]);
+  const { createHash } = await import("node:crypto");
+  const h = t => createHash("sha256").update(`mark:WTUK291rZZ9CLPCiFTfh|${t}`).digest("hex");
+  assert.deepEqual((await s.call("/takes/have", "POST", { hashes: [h("A soda can is a tiny pressure tank."), "x"] })).body.missing, [h("A soda can is a tiny pressure tank.")]);
+  const mp3 = new Uint8Array(4000).fill(7);
+  assert.equal((await s.call(`/takes/${h("Open it.")}/old?video=o1&scene=0`, "PUT", null, mp3)).status, 400);    // not this scene's words
+  heard = "open the window";
+  assert.equal((await s.call(`/takes/${h("A soda can is a tiny pressure tank.")}/old?video=o1&scene=0`, "PUT", null, mp3)).body.saved, false);
+  heard = "A soda can is a tiny pressure tank.";
+  assert.equal((await s.call(`/takes/${h("A soda can is a tiny pressure tank.")}/old?video=o1&scene=0`, "PUT", null, mp3)).body.saved, true);
+  assert.ok(s.mem.get("take:" + h("A soda can is a tiny pressure tank.")));
+  assert.equal((await s.call("/takes")).body.stats.made, 0);
+  await s.call("/videos/o1/takes", "POST", { saved: 1 });
+  assert.deepEqual((await s.call("/takes/old")).body.videos, []);
+});

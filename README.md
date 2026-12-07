@@ -118,6 +118,10 @@ plans the shots; Mark (ElevenLabs) or your own recording is the voice.
 Each order shows its state: *Waiting for your Mac*, *Claude planning*, *Ready to render*, *Voice*, the lane and its %, or *Error*.
 
 - **Voice takes are reused**: the same sentence with the same voice is never paid to ElevenLabs twice (kept in the Studio and on the Mac).
+- **Old voices are kept too**: while idle, the Mac cuts the Mark voice of older videos into their sentences (at the scene
+  starts, or at the pauses that best fit each sentence's length). Each piece is heard by Whisper on Cloudflare and kept
+  only if it says that sentence, so redoing those lines costs no credits. For a video whose voice isn't in its MP4
+  (made before takes, or with music), its card → **More** → **🎙 Upload this video's voice (MP3)**.
 - **🎙 Use my recording** (WAV/MP3): the video is made with it instead of ElevenLabs; rendering works with no ElevenLabs key at all.
 - **Review script** (step 2, like Atomic Studio): numbered sentences you tap to change, delete or leave a note for Claude;
   Alfred rates the hook and the first sentence (with a better one to use), the channel rules are checked (hook over 4 s,

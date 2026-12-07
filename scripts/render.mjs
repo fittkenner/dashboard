@@ -18,7 +18,7 @@ import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { studioToken, readStudio } from "./lib.mjs";
 import { makePixelVideo, testPixelProgram, programOf } from "./pixel/make.mjs";
-import { takeHash, splitByWords, parseFreezes, parseSilences, qaChecks, sceneStarts, framesKey, framesToRedo, captionGroups, toSrt } from "./render-lib.mjs";
+import { takeHash, splitByWords, parseFreezes, parseSilences, qaChecks, sceneStarts, sceneCuts, framesKey, framesToRedo, captionGroups, toSrt } from "./render-lib.mjs";
 
 const pw = process.env.DASHBOARD_PASSWORD;
 const BASE = (process.env.STUDIO_URL || readStudio()?.url || "").replace(/\/$/, "");
@@ -432,6 +432,54 @@ async function backfillStrips() {
     } finally { rmSync(dir, { recursive: true, force: true }); }
   }
 }
+// The voices of videos made before takes were kept: each scene's voice is cut out of the old video and sent to Studio,
+// which keeps it only if Whisper hears that scene's exact words. Then making those sentences again costs no credits.
+let takesCheck = 0;
+async function backfillTakes() {
+  if (Date.now() - takesCheck < 10 * 60e3) return;
+  takesCheck = Date.now();
+  let list = [];
+  try { ({ videos: list } = await api("/takes/old")); } catch { return; }   // an older Studio without this route
+  for (const v of list || []) {
+    const dir = mkdtempSync(path.join(tmpdir(), "takes-"));
+    try {
+      const hashes = v.says.map(t => t ? takeHash(XI_VOICE, t) : null);
+      const { missing } = await api("/takes/have", { method: "POST", body: { hashes: hashes.filter(Boolean) } });
+      let saved = 0;
+      if (missing.length) {
+        const file = path.join(dir, "video.mp4");
+        writeFileSync(file, await api(v.audio ? `/videos/${v.id}/oldvoice` : `/videos/${v.id}/file`));   // the mp3 you gave, or the video itself
+        const total = duration(file), n = v.says.length;
+        let edges;
+        if (v.starts) edges = [...v.starts, total];
+        else {
+          const log = spawnSync("ffmpeg", ["-hide_banner", "-nostats", "-i", file, "-map", "0:a", "-af", "silencedetect=n=-40dB:d=0.15", "-f", "null", "-"], { encoding: "utf8", maxBuffer: 64 << 20 }).stderr || "";
+          const gaps = parseSilences(log).map(g => [g.at, g.dur == null ? total : g.at + g.dur]);
+          const end = gaps.length && gaps.at(-1)[1] >= total - 0.05 ? gaps.at(-1)[0] + 0.1 : total;   // where the voice really ends
+          const cuts = sceneCuts(v.says, gaps, end);
+          if (!cuts) throw new Error("couldn't find where each scene starts");
+          edges = [0, ...cuts, total];
+        }
+        for (let i = 0; i < n; i++) {
+          if (!hashes[i] || !missing.includes(hashes[i])) continue;
+          const take = path.join(dir, `t${i}.mp3`);
+          run("ffmpeg", ["-y", "-ss", edges[i].toFixed(3), "-t", Math.max(0.3, edges[i + 1] - edges[i]).toFixed(3), "-i", file, "-vn",
+            "-af", "areverse,silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.12,areverse", "-ac", "1", "-ar", "44100", "-c:a", "libmp3lame", "-b:a", "128k", take]);
+          const r = await api(`/takes/${hashes[i]}/old?video=${encodeURIComponent(v.id)}&scene=${i}`, { method: "PUT", raw: readFileSync(take) }).catch(() => null);
+          if (r?.saved) {
+            saved++;
+            if (TAKES_DIR && !existsSync(path.join(TAKES_DIR, hashes[i] + ".mp3"))) { try { mkdirSync(TAKES_DIR, { recursive: true }); writeFileSync(path.join(TAKES_DIR, hashes[i] + ".mp3"), readFileSync(take)); } catch {} }
+          }
+        }
+      }
+      await api(`/videos/${v.id}/takes`, { method: "POST", body: { saved } });
+      console.log(`  ${v.id}: ${saved} old voice take${saved === 1 ? "" : "s"} kept (${missing.length} were missing)`);
+    } catch (e) {
+      console.log(`  ${v.id}: old voice takes not kept (${String(e.message).slice(0, 120)})`);
+      await api(`/videos/${v.id}/takes`, { method: "POST", body: { failed: true } }).catch(() => {});
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  }
+}
 // When the helper's own code changes on GitHub, it restarts while idle (launchd starts it again and run.sh pulls the new code)
 let codeCheck = Date.now();
 function helperOutdated() {
@@ -467,7 +515,7 @@ for (let i = 0; GPU || i < MAX_JOBS; i++) {
   if (GPU && await brainTurn()) { i--; continue; }
   try { ({ job } = await api("/jobs/next", { method: "POST", body: GPU ? { look: "3d", any: true, device: hostname() } : {} })); }
   catch (e) { if (!GPU) throw e; console.log(`Studio unreachable (${String(e.message).slice(0, 80)}), retrying…`); }
-  if (!job) { if (GPU) { await backfillStrips(); if (helperOutdated()) { console.log("New helper code on GitHub: restarting to load it."); process.exit(0); } await new Promise(r => setTimeout(r, 20000)); continue; } break; }
+  if (!job) { if (GPU) { await backfillStrips(); await backfillTakes(); if (helperOutdated()) { console.log("New helper code on GitHub: restarting to load it."); process.exit(0); } await new Promise(r => setTimeout(r, 20000)); continue; } break; }
   console.log(`Order ${job.id}`);
   try { await make(job); made++; }
   catch (e) {

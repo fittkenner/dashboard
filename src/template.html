@@ -3934,6 +3934,30 @@ function narrationRow(v) {
   row.append(note, err);
   return row;
 }
+// The Mark mp3 of an old video: uploaded to Studio, then your Mac cuts it into one take per sentence (Whisper checks
+// each one says that sentence), so making those sentences again never pays ElevenLabs
+function oldVoiceRow(v) {
+  if (!(v.scenes || []).some(x => x.say) || v.fileType === "mp3" && v.voiceUsed === "ElevenLabs Mark" && v.takesSaved) return null;
+  const row = el("div", "row vh-narr"), note = el("span", "note"), err = el("div", "err");
+  const ts = v.takesSaved;
+  if (ts && ts.n) { note.textContent = `🎙 ${ts.n} of ${ts.of || ts.n} voice lines kept: making them again costs no credits`; row.append(note); return row; }
+  if (v.oldVoice?.parts) { note.textContent = "🎙 Old voice uploaded: your Mac cuts it into one take per sentence when it's free (a few minutes)"; row.append(note); return row; }
+  const pick = el("button", "btn grow-0", ts ? "🎙 Try another MP3 of this voice" : "🎙 Upload this video's voice (MP3)");
+  pick.title = "The Mark mp3 of this video: each sentence is kept, so making it again (or reusing a sentence) costs no ElevenLabs credits";
+  const input = Object.assign(el("input"), { type: "file", accept: "audio/*,.mp3,.wav,.m4a" }); input.hidden = true;
+  pick.addEventListener("click", () => input.click());
+  input.addEventListener("change", () => busy(pick, err, async () => {
+    const f = input.files?.[0]; if (!f) return;
+    if (f.size > 60 * 1048576) throw new Error("That file is over 60 MB");
+    const CH = 1.5 * 1048576, parts = Math.ceil(f.size / CH);
+    for (let i = 0; i < parts; i++) { note.textContent = `Uploading ${Math.round(100 * i / parts)} %…`; await putRaw(`/videos/${v.id}/oldvoice/${i}`, await f.slice(i * CH, (i + 1) * CH).arrayBuffer()); }
+    await api(`/videos/${v.id}/oldvoice`, "POST", { parts, name: f.name, size: f.size });
+    note.textContent = ""; await loadVideos();
+  }));
+  if (ts && !ts.n) note.textContent = "🎙 Its voice didn't match the script, so nothing was kept";
+  row.append(pick, input, note, err);
+  return row;
+}
 // One clear state per order: waiting for the Mac, Claude planning, ready to render, the voice, drawing, error
 function vhState(v, macOn, pct) {
   if (v.status === "failed") return "Error";
@@ -4098,6 +4122,7 @@ function videoCard(v) {
     row2.prepend(pred);
     info.append(row, pkgErr, row2, pbox);
     const nr = narrationRow(v); if (nr) row2.after(nr), nr.hidden = true, more.addEventListener("click", () => { nr.hidden = row2.hidden; });
+    const ov = oldVoiceRow(v); if (ov) (nr || row2).after(ov), ov.hidden = !v.oldVoice?.parts && !v.takesSaved?.n, more.addEventListener("click", () => { if (!v.oldVoice?.parts && !v.takesSaved?.n) ov.hidden = row2.hidden; });
   } else if (v.status === "failed") {
     info.append(el("div", "err", "Didn't work: " + (v.error || "unknown error")));
     const row = el("div", "row"), again = el("button", "btn grow-0", "Try again"), del = el("button", "btn danger grow-0", "Delete");

@@ -355,11 +355,11 @@ export class Store extends DurableObject {
     }
   }
   // Voice takes: up to 800 kept (the oldest go first), with a count of what reusing them saved
-  async saveTake(hash, buf, chars) {
+  async saveTake(hash, buf, chars, count = true) {
     await this.ctx.storage.put("take:" + hash, buf);
     const list = (await this.get("takes", [])).filter(x => x !== hash); list.push(hash);
     if (list.length > 800) await this.ctx.storage.delete(list.splice(0, list.length - 800).map(x => "take:" + x));
-    await this.put("takes", list); await this.countTake("made", chars);
+    await this.put("takes", list); if (count) await this.countTake("made", chars);
   }
   async countTake(kind, chars) {
     const st = await this.get("takes:stats", { reused: 0, reusedChars: 0, made: 0, madeChars: 0 });
@@ -497,6 +497,7 @@ Add at the end 3 title options and a thumbnail idea.`,
     for (let i = 0; i < (v.thumbParts || 0); i++) keys.push(`vbin:${v.id}:thumb:${i}`);
     for (let i = 0; i < (v.strip?.parts || 0); i++) keys.push(`vbin:${v.id}:strip:${i}`);
     for (let i = 0; i < (v.narration?.parts || 0); i++) keys.push(`vbin:${v.id}:narr:${i}`);
+    for (let i = 0; i < (v.oldVoice?.parts || 0); i++) keys.push(`vbin:${v.id}:oldv:${i}`);
     for (let i = 0; i < keys.length; i += 128) await this.ctx.storage.delete(keys.slice(i, i + 128));
   }
 
@@ -596,7 +597,7 @@ At most 40 bullets and about 4,000 characters. Reply with the notebook only, in 
 
   async fetch(req) {
     const url = new URL(req.url), p = url.pathname.replace(/\/+$/, ""), m = req.method;
-    const binary = /^\/jobs\/[\w-]+\/(file|thumb|strip)\/\d+$/.test(p) || /^\/takes\/[a-f0-9]{64}$/.test(p) || /^\/videos\/[\w-]+\/narration\/\d+$/.test(p);
+    const binary = /^\/jobs\/[\w-]+\/(file|thumb|strip)\/\d+$/.test(p) || /^\/takes\/[a-f0-9]{64}(\/old)?$/.test(p) || /^\/videos\/[\w-]+\/(narration|oldvoice)\/\d+$/.test(p);
     const body = !binary && (m === "POST" || m === "PUT") ? await req.json().catch(() => ({})) : {};
     try {
       // Chat (the conversation is shared between your devices)
@@ -812,10 +813,40 @@ Reply with ONE JSON object only, in English, the WHOLE script again:
           return json({ ok: true });
         }
       }
+      // ───────── Voices of videos made before takes were kept: the Mac cuts each scene's voice out of the old video and
+      // sends it here; it's kept only if Whisper hears the scene's exact words in it (a wrong cut is never reused) ─────────
+      if (p === "/takes/old" && m === "GET") {
+        const ids = await this.get("videos", []), all = await this.ctx.storage.get(ids.slice(-200).map(id => "video:" + id));
+        const videos = [...all.values()].filter(oldVoiceVideo).sort((a, b) => (b.done || 0) - (a.done || 0)).slice(0, 2)
+          .map(v => ({ id: v.id, says: v.scenes.map(x => x.say || ""), audio: !!v.oldVoice?.parts,
+            starts: !v.oldVoice?.parts && (v.sceneStarts || []).length === v.scenes.length ? v.sceneStarts : null }));
+        return json({ videos });
+      }
+      if (p === "/takes/have" && m === "POST") {
+        const hashes = (Array.isArray(body.hashes) ? body.hashes : []).filter(h => /^[a-f0-9]{64}$/.test(h)).slice(0, 100);
+        const have = await this.ctx.storage.get(hashes.map(h => "take:" + h));
+        return json({ missing: hashes.filter(h => !have.has("take:" + h)) });
+      }
+      mm = p.match(/^\/takes\/([a-f0-9]{64})\/old$/);
+      if (mm && m === "PUT") {
+        const v = await this.get("video:" + url.searchParams.get("video"), null), say = v?.scenes?.[+url.searchParams.get("scene")]?.say || "";
+        if (!v || !oldVoiceVideo(v) || !say) return json({ error: "no such scene" }, 404);
+        if (await takeHash(this.env.ELEVENLABS_VOICE_ID || "WTUK291rZZ9CLPCiFTfh", say) !== mm[1]) return json({ error: "that take isn't this scene's words" }, 400);
+        const buf = await req.arrayBuffer();
+        if (buf.byteLength < 2000 || buf.byteLength > 1.9 * 1024 * 1024) return json({ error: "take too big or empty" }, 413);
+        if (await this.ctx.storage.get("take:" + mm[1])) return json({ saved: false, kept: true });
+        let heard = "";
+        try { heard = String((await this.env.AI.run("@cf/openai/whisper", { audio: [...new Uint8Array(buf)] }))?.text || ""); }
+        catch (e) { return json({ error: "couldn't listen to it: " + String(e.message || e).slice(0, 120) }, 502); }
+        const score = wordsMatch(say, heard);
+        if (score < 0.8) return json({ saved: false, score: Math.round(score * 100) / 100 });
+        await this.saveTake(mm[1], buf, say.length, false);
+        return json({ saved: true, score: Math.round(score * 100) / 100 });
+      }
       if (p === "/takes" && m === "GET") return json({ stats: await this.get("takes:stats", { reused: 0, reusedChars: 0, made: 0, madeChars: 0 }), count: (await this.get("takes", [])).length });
       // ───────── Reviewing a draft: notes at a time ("at 0:04 this part hides the valve"), the quality findings,
       // the first 3 seconds approved for this version, and "fix with my notes" (Claude redoes the shots, the voice is reused)
-      mm = p.match(/^\/videos\/([\w-]+)\/(notes|qa|hook|fix|cover|predict|strip)(?:\/([\w-]+))?$/);
+      mm = p.match(/^\/videos\/([\w-]+)\/(notes|qa|hook|fix|cover|predict|strip|takes)(?:\/([\w-]+))?$/);
       if (mm && m !== "GET") {
         const key = "video:" + mm[1], v = await this.get(key, null);
         if (!v) return json({ error: "not found" }, 404);
@@ -839,6 +870,14 @@ Reply with ONE JSON object only, in English, the WHOLE script again:
         } else if (kind === "qa" && sub != null) {
           const x = (v.qa || [])[+sub]; if (!x) return json({ error: "no such finding" }, 404);
           x.ok = !!body.ok;
+        } else if (kind === "takes" && !sub && m === "POST") {
+          // The Mac went through this old video's voices: how many it kept (it isn't offered again), or a try that failed
+          if (body.failed) v.takesTried = (v.takesTried || 0) + 1;
+          else {
+            v.takesSaved = { n: Math.max(0, Math.round(+body.saved || 0)), of: v.scenes.filter(x => x.say).length, t: Date.now() };
+            // the mp3 you uploaded isn't needed any more: the takes are kept
+            if (v.oldVoice?.parts) { await this.ctx.storage.delete(Array.from({ length: v.oldVoice.parts }, (_, i) => `vbin:${v.id}:oldv:${i}`)); v.oldVoice = { ...v.oldVoice, parts: 0, used: Date.now() }; }
+          }
         } else if (kind === "strip" && !sub && m === "POST") {
           // The frame strip the Mac made later for a video that had none (or a try that didn't work: at most 2)
           if (body.failed || !(+body.parts > 0)) v.stripTried = (v.stripTried || 0) + 1;
@@ -867,6 +906,34 @@ Reply with ONE JSON object only, in English, the WHOLE script again:
           await this.planVideo(v);
         } else return json({ error: "not found" }, 404);
         v.updated = Date.now(); await this.put(key, v); return json({ video: v });
+      }
+      // ───────── The voice of an old video (the Mark mp3 you kept): your Mac cuts it into one take per scene ─────────
+      mm = p.match(/^\/videos\/([\w-]+)\/oldvoice(?:\/(\d+))?$/);
+      if (mm) {
+        const key = "video:" + mm[1], v = await this.get(key, null);
+        if (!v) return json({ error: "not found" }, 404);
+        const prefix = `vbin:${v.id}:oldv:`;
+        if (mm[2] != null && m === "PUT") {
+          if (+mm[2] > 40) return json({ error: "that audio is too long" }, 413);
+          const buf = await req.arrayBuffer();
+          if (buf.byteLength > 1.9 * 1024 * 1024) return json({ error: "chunk too big" }, 413);
+          await this.ctx.storage.put(prefix + mm[2], buf); return json({ ok: true });
+        }
+        if (mm[2] == null && m === "POST") {
+          const parts = Math.max(0, Math.min(41, +body.parts || 0));
+          if (!parts) return json({ error: "no audio" }, 400);
+          if (!(v.scenes || []).some(x => x.say)) return json({ error: "this video has no script to match the voice with" }, 400);
+          v.oldVoice = { parts, name: String(body.name || "voice").slice(0, 120), size: +body.size || 0, t: Date.now() };
+          delete v.takesSaved; delete v.takesTried;   // offered to the Mac again, with this audio
+          v.updated = Date.now(); await this.put(key, v); return json({ video: v });
+        }
+        if (mm[2] == null && m === "GET") {
+          const n = v.oldVoice?.parts; if (!n) return json({ error: "no audio" }, 404);
+          const self = this;
+          return new Response(new ReadableStream({ async start(c) { for (let i = 0; i < n; i++) { const b = await self.ctx.storage.get(prefix + i); if (b) c.enqueue(new Uint8Array(b)); } c.close(); } }),
+            { headers: { "content-type": "application/octet-stream" } });
+        }
+        return json({ error: "not found" }, 404);
       }
       // ───────── Your own recording for a video (WAV/MP3): the render uses it instead of ElevenLabs ─────────
       mm = p.match(/^\/videos\/([\w-]+)\/narration(?:\/(\d+))?$/);
@@ -1536,6 +1603,18 @@ Answer ONLY with JSON: {"score": 7, "why": "one or two sentences", "better": ["3
   }
 }
 // The same sentence in the same voice is the same take: its fingerprint is the voice and the exact words
+// A finished video whose voice is all Mark (no music under it, no recording of yours), with no takes kept yet
+// (or any finished video you gave its Mark mp3 to)
+const oldVoiceVideo = v => !!v && v.status === "done" && Array.isArray(v.scenes) && v.scenes.some(x => x.say) && !v.takesSaved && (v.takesTried || 0) < 2
+  && (v.oldVoice?.parts > 0 || (v.parts && v.mode !== "video" && !v.music && !v.narration?.parts && v.voiceUsed === "ElevenLabs Mark"));
+// How much of what Whisper heard is the scene's words (0..1); extra or missing words both lower it
+function wordsMatch(text, heard) {
+  const w = s => String(s).toLowerCase().replace(/[’']/g, "'").replace(/[^a-z0-9' ]+/g, " ").split(/\s+/).filter(Boolean);
+  const a = w(text), b = w(heard); if (!a.length || !b.length) return 0;
+  const bag = new Map(); for (const x of b) bag.set(x, (bag.get(x) || 0) + 1);
+  let hit = 0; for (const x of a) if (bag.get(x)) { hit++; bag.set(x, bag.get(x) - 1); }
+  return hit / Math.max(a.length, b.length);
+}
 async function takeHash(voice, text) {
   const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`mark:${voice}|${String(text).replace(/\s+/g, " ").trim()}`));
   return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, "0")).join("");

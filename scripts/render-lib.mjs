@@ -69,3 +69,34 @@ export function captionGroups(scenes) {
   return out;
 }
 export const toSrt = groups => groups.map((g, i) => `${i + 1}\n${srtTime(g.start)} --> ${srtTime(g.end)}\n${g.text}\n`).join("\n");
+
+// An old video's voice, cut back into one take per scene. The scenes were joined one after another, so each border is
+// in a silence: of the silences found, pick the ones that make every scene's length closest to its share of the words.
+// says: each scene's words; gaps: [[start, end]] silences in seconds; total: where the last scene's voice ends.
+// Returns the n-1 cut times, or null when no choice fits well (then nothing is cut: a wrong take is worse than none).
+export function sceneCuts(says, gaps, total) {
+  const n = says.length, words = says.map(s => (String(s).match(/\S+/g) || []).length);
+  if (n === 1) return [];
+  if (words.some(w => !w)) return null;
+  const W = words.reduce((a, b) => a + b, 0), exp = words.map(w => total * w / W);
+  const use = gaps.filter(([a, b]) => a > 0.2 && b < total - 0.2), cuts = use.map(([, b]) => Math.max(0, b - 0.04));
+  // a border holds the end of one take, a 0.15 s pad and the start of the next: short pauses (commas) are less likely
+  const short = use.map(([a, b]) => 0.3 * Math.max(0, 0.45 - (b - a)) / 0.45);
+  const G = cuts.length; if (G < n - 1) return null;
+  const err = (a, b, k) => { const r = (b - a - exp[k]) / exp[k]; return r * r; };
+  // f[k][j]: best cost with the k-th cut (1-based) at cut j
+  let f = cuts.map((c, j) => err(0, c, 0) + short[j]), from = [];
+  for (let k = 1; k < n - 1; k++) {
+    const g = new Array(G).fill(Infinity), back = new Array(G).fill(-1);
+    for (let j = k; j < G; j++) for (let i = k - 1; i < j; i++) { const c = f[i] + err(cuts[i], cuts[j], k) + short[j]; if (c < g[j]) { g[j] = c; back[j] = i; } }
+    from.push(back); f = g;
+  }
+  let best = -1, cost = Infinity;
+  for (let j = n - 2; j < G; j++) { const c = f[j] + err(cuts[j], total, n - 1); if (c < cost) { cost = c; best = j; } }
+  if (best < 0) return null;
+  const pick = [best]; for (let k = from.length - 1; k >= 0; k--) pick.unshift(from[k][pick[0]]);
+  const out = pick.map(j => cuts[j]), edges = [0, ...out, total];
+  // every scene within 55% of its share of the words, or it's not trusted
+  for (let k = 0; k < n; k++) if (Math.abs(edges[k + 1] - edges[k] - exp[k]) > exp[k] * 0.55) return null;
+  return out;
+}

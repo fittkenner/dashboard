@@ -47,3 +47,18 @@ test("a recording uploaded to a finished video makes it again, and goes away wit
   await s.call("/videos/v1", "DELETE");
   assert.ok(![...s.mem.keys()].some(k => k.startsWith("vbin:v1:narr")));
 });
+
+// ── Old videos' voices kept as takes ──
+import { sceneCuts } from "../scripts/render-lib.mjs";
+test("an old voice is cut where the scenes meet: the silences that fit each scene's share of the words", () => {
+  // three scenes of 6, 3 and 9 words (2.4 s, 1.2 s, 3.6 s); pauses inside scenes too (commas)
+  const says = ["one two three four five six", "seven eight nine", "a b c d e f g h i"];
+  const gaps = [[1.1, 1.3], [2.3, 2.6], [3.0, 3.1], [3.75, 4.05], [5.5, 5.7]];
+  assert.deepEqual(sceneCuts(says, gaps, 7.3).map(x => +x.toFixed(2)), [2.56, 4.01]);
+});
+test("no cut when the voice doesn't fit the words (a wrong take is worse than none)", () => {
+  assert.equal(sceneCuts(["one two three", "four five six"], [[0.5, 0.7]], 6), null);   // only a cut at 0.7 s for 3 s scenes
+  assert.equal(sceneCuts(["one", "two", "three"], [[1, 1.2]], 3), null);                // fewer silences than borders
+  assert.equal(sceneCuts(["one", ""], [[1, 1.2]], 3), null);                            // a silent scene: needs the exact starts
+  assert.deepEqual(sceneCuts(["just one scene"], [], 2), []);
+});
