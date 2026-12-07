@@ -3662,12 +3662,52 @@ function vhEta(v) {
   const starts = v.startsAt && v.startsAt - Date.now() > 90e3 ? `starts in ${leftText(v.startsAt)} · ` : "";
   return `${starts}ready in ${leftText(v.readyAt)}, around ${clockAt(v.readyAt)} (estimate)`;
 }
+// Your own recording (WAV/MP3/M4A): uploaded in pieces to Studio; the render uses it instead of ElevenLabs
+async function putRaw(path, buf) {
+  const r = await fetch(D.studio.url.replace(/\/$/, "") + path, { method: "PUT", cache: "no-store", headers: { authorization: "Bearer " + D.studio.token, "content-type": "application/octet-stream" }, body: buf });
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || "The Studio server answered " + r.status);
+}
+function narrationRow(v) {
+  const row = el("div", "row vh-narr"), note = el("span", "note"), err = el("div", "err");
+  if (v.mode === "video" || v.fileType === "mp3" && v.mode === "voice" && !v.scenes) return null;
+  const has = v.narration?.parts, again = ["done", "failed"].includes(v.status);
+  const pick = el("button", "btn grow-0", has ? "🎙 Change my recording" : again ? "🎙 Make it again with my recording" : "🎙 Use my recording");
+  pick.title = "Your own narration (WAV, MP3 or M4A) instead of ElevenLabs: no credits used";
+  const input = Object.assign(el("input"), { type: "file", accept: "audio/*,.wav,.mp3,.m4a" }); input.hidden = true;
+  pick.addEventListener("click", () => input.click());
+  input.addEventListener("change", () => busy(pick, err, async () => {
+    const f = input.files?.[0]; if (!f) return;
+    if (f.size > 90 * 1048576) throw new Error("That recording is over 90 MB: export it as MP3 first");
+    const CH = 1.5 * 1048576, parts = Math.ceil(f.size / CH);
+    for (let i = 0; i < parts; i++) { note.textContent = `Uploading ${Math.round(100 * i / parts)} %…`; await putRaw(`/videos/${v.id}/narration/${i}`, await f.slice(i * CH, (i + 1) * CH).arrayBuffer()); }
+    await api(`/videos/${v.id}/narration`, "POST", { parts, name: f.name, size: f.size, render: again });
+    note.textContent = ""; await loadVideos();
+  }));
+  row.append(pick, input);
+  if (has) {
+    const drop = el("button", "btn grow-0", "Use Mark again");
+    drop.addEventListener("click", () => busy(drop, err, async () => { await api(`/videos/${v.id}/narration`, "DELETE"); await loadVideos(); }));
+    note.textContent = `Your recording: ${v.narration.name}${again ? "" : " · used instead of ElevenLabs"}`;
+    row.append(drop);
+  }
+  row.append(note, err);
+  return row;
+}
+// One clear state per order: waiting for the Mac, Claude planning, ready to render, the voice, drawing, error
+function vhState(v, macOn, pct) {
+  if (v.status === "failed") return "Error";
+  if (v.status === "planning") return macOn ? "● Claude planning" : "Waiting for your Mac";
+  if (v.status === "queued") return v.look === "3d" && !macOn ? "Ready · waiting for your Mac" : "Ready to render";
+  const where = v.by ? (v.by === "mac" ? "Mac" : "Cloud") : v.look === "3d" ? "Mac" : "Cloud";
+  if (/^(Voice|Using your recording)/.test(v.step || "")) return `● Voice · ${pct} %`;
+  return `● ${where} ${pct} %`;
+}
 function vhRunCard(v) {
   const failed = v.status === "failed", planning = v.status === "planning", macOn = !!CORE?.gpu?.online;
   const it = el("div", "item vh-card " + (failed ? "you" : "work")), top = el("div", "item-top"), name = el("div", "vh-name");
   const pct = Math.round(v.pct || 0), look = v.look === "3d" ? "🧊 3D Pro" : "👾 Pixel Pro";
   name.append(el("strong", null, v.title || v.topic),
-    el("span", "vh-badge " + (failed ? "you" : "work"), failed ? "Your turn" : planning ? "● Claude" : v.status === "queued" ? `● ${v.look === "3d" ? "GPU" : "Cloud"} queued · 0 %` : `● ${v.look === "3d" ? "GPU" : "Cloud"} ${pct} %`));
+    el("span", "vh-badge " + (failed ? "you" : "work"), vhState(v, macOn, pct)));
   top.append(name, el("span", "note", `${look}${v.seconds ? " · " + (v.seconds >= 60 ? Math.round(v.seconds / 6) / 10 + " min" : v.seconds + " s") : ""}`));
   const now = planning ? 2 : 3, bar = el("div", "stages five");
   for (let i = 0; i < 5; i++) bar.append(el("span", i < now ? "done" : i === now ? "now" : ""));
@@ -3693,6 +3733,7 @@ function vhRunCard(v) {
     row.append(el("span", "vh-foot", "It updates by itself while you're here"));
   }
   it.append(row);
+  if (v.status !== "working") { const nr = narrationRow(v); if (nr) it.append(nr); }
   return it;
 }
 function drawHubHead() {
@@ -3701,6 +3742,8 @@ function drawHubHead() {
   const who = el("div"), pill = el("span", "vh-gpu " + (on ? (gpu.busy || r3d ? "busy" : "on") : "off"),
     on ? (r3d ? `● GPU · RENDERING ${Math.round(r3d.pct || 0)} %` : gpu.busy ? "● GPU · BUSY" : "● GPU · ONLINE") : "○ GPU · OFFLINE");
   who.append(el("strong", null, `${aiNameText()}'s studio`), el("div", "note", "Claude Opus 5.5 (high) writes every step on your Mac and Fable 5.2 (high) builds the shot plans; 🧊 3D and 👾 Pixel render on your Mac (3D first), with the cloud as Pixel's backup when the Mac is off."));
+  const tk = AV.takes;
+  if (tk?.reused) who.append(el("div", "note vh-saved", `🎙 ${tk.reused} voice take${tk.reused > 1 ? "s" : ""} reused instead of paying ElevenLabs again${tk.reusedChars ? ` (~${compact(tk.reusedChars)} characters of credits saved)` : ""}`));
   const ring = el("span", "vh-ring" + (r3d || gpu?.busy || list.some(v => v.status === "planning") || (HUB.projects || []).some(p => p.working) ? " live" : "")); ring.append(virusAvatar(40));
   $("av-head").replaceChildren(ring, who, pill);
   const mac = $("vh-mac"), test = el("button", "btn grow-0 vh-test", "Test");
@@ -3768,6 +3811,7 @@ async function blobOf(path) {
 }
 async function loadVideos() {
   try { AV.list = (await api("/videos")).videos; } catch (e) { $("av-err").textContent = e.message; AV.list = AV.list || []; }
+  if (!AV.takesAt || Date.now() - AV.takesAt > 5 * 60e3) { AV.takesAt = Date.now(); api("/takes").then(r => { AV.takes = r.stats; drawHubHead(); }).catch(() => {}); }
   drawVideos2();
   clearTimeout(AV.timer);
   if (AV.list.some(v => ["queued", "working", "planning"].includes(v.status))) AV.timer = setTimeout(() => { if (location.hash === "#hub") loadVideos(); }, 20000);
@@ -3797,6 +3841,7 @@ function videoCard(v) {
     more.addEventListener("click", () => { row2.hidden = !row2.hidden; more.setAttribute("aria-expanded", String(!row2.hidden)); more.textContent = row2.hidden ? "More ▾" : "Less ▴"; });
     row.append(play, dl, kitB, more); row2.append(thB, again, copyBtn(`${v.title}\n\n${v.caption || ""}`, "Copy caption"), copyBtn(v.script || "", "Copy script"), del);
     info.append(row, row2);
+    const nr = narrationRow(v); if (nr) row2.after(nr), nr.hidden = true, more.addEventListener("click", () => { nr.hidden = row2.hidden; });
   } else if (v.status === "failed") {
     info.append(el("div", "err", "Didn't work: " + (v.error || "unknown error")));
     const row = el("div", "row"), again = el("button", "btn grow-0", "Try again"), del = el("button", "btn danger grow-0", "Delete");

@@ -11,11 +11,13 @@
 //   5. uploads the mp4 + thumbnail back to Studio, where the dashboard plays it
 // The logs are public (public repo): they only ever show order IDs and steps, never the topic or the script.
 import { execFileSync, spawn } from "node:child_process";
-import { mkdtempSync, writeFileSync, readFileSync, rmSync, statSync, readdirSync, existsSync } from "node:fs";
+import { mkdtempSync, writeFileSync, readFileSync, rmSync, statSync, readdirSync, existsSync, mkdirSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { tmpdir, hostname, homedir } from "node:os";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { studioToken, readStudio } from "./lib.mjs";
+import { takeHash, splitByWords } from "./render-lib.mjs";
 
 const pw = process.env.DASHBOARD_PASSWORD;
 const BASE = (process.env.STUDIO_URL || readStudio()?.url || "").replace(/\/$/, "");
@@ -89,18 +91,33 @@ async function elevenlabsWith(text, XI_MODEL) {
   if (!r.ok) { const t = await r.text().catch(() => ""); throw new Error(`ElevenLabs ${r.status} ${(t.match(/"(?:message|status)"\s*:\s*"([^"]{0,140})/) || [])[1] || ""}`); }
   return Buffer.from(await r.arrayBuffer());
 }
+// Every sentence Mark reads is kept as a "take" (in Studio, and on the Mac's disk): the same words in the same voice are
+// never paid for twice, so making a video again (new camera, new thumbnail, one scene rewritten) only pays for what changed.
+const TAKES_DIR = GPU ? path.join(homedir(), ".cache", "rat-society", "takes") : null;
 function voiceMaker(job, lang) {
-  // Only Mark (ElevenLabs): made here with ELEVENLABS_API_KEY, or by the Studio with its own key
+  // Only Mark (ElevenLabs): made here with ELEVENLABS_API_KEY, or by the Studio with its own key (Studio keeps its takes itself)
   let useStudio = !XI_KEY;
-  const used = new Set();
+  const used = new Set(), stats = { reused: 0, made: 0 };
+  const local = h => TAKES_DIR && path.join(TAKES_DIR, h + ".mp3");
   return {
-    used, async say(text) {
+    used, stats, async say(text) {
+      const h = takeHash(XI_VOICE, text);
+      if (local(h) && existsSync(local(h))) { stats.reused++; used.add("ElevenLabs Mark"); return readFileSync(local(h)); }
+      let b = null;
       if (useStudio) {
-        try { const b = await api("/ai/voice", { method: "POST", body: { text } }); used.add("ElevenLabs Mark"); return b; }
+        try { b = await api("/ai/voice", { method: "POST", body: { text } }); }
         catch (e) { throw new Error(`Mark (ElevenLabs) isn't available: ${String(e.message).slice(0, 160)}. Check the ELEVENLABS_API_KEY secret and your credits`); }
+      } else {
+        b = await api(`/takes/${h}?chars=${text.length}`).catch(() => null);
+        if (b) stats.reused++;
+        else {
+          try { b = await elevenlabs(text); stats.made++; }
+          catch (e) { throw new Error(`Mark (ElevenLabs) failed: ${String(e.message).slice(0, 160)}. Check your ElevenLabs credits`); }
+          await api(`/takes/${h}?chars=${text.length}`, { method: "PUT", raw: b }).catch(() => {});
+        }
       }
-      try { const b = await elevenlabs(text); used.add("ElevenLabs Mark"); return b; }
-      catch (e) { throw new Error(`Mark (ElevenLabs) failed: ${String(e.message).slice(0, 160)}. Check your ElevenLabs credits`); }
+      if (local(h)) { try { mkdirSync(TAKES_DIR, { recursive: true }); writeFileSync(local(h), b); } catch {} }
+      used.add("ElevenLabs Mark"); return b;
     }
   };
 }
@@ -147,8 +164,16 @@ async function make(job) {
     else { await step("Writing the script", 5); script = await writeScript(job); }
     if (!script.scenes.length) throw new Error("the script is empty");
     const lang = LANGS[String(job.language).toLowerCase()] || "en", n = script.scenes.length, voice = voiceMaker(job, lang);
+    const own = wantVoice && job.narration?.parts ? path.join(dir, "own.audio") : null;
+    if (own) {
+      await step("Using your recording", 4);
+      writeFileSync(own, await api(`/videos/${job.id}/narration`));
+      const total = duration(own), shares = splitByWords(script.scenes, total);
+      script.scenes.forEach((s, i) => { s.voice = shares[i]; s.dur = shares[i] + (i === n - 1 ? 0.6 : 0); });
+      voice.used.add("Your recording");
+    }
 
-    for (let i = 0; i < n; i++) {
+    for (let i = 0; i < n && !own; i++) {
       const s = script.scenes[i];
       if (wantVoice) await step(`Voice ${i + 1} of ${n}`, wantVideo ? 3 + Math.round(12 * i / n) : 10 + Math.round(70 * i / n));
       if (wantVoice && s.say) {
@@ -158,14 +183,18 @@ async function make(job) {
       s.dur = s.voice + (i === n - 1 ? 0.6 : wantVoice ? 0.15 : 0.35);
     }
 
-    // Sound track: the voice per scene (padded to the scene), or silence
-    for (let i = 0; i < n; i++) {
+    // Sound track: your recording as it is, or the voice per scene (padded to the scene), or silence
+    if (own) run("ffmpeg", ["-y", "-i", own, "-af", `apad=whole_dur=${script.scenes.reduce((a, s) => a + s.dur, 0).toFixed(3)}`, "-ar", "44100", "-ac", "1", path.join(dir, "voice.wav")]);
+    for (let i = 0; i < n && !own; i++) {
       const s = script.scenes[i], wav = path.join(dir, `a${i}.wav`);
       if (s.audio) run("ffmpeg", ["-y", "-i", s.audio, "-af", `apad=whole_dur=${s.dur.toFixed(3)}`, "-ar", "44100", "-ac", "1", wav]);
       else run("ffmpeg", ["-y", "-f", "lavfi", "-i", "anullsrc=r=44100:cl=mono", "-t", s.dur.toFixed(3), wav]);
     }
-    writeFileSync(path.join(dir, "voice.txt"), script.scenes.map((_, i) => `file 'a${i}.wav'`).join("\n"));
-    run("ffmpeg", ["-y", "-f", "concat", "-safe", "0", "-i", path.join(dir, "voice.txt"), path.join(dir, "voice.wav")]);
+    if (!own) {
+      writeFileSync(path.join(dir, "voice.txt"), script.scenes.map((_, i) => `file 'a${i}.wav'`).join("\n"));
+      run("ffmpeg", ["-y", "-f", "concat", "-safe", "0", "-i", path.join(dir, "voice.txt"), path.join(dir, "voice.wav")]);
+    }
+    if (voice.stats.reused) console.log(`  ${job.id}: ${voice.stats.reused} voice take(s) reused, ${voice.stats.made} new`);
     let sound = path.join(dir, "voice.wav");
     if (job.music) {
       // A quiet, original background pad under the voice (made here, so no licensing issues)

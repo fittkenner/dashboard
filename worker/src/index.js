@@ -253,6 +253,17 @@ export class Store extends DurableObject {
       lane[laneOf(look)] = v.readyAt;
     }
   }
+  // Voice takes: up to 800 kept (the oldest go first), with a count of what reusing them saved
+  async saveTake(hash, buf, chars) {
+    await this.ctx.storage.put("take:" + hash, buf);
+    const list = (await this.get("takes", [])).filter(x => x !== hash); list.push(hash);
+    if (list.length > 800) await this.ctx.storage.delete(list.splice(0, list.length - 800).map(x => "take:" + x));
+    await this.put("takes", list); await this.countTake("made", chars);
+  }
+  async countTake(kind, chars) {
+    const st = await this.get("takes:stats", { reused: 0, reusedChars: 0, made: 0, madeChars: 0 });
+    st[kind]++; st[kind + "Chars"] += Math.max(0, chars || 0); await this.put("takes:stats", st);
+  }
   async macOnline() { const g = await this.get("gpu", null); return !!g && Date.now() - g.at < 3 * 60e3; }
   async patchVideo(id, patch) { const v = await this.get("video:" + id, null); if (v) { Object.assign(v, patch, { updated: Date.now() }); await this.put("video:" + id, v); } return v; }
   // A new video waits in "planning" until Claude sends its shot plan and publishing kit
@@ -374,6 +385,7 @@ Add at the end 3 title options and a thumbnail idea.`,
     const keys = [];
     for (let i = 0; i < (v.parts || 0); i++) keys.push(`vbin:${v.id}:file:${i}`);
     for (let i = 0; i < (v.thumbParts || 0); i++) keys.push(`vbin:${v.id}:thumb:${i}`);
+    for (let i = 0; i < (v.narration?.parts || 0); i++) keys.push(`vbin:${v.id}:narr:${i}`);
     for (let i = 0; i < keys.length; i += 128) await this.ctx.storage.delete(keys.slice(i, i + 128));
   }
 
@@ -473,7 +485,7 @@ At most 40 bullets and about 4,000 characters. Reply with the notebook only, in 
 
   async fetch(req) {
     const url = new URL(req.url), p = url.pathname.replace(/\/+$/, ""), m = req.method;
-    const binary = /^\/jobs\/[\w-]+\/(file|thumb)\/\d+$/.test(p);
+    const binary = /^\/jobs\/[\w-]+\/(file|thumb)\/\d+$/.test(p) || /^\/takes\/[a-f0-9]{64}$/.test(p) || /^\/videos\/[\w-]+\/narration\/\d+$/.test(p);
     const body = !binary && (m === "POST" || m === "PUT") ? await req.json().catch(() => ({})) : {};
     try {
       // Chat (the conversation is shared between your devices)
@@ -620,6 +632,59 @@ ${TITLE_GUIDE}`, { seconds: b.seconds });
         await this.put("videos", [v.id, ...(await this.get("videos", []))].slice(0, 100));
         return json({ video: v });
       }
+      // ───────── Voice takes: every narrated sentence is kept, so a re-render never pays ElevenLabs twice ─────────
+      mm = p.match(/^\/takes\/([a-f0-9]{64})$/);
+      if (mm) {
+        const key = "take:" + mm[1];
+        if (m === "GET") {
+          const b = await this.ctx.storage.get(key);
+          if (!b) return json({ error: "no take" }, 404);
+          await this.countTake("reused", +new URL(req.url).searchParams.get("chars") || 0);
+          return new Response(b, { headers: { "content-type": "audio/mpeg", "x-take": "reused" } });
+        }
+        if (m === "PUT") {
+          const buf = await req.arrayBuffer();
+          if (!buf.byteLength || buf.byteLength > 1.9 * 1024 * 1024) return json({ error: "take too big" }, 413);
+          await this.saveTake(mm[1], buf, +new URL(req.url).searchParams.get("chars") || 0);
+          return json({ ok: true });
+        }
+      }
+      if (p === "/takes" && m === "GET") return json({ stats: await this.get("takes:stats", { reused: 0, reusedChars: 0, made: 0, madeChars: 0 }), count: (await this.get("takes", [])).length });
+      // ───────── Your own recording for a video (WAV/MP3): the render uses it instead of ElevenLabs ─────────
+      mm = p.match(/^\/videos\/([\w-]+)\/narration(?:\/(\d+))?$/);
+      if (mm) {
+        const key = "video:" + mm[1], v = await this.get(key, null);
+        if (!v) return json({ error: "not found" }, 404);
+        const prefix = `vbin:${v.id}:narr:`;
+        if (mm[2] != null && m === "PUT") {
+          if (+mm[2] > 60) return json({ error: "recording too long" }, 413);
+          const buf = await req.arrayBuffer();
+          if (buf.byteLength > 1.9 * 1024 * 1024) return json({ error: "chunk too big" }, 413);
+          await this.ctx.storage.put(prefix + mm[2], buf); return json({ ok: true });
+        }
+        if (mm[2] == null && m === "POST") {
+          const parts = Math.max(0, Math.min(61, +body.parts || 0));
+          if (!parts) return json({ error: "no recording" }, 400);
+          v.narration = { parts, name: String(body.name || "recording").slice(0, 120), size: +body.size || 0, t: Date.now() };
+          // A finished or failed video is made again with the recording; one still waiting just uses it when its turn comes
+          if (body.render && ["done", "failed"].includes(v.status)) {
+            Object.assign(v, { status: "queued", step: "In line", pct: 0, error: null, claimedAt: null });
+            if (!v.plan && v.mode !== "voice") await this.planVideo(v);
+          }
+          v.updated = Date.now(); await this.put(key, v); return json({ video: v });
+        }
+        if (mm[2] == null && m === "GET") {
+          const n = v.narration?.parts; if (!n) return json({ error: "no recording" }, 404);
+          const self = this;
+          return new Response(new ReadableStream({ async start(c) { for (let i = 0; i < n; i++) { const b = await self.ctx.storage.get(prefix + i); if (b) c.enqueue(new Uint8Array(b)); } c.close(); } }),
+            { headers: { "content-type": "application/octet-stream" } });
+        }
+        if (mm[2] == null && m === "DELETE") {
+          await this.ctx.storage.delete(Array.from({ length: v.narration?.parts || 0 }, (_, i) => prefix + i));
+          delete v.narration; v.updated = Date.now(); await this.put(key, v); return json({ video: v });
+        }
+        return json({ error: "not found" }, 404);
+      }
       mm = p.match(/^\/videos\/([\w-]+)(?:\/(file|thumb|retry|kit))?$/);
       if (mm) {
         const key = "video:" + mm[1], v = await this.get(key, null);
@@ -693,7 +758,7 @@ ${TITLE_GUIDE}`, { seconds: b.seconds });
         const v = order.find(x => fits(x) && x.status === "queued") || order.find(x => fits(x) && x.status === "working" && Date.now() - (x.claimedAt || 0) > stale(x));
         if (!v) return json({ job: null });
         if (gpu) await this.put("gpu", { at: Date.now(), device: String(body.device || "").slice(0, 80), busy: true, any });
-        Object.assign(v, { status: "working", claimedAt: Date.now(), startedAt: Date.now(), step: "Starting", pct: 2, eta: null, updated: Date.now() });
+        Object.assign(v, { status: "working", claimedAt: Date.now(), startedAt: Date.now(), step: "Starting", pct: 2, eta: null, updated: Date.now(), by: gpu ? "mac" : "cloud" });
         await this.put("video:" + v.id, v);
         return json({ job: v });
       }
@@ -823,7 +888,10 @@ Give 6 viralBets, best odds first: original videos built on the viral formula, e
       if (p === "/ai/voice" && m === "POST") {
         // Mark (ElevenLabs) made here with the studio's key, so the computer helper needs no ElevenLabs key
         if (!this.env.ELEVENLABS_API_KEY) return json({ error: "no ELEVENLABS_API_KEY" }, 400);
-        try { return new Response(await elevenTTS(this.env, String(body.text || "").slice(0, 2500)), { headers: { "content-type": "audio/mpeg" } }); }
+        const text = String(body.text || "").slice(0, 2500), h = await takeHash(this.env.ELEVENLABS_VOICE_ID || "WTUK291rZZ9CLPCiFTfh", text);
+        const kept = await this.ctx.storage.get("take:" + h);
+        if (kept) { await this.countTake("reused", text.length); return new Response(kept, { headers: { "content-type": "audio/mpeg", "x-take": "reused" } }); }
+        try { const b = await elevenTTS(this.env, text); await this.saveTake(h, b, text.length); return new Response(b, { headers: { "content-type": "audio/mpeg", "x-take": "new" } }); }
         catch (e) { return json({ error: String(e.message || e).slice(0, 200) }, 502); }
       }
       if (p === "/ai/scene3d" && m === "POST") {
@@ -1201,6 +1269,11 @@ Answer ONLY with JSON: {"score": 7, "why": "one or two sentences", "better": ["3
       return json({ error: e.message || String(e) }, e.status || 500);
     }
   }
+}
+// The same sentence in the same voice is the same take: its fingerprint is the voice and the exact words
+async function takeHash(voice, text) {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`mark:${voice}|${String(text).replace(/\s+/g, " ").trim()}`));
+  return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, "0")).join("");
 }
 // Mark on ElevenLabs (the same voice the videos use)
 async function elevenTTS(env, text) {
