@@ -2132,6 +2132,23 @@
   .gl-win small { color: var(--text-2); flex: none; }
   .gl-cel { justify-self: start; }
   html.hide-nums .gl-num, html.hide-nums .gl-rows b, html.hide-nums .goal .sub-row .num { filter: blur(7px); }
+
+  /* Idea bank, radar and the recording sheet (Atomic Studio's «Banco y radar» and «Prepara la grabación») */
+  .bk-filter { margin: 0 0 10px; }
+  .bk-n { display: inline-block; margin-right: 8px; padding: 1px 8px; border-radius: 999px; font: 700 12px/1.6 var(--ui); color: #1a0716; background: var(--acc); vertical-align: 2px; }
+  .bk-radar { display: grid; }
+  .bk-pick { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 0; min-width: 0; }
+  .bk-pick + .bk-pick { border-top: 1px solid rgba(255,255,255,.07); }
+  .bk-pick .grow { min-width: min(240px, 100%); flex: 1; }
+  .bk-pick .item-title { color: var(--text); text-decoration: none; }
+  .bk-pick .err:empty { display: none; }
+  .bk-back { background: none; border: 0; padding: 0; cursor: pointer; font: inherit; }
+  .bk-title { margin: 2px 0; font: 700 18px/1.3 var(--ui); color: var(--warm); }
+  .bk-prop { border-color: color-mix(in srgb, var(--acc) 45%, transparent); }
+  .bk-prop .bk-k { font: 700 11px/1.2 var(--ui); letter-spacing: .14em; text-transform: uppercase; color: var(--cy); margin-top: 6px; }
+  .bk-prop p { margin: 0; }
+  #sheet-view { display: grid; gap: 14px; }
+  #sheet-view[hidden] { display: none; }
 </style>
 </head>
 <body>
@@ -2217,6 +2234,7 @@
       </div>
 
       <div id="st-ideas" hidden>
+       <div id="bank-view">
         <div class="card form">
           <strong>Get ideas from the AI</strong>
           <input type="text" id="idea-topic" placeholder="Topic (optional): e.g. budget desk setups" aria-label="Topic">
@@ -2231,7 +2249,10 @@
           <strong>Add your own idea</strong>
           <div class="row"><input type="text" id="idea-title" placeholder="Idea title" aria-label="Idea title"><button class="btn" id="idea-add">Add</button></div>
         </div>
-        <section><h2>Ideas</h2><div class="list" id="idea-list"></div></section>
+        <section id="radar-sec"><h2>Radar</h2><div class="card form" id="radar"></div></section>
+        <section><h2>Your bank</h2><div class="seg bk-filter" id="bank-filter" role="group" aria-label="Show"></div><div class="list" id="idea-list"></div></section>
+       </div>
+       <div id="sheet-view" hidden></div>
       </div>
 
       <div id="st-scripts" hidden>
@@ -3360,7 +3381,7 @@ async function busy(btn, errEl, fn) {
 const ST = { tab: "chat", ideas: null, scripts: null, script: null, loaded: false };
 // Each tab under More is its own page in Atomic Studio: its own title and line under it
 const STUDIO_PAGES = { chat: [null, "Your AI for ideas, scripts, comments and advice."], inbox: ["Comments", "Every new comment from your networks, with answers ready for you to send."],
-  ideas: ["Ideas", "Ideas you saved from Rivals, comments and your AI."], scripts: ["Scripts", "The scripts you wrote with your AI."],
+  ideas: ["Idea bank", "Every idea with its number, the radar of what's taking off in your niche, and the recording sheet of the one you make."], scripts: ["Scripts", "The scripts you wrote with your AI."],
   tools: ["Tools", "Check a video before you make it: name it, the 4 questions, how much it's searched and thumbnails."],
   plan: ["Plan", "Your posting calendar."], money: ["Money", "What the channel earns and spends, month by month."] };
 function studioTitle() { const [t, s] = STUDIO_PAGES[ST.tab] || STUDIO_PAGES.chat; $("studio-title").textContent = t || aiNameText(); $("studio-sub").textContent = s; }
@@ -3379,7 +3400,7 @@ function drawStudio() {
   const tabs = $("studio-tabs"); tabs.replaceChildren();
   for (const [k, label] of TABS) {
     const b = el("button", null, label); b.setAttribute("aria-pressed", String(ST.tab === k));
-    b.addEventListener("click", () => { ST.tab = k; drawStudio(); });
+    b.addEventListener("click", () => { if (k !== "ideas" || ST.tab === "ideas") ST.sheet = null; ST.tab = k; drawStudio(); });
     tabs.append(b);
     $("st-" + k).hidden = ST.tab !== k;
   }
@@ -3389,6 +3410,7 @@ function drawStudio() {
   if (ST.tab === "plan") drawPlan();
   if (ST.tab === "money") drawMoney();
   if (ST.tab === "inbox") drawInbox();
+  if (ST.tab === "ideas" && ST.ideas) drawIdeas();
 }
 
 // Chat, like Ultron's: Alfred decides quick or think-it-through; 👍/👎 and corrections become lessons
@@ -3436,30 +3458,173 @@ $("chat-deep").addEventListener("click", () => sendChat($("chat-input").value.tr
 $("chat-input").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !matchMedia("(pointer: coarse)").matches) { e.preventDefault(); $("chat-form").requestSubmit(); } });
 $("chat-clear").addEventListener("click", () => { if (confirm("Clear the whole conversation?")) api("/chat", "DELETE").then(() => drawChat([])).catch(e => { $("chat-err").textContent = e.message; }); });
 
-// Ideas
+// Ideas: the idea bank (like Atomic Studio's «Banco y radar»). Every idea gets a number and a stage
+// (new → making → made, or dropped); the radar brings what's taking off in your niche; «Prepare the recording» opens its sheet.
+const BANK = { f: "all", saving: null };
+const STAGE = { new: ["New", ""], making: ["Making", "ok"], done: ["Made", "ok"], dropped: ["Dropped", ""] };
+const bankDoc = () => P2.docs.bank || { next: 1, items: [], off: [] };
+let bankWait;
+const saveBank = () => { clearTimeout(bankWait); bankWait = setTimeout(() => saveDoc("bank", bankDoc()).catch(e => { $("idea-err").textContent = e.message; }), 300); };
+// Numbers for ideas that don't have one yet (oldest first), and the stage a script or video already says
+function numberIdeas() {
+  const b = bankDoc(), have = new Map(b.items.map(x => [x.id, x])); let changed = false;
+  for (const i of (ST.ideas || []).slice().reverse()) {
+    if (have.has(i.id)) continue;
+    const x = { id: i.id, n: b.next++, stage: i.status === "project" || i.status === "script" ? "making" : "new", t: Date.now() };
+    b.items.push(x); have.set(i.id, x); changed = true;
+  }
+  P2.docs.bank = b;
+  if (changed) saveBank();
+  return have;
+}
+function setStage(id, stage) { const x = bankDoc().items.find(y => y.id === id); if (x) { x.stage = stage; x.t = Date.now(); saveBank(); drawIdeas(); } }
 function drawIdeas() {
   const box = $("idea-list"); box.replaceChildren();
-  if (!ST.ideas?.length) { box.append(el("div", "note", "No ideas yet: generate some or add your own.")); return; }
-  for (const i of ST.ideas) {
-    const it = el("div", "item"), top = el("div", "item-top"), tags = el("div", "row grow-0");
-    top.append(el("div", "item-title", i.title));
-    tags.append(el("span", "tag", i.by === "ai" ? "AI" : "Mine"));
+  if (!("bank" in P2.docs)) { loadDoc("bank").then(() => drawIdeas()).catch(e => { $("idea-err").textContent = e.message; }); return; }
+  if (!("filters" in BANK)) { BANK.filters = []; api("/tools/filters").then(r => { BANK.filters = r.filters || []; if (!$("st-ideas").hidden) drawIdeas(); }).catch(() => {}); }
+  if (ST.sheet) return drawSheet();
+  $("bank-view").hidden = false; $("sheet-view").hidden = true;
+  const nums = numberIdeas(), ideas = ST.ideas || [];
+  // Filter: All · New · Making · Made · Dropped, with how many are in each
+  const seg = $("bank-filter"); seg.replaceChildren();
+  const count = k => ideas.filter(i => k === "all" ? nums.get(i.id)?.stage !== "dropped" : nums.get(i.id)?.stage === k).length;
+  for (const [k, l] of [["all", "All"], ["new", "New"], ["making", "Making"], ["done", "Made"], ["dropped", "Dropped"]]) {
+    const b = el("button", null, `${l} ${count(k)}`); b.type = "button"; b.setAttribute("aria-pressed", String(BANK.f === k));
+    b.addEventListener("click", () => { BANK.f = k; drawIdeas(); }); seg.append(b);
+  }
+  drawRadar();
+  const shown = ideas.filter(i => { const s = nums.get(i.id)?.stage; return BANK.f === "all" ? s !== "dropped" : s === BANK.f; });
+  if (!ideas.length) { box.append(el("div", "note", "No ideas yet: generate some, add your own or take one from the radar.")); return; }
+  if (!shown.length) { box.append(el("div", "note", "No ideas in this filter.")); return; }
+  for (const i of shown) {
+    const x = nums.get(i.id), it = el("div", "item bk-item"), top = el("div", "item-top"), tags = el("div", "row grow-0"), name = el("div", "item-title");
+    name.append(el("span", "bk-n num", "#" + x.n), document.createTextNode(i.title));
+    top.append(name);
+    tags.append(el("span", "tag", /^Inspired by:/i.test(i.title) ? "Radar" : i.by === "ai" ? "AI" : "Mine"));
     if (i.platform && i.platform !== "any") tags.append(el("span", "tag", plat(i.platform).label));
+    tags.append(el("span", "tag " + STAGE[x.stage][1], STAGE[x.stage][0]));
     if (i.status === "script") tags.append(el("span", "tag ok", "Has script"));
+    const f = (BANK.filters || []).find(o => o.title.toLowerCase() === i.title.toLowerCase() || likeness(o.title, i.title) >= 0.8);
+    if (f) { const v = { pass: ["Filter: pass", "ok"], half: ["Filter: half", ""], another: ["Filter: someone posted it", ""], no: ["Filter: no", ""] }[f.verdict] || ["Filter: " + f.verdict, ""]; tags.append(el("span", "tag " + v[1], v[0])); }
     top.append(tags); it.append(top);
     if (i.notes) it.append(el("div", "pre", i.notes));
-    const acts = el("div", "row"), write = el("button", "btn grow-0", "Write script"), del = el("button", "btn danger grow-0", "Delete");
+    const acts = el("div", "row"), rec = el("button", "btn grow-0", "Prepare the recording"), write = el("button", "btn grow-0", "Write script"), del = el("button", "btn danger grow-0", "Delete");
+    rec.addEventListener("click", () => { ST.sheet = i.id; if (x.stage === "new") setStage(i.id, "making"); else drawIdeas(); scrollTo(0, 0); });
     write.addEventListener("click", () => {
       ST.tab = "scripts"; ST.script = null; drawStudio(); drawScriptView();
       $("sc-title").value = i.title; $("sc-brief").value = i.notes || ""; $("sc-title").dataset.idea = i.id; $("sc-title").focus();
       if (i.platform && i.platform !== "any") for (const o of $("sc-platform").options) if (o.value.startsWith(i.platform)) { $("sc-platform").value = o.value; break; }
     });
-    del.addEventListener("click", () => api("/ideas/" + i.id, "DELETE").then(r => { ST.ideas = r.ideas; drawIdeas(); drawNextIdeas(); }).catch(e => { $("idea-err").textContent = e.message; }));
+    del.addEventListener("click", () => api("/ideas/" + i.id, "DELETE").then(r => { ST.ideas = r.ideas; const b = bankDoc(); b.items = b.items.filter(y => y.id !== i.id); saveBank(); drawIdeas(); drawNextIdeas(); }).catch(e => { $("idea-err").textContent = e.message; }));
     const vid = el("button", "btn grow-0", "Make a video");
-    vid.addEventListener("click", () => ideaToVideo(i));
+    vid.addEventListener("click", () => { if (x.stage === "new") setStage(i.id, "making"); ideaToVideo(i); });
     if (i.status !== "project") acts.append(vid);
-    acts.append(write, del); it.append(acts); box.append(it);
+    acts.append(rec, write);
+    const st = (label, stage) => { const b = el("button", "btn grow-0", label); b.addEventListener("click", () => setStage(i.id, stage)); acts.append(b); };
+    if (x.stage === "dropped" || x.stage === "done") st("Back to the bank", "new");
+    else { st("Made it", "done"); st("Drop", "dropped"); }
+    acts.append(del); it.append(acts); box.append(it);
   }
+}
+// The radar: what's taking off in your niche these two weeks (from Rivals), not yet in your bank
+function radarPicks() {
+  const off = new Set(bankDoc().off), have = (ST.ideas || []).map(i => i.title.toLowerCase()), seen = new Set(), now = Date.now();
+  return [...(D.trending?.niche || []), ...(D.trending?.spanish || [])]
+    .filter(v => v?.title && (!v.published || now - v.published <= 14 * DAY) && !off.has(String(v.id ?? v.title)) && !have.some(t => t.includes(v.title.toLowerCase())) && !seen.has(v.id ?? v.title) && seen.add(v.id ?? v.title))
+    .sort((a, b) => (+b.score || 0) - (+a.score || 0)).slice(0, 6);
+}
+function drawRadar() {
+  const box = $("radar"); box.replaceChildren();
+  const picks = radarPicks(), note = el("div", "note", "What's taking off in your niche these two weeks, from Rivals. Add the ones worth answering to your bank.");
+  if (!picks.length) { box.append(note, el("div", "note", "Nothing new on the radar right now. It fills itself in with each update.")); return; }
+  const list = el("div", "bk-radar");
+  for (const v of picks) {
+    const r = el("div", "bk-pick"), body = el("div", "grow"), a = Object.assign(el("a", "item-title", v.title), { href: v.url || "#", target: "_blank", rel: "noopener noreferrer" });
+    body.append(a, el("div", "note", `${v.channel || "?"} · ${compact(v.views || 0)} views${v.score ? ` · ${v.score}× ${v.scoreKind === "normal" ? "their normal" : "their subscribers"}` : ""}`));
+    const add = el("button", "btn primary grow-0", "Add to bank"), no = el("button", "btn grow-0", "Not for me"), err = el("div", "err");
+    add.addEventListener("click", () => busy(add, err, async () => {
+      ST.ideas = (await api("/ideas", "POST", { title: "Inspired by: " + v.title, notes: `${v.url}\n${v.channel} · ${compact(v.views)} views${v.score ? ` · ${v.score}× ${v.scoreKind === "normal" ? "their normal" : "their subscribers"}` : ""}` })).ideas;
+      drawIdeas(); drawNextIdeas();
+    }));
+    no.addEventListener("click", () => { const b = bankDoc(); b.off = [...b.off, String(v.id ?? v.title)]; saveBank(); drawRadar(); });
+    const acts = el("div", "row grow-0"); acts.append(add, no);
+    r.append(body, acts, err); list.append(r);
+  }
+  box.append(note, list);
+}
+// ───────── Prepare the recording (like Atomic Studio's «Prepara la grabación») ─────────
+const SHEET_FIELDS = [["q", "The video's question"], ["o1", "First opening"], ["o2", "Second opening"], ["s1", "First shot"], ["s2", "Second shot"], ["s3", "Third shot"], ["check", "Facts to check"]];
+const SHEET = { asked: new Set(), props: new Map(), msg: new Map() };
+const sheetsDoc = () => P2.docs.sheets || { items: [] };
+let sheetWait;
+const saveSheets = () => { clearTimeout(sheetWait); sheetWait = setTimeout(() => saveDoc("sheets", sheetsDoc()).catch(e => { const x = $("sheet-err"); if (x) x.textContent = e.message; }), 600); };
+function drawSheet() {
+  const view = $("sheet-view"), i = (ST.ideas || []).find(x => x.id === ST.sheet);
+  $("bank-view").hidden = true; view.hidden = false;
+  if (!i) { ST.sheet = null; return drawIdeas(); }
+  if (!("sheets" in P2.docs)) { view.replaceChildren(el("div", "note", "Opening the sheet…")); loadDoc("sheets").then(() => drawSheet()).catch(e => view.replaceChildren(el("div", "err", e.message))); return; }
+  const doc = sheetsDoc(), saved = doc.items.find(x => x.id === i.id), sh = saved || { id: i.id, dates: {}, plan: {} };
+  const keep = () => { sh.t = Date.now(); if (!doc.items.includes(sh)) doc.items.unshift(sh); P2.docs.sheets = doc; saveSheets(); };
+  const back = el("button", "back-more bk-back", "‹ Back to the bank"); back.type = "button";
+  back.addEventListener("click", () => { ST.sheet = null; drawIdeas(); });
+  const n = bankDoc().items.find(x => x.id === i.id)?.n;
+  const head = el("div", "card form"), title = el("h3", "bk-title");
+  title.append(...(n ? [el("span", "bk-n num", "#" + n)] : []), document.createTextNode(i.title));
+  const ask = el("button", "btn primary", "Ask " + aiNameText() + " for a proposal"), status = el("div", "note"), err = el("div", "err"); err.id = "sheet-err";
+  status.setAttribute("role", "status");
+  head.append(el("strong", null, "Prepare the recording"), title, ...(i.notes ? [el("div", "pre", i.notes)] : []), ask, status, err);
+  const prop = el("div", "card form bk-prop"); prop.hidden = true;
+  status.textContent = SHEET.msg.get(i.id) || "";
+  const say = t => { SHEET.msg.set(i.id, t); status.textContent = t; };
+  const fields = el("div", "card form"), boxes = {};
+  for (const [k, label] of SHEET_FIELDS) {
+    const lab = el("label", "field", label), ta = field("textarea", { rows: 2, maxLength: 2000, value: sh[k] || "" });
+    ta.addEventListener("input", () => { sh[k] = ta.value; keep(); });
+    boxes[k] = ta; lab.append(ta); fields.append(lab);
+  }
+  // Production dates: they go straight into Plan (one row each), and move with it
+  const dates = el("div", "card form"), nets = [...new Set(D.channels.map(c => c.platform))];
+  dates.append(el("strong", null, "Production dates"), el("div", "note", "Each date you set shows up in Plan."));
+  const plain = String(i.title).replace(/^(Inspired by|My take):\s*/i, "");
+  for (const k of ["rec", ...nets]) {
+    const lab = el("label", "field", k === "rec" ? "Recording day" : "Post on " + plat(k).label), inp = field("input", { type: "date", value: sh.dates?.[k] || "" });
+    inp.addEventListener("change", async () => { err.textContent = ""; inp.disabled = true; try {
+      sh.dates = { ...sh.dates }; sh.plan = { ...sh.plan };
+      if (inp.value) sh.dates[k] = inp.value; else delete sh.dates[k];
+      const plan = await loadDoc("plan"), items = (plan?.items || []).filter(x => x.id !== sh.plan[k]);
+      if (inp.value) {
+        const id = sh.plan[k] || Math.random().toString(36).slice(2, 10);
+        items.push({ id, date: inp.value, title: (k === "rec" ? "Record: " : "") + plain, network: k === "rec" ? "" : k, status: k === "rec" ? "making" : "ready", notes: "From the recording sheet" });
+        sh.plan[k] = id;
+      } else delete sh.plan[k];
+      await saveDoc("plan", { ...(plan || {}), items }); keep();
+      say(inp.value ? "Saved in Plan ✓" : "Removed from Plan");
+    } catch (e) { err.textContent = e.message; } finally { inp.disabled = false; } });
+    lab.append(inp); dates.append(lab);
+  }
+  const toPlan = el("button", "btn grow-0", "See it in Plan"); toPlan.type = "button";
+  toPlan.addEventListener("click", () => { ST.sheet = null; ST.tab = "plan"; drawStudio(); scrollTo(0, 0); });
+  dates.append(toPlan);
+  // The proposal is kept apart until you use it, so a redraw of the sheet doesn't lose it
+  const showProp = sheet => {
+    prop.replaceChildren(el("strong", null, aiNameText() + "'s proposal"));
+    for (const [k, label] of SHEET_FIELDS) prop.append(el("b", "bk-k", label), el("p", null, sheet[k]));
+    const use = el("button", "btn primary grow-0", "Use this proposal"); use.type = "button";
+    use.addEventListener("click", () => { for (const [k] of SHEET_FIELDS) { sh[k] = sheet[k]; boxes[k].value = sheet[k]; } keep(); SHEET.props.delete(i.id); prop.hidden = true; say("Proposal in the sheet ✓"); });
+    prop.append(use); prop.hidden = false;
+  };
+  if (SHEET.props.has(i.id)) showProp(SHEET.props.get(i.id));
+  ask.addEventListener("click", () => busy(ask, err, async () => {
+    prop.hidden = true; say("Preparing a proposal…");
+    try {
+      const r = await api("/tools/sheet", "POST", { title: plain, notes: i.notes || "", context: aiContext() });
+      SHEET.props.set(i.id, r.sheet); SHEET.msg.set(i.id, "Read it before you use it.");
+    } catch (e) { SHEET.msg.set(i.id, ""); throw e; }
+    if (ST.sheet === i.id) drawSheet();
+  }));
+  view.replaceChildren(back, head, prop, fields, dates);
+  // Like Atomic: a sheet nobody filled in asks for a proposal by itself, once
+  if (!saved && !SHEET.asked.has(i.id)) { SHEET.asked.add(i.id); ask.click(); }
 }
 async function loadIdeas() { try { ST.ideas = (await api("/ideas")).ideas; drawIdeas(); drawNextIdeas(); } catch (e) { $("idea-err").textContent = e.message; } }
 $("idea-gen").addEventListener("click", () => busy($("idea-gen"), $("idea-err"), async () => {
@@ -6598,7 +6763,7 @@ function drawMore() {
     card("#studio", "more-inbox" + (open ? " waiting" : ""), moreIcon("inbox"), "Comments", open ? "Answers ready for you to send" : "All answered. Here you see what your audience says", count, "inbox"),
     card("#analytics", null, moreIcon("stats"), "Stats", "Growth, trophies, retention, your audience and when to post"),
     card("#goals", null, moreIcon("goals"), "Goals", "The next round number on every network and when you get there"),
-    card("#studio", null, moreIcon("ideas"), "Ideas and scripts", "Saved ideas and the scripts you wrote with " + aiNameText(), null, "ideas"),
+    card("#studio", null, moreIcon("ideas"), "Idea bank and radar", "Your numbered ideas, what's taking off in your niche and the recording sheet", null, "ideas"),
     card("#studio", null, moreIcon("tools"), "Tools", "Already made?, name it, the 4-question filter, how much it's searched, thumbnails", null, "tools"),
     card("#studio", null, moreIcon("plan"), "Plan", "Your posting calendar", null, "plan"),
     card("#studio", null, moreIcon("money"), "Money", "What you earn, what you spend and whether you're ahead", null, "money"),

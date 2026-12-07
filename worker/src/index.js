@@ -1488,6 +1488,24 @@ Answer ONLY with JSON: {"subject":"what the video is about, 1 to 4 words","why":
         return json({ advice, model: a.model });
       }
 
+      // ───────── Prepare the recording: a proposal for the recording sheet of one idea (like Atomic Studio's) ─────────
+      if (p === "/tools/sheet" && m === "POST") {
+        const title = clip(body.title, 200).trim();
+        if (title.length < 3) return json({ error: "The idea needs a title." }, 400);
+        await this.cap("sheet", 40);
+        const a = await askDeep(this.env, [
+          { role: "system", content: SYSTEM + context(body.context) + await this.lessonsText() },
+          { role: "user", content: `Prepare the recording sheet for my next short video.
+Idea: "${title}"
+${clip(body.notes, 1500) ? "Notes: " + clip(body.notes, 1500) : ""}
+Don't invent facts or numbers: anything that needs checking goes in "check".
+Answer ONLY with JSON: {"q":"the one question the video answers","o1":"a first opening: what's seen and said in the first 3 seconds","o2":"a second, different opening","s1":"first shot","s2":"second shot","s3":"third shot","check":"the facts and names to check before recording"}` }
+        ], { temperature: 0.5, maxTokens: 900 });
+        const r = parseJSON(a.text);
+        if (!r || !SHEET_KEYS.every(k => typeof r[k] === "string" && r[k].trim())) return json({ error: "The proposal came back incomplete. Try again." }, 502);
+        return json({ sheet: Object.fromEntries(SHEET_KEYS.map(k => [k, clip(r[k], 600).trim()])), model: a.model });
+      }
+
       // ───────── Alfred today: a daily brief that learns from your votes and corrections ─────────
       if (p === "/brief" && m === "GET") {
         const day = await this.today();
@@ -1690,7 +1708,20 @@ function filterVerdict(a) {
 // Documents the dashboard saves whole (money, plan, changes): cleaned so only known fields are stored
 const rows = (x, n, f) => (Array.isArray(x) ? x : []).slice(0, n).map(f).filter(Boolean);
 const ymd = x => /^\d{4}-\d{2}-\d{2}$/.test(x) ? x : null, ym = x => /^\d{4}-\d{2}$/.test(x) ? x : null;
+const SHEET_KEYS = ["q", "o1", "o2", "s1", "s2", "s3", "check"];
 const DOCS = {
+  // The idea bank: every idea gets a number and a stage, plus the radar picks you said no to
+  bank: d => ({ next: Math.max(1, Math.min(1e6, Math.round(+d.next || 1))), items: rows(d.items, 3000, x => x?.id && +x.n >= 1 ? { id: clip(x.id, 40), n: Math.round(+x.n),
+    stage: ["new", "making", "done", "dropped"].includes(x.stage) ? x.stage : "new", t: +x.t || Date.now() } : null), off: (Array.isArray(d.off) ? d.off : []).map(x => clip(x, 120)).filter(Boolean).slice(-1000) }),
+  // Recording sheets: the question, two openings, three shots, what to check, and the production dates (with the Plan rows they made)
+  sheets: d => ({ items: rows(d.items, 400, x => {
+    if (!x?.id) return null;
+    const o = { id: clip(x.id, 40), t: +x.t || Date.now(), dates: {}, plan: {} };
+    for (const k of SHEET_KEYS) o[k] = clip(x[k], 2000);
+    for (const [k, v] of Object.entries(x.dates && typeof x.dates === "object" ? x.dates : {}).slice(0, 8)) if (/^[\w-]{2,20}$/.test(k) && ymd(v)) o.dates[k] = v;
+    for (const [k, v] of Object.entries(x.plan && typeof x.plan === "object" ? x.plan : {}).slice(0, 8)) if (/^[\w-]{2,20}$/.test(k) && v) o.plan[k] = clip(v, 12);
+    return o;
+  }) }),
   money: d => ({ entries: rows(d.entries, 800, e => ym(e?.month) && Number.isFinite(+e.amount) ? { id: clip(e.id, 12) || uid(), month: e.month, kind: e.kind === "out" ? "out" : "in",
     network: clip(e.network, 20), label: clip(e.label, 80), amount: Math.round(+e.amount * 100) / 100, monthly: !!e.monthly, until: ym(e.until) || null } : null), currency: clip(d.currency || "USD", 3) }),
   plan: d => ({ items: rows(d.items, 600, x => ymd(x?.date) && String(x.title || "").trim() ? { id: clip(x.id, 12) || uid(), date: x.date, title: clip(x.title, 140).trim(),
