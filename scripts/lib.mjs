@@ -58,12 +58,27 @@ export function readPublishedBox(dir = SITE) {
   return m ? JSON.parse(m[1]) : null;
 }
 
-// The previous state (history included), or null when there is none or the password changed
-export async function readPublishedState(password) {
-  const box = readPublishedBox();
+// A history that exists but doesn't open is never thrown away by accident: the update stops instead (the last good
+// page stays up). Changing the password: save the old one as the OLD_DASHBOARD_PASSWORD secret for one update and the
+// history is read with it and sealed with the new one. Starting over on purpose: run the update with "fresh history".
+export class LockedError extends Error {}
+const fresh = () => /^(1|yes|true)$/i.test(process.env.ALLOW_FRESH_HISTORY || "");
+async function openWithEither(box, password, what) {
+  try { return { data: await decrypt(box, password), rotated: false }; } catch {}
+  const old = process.env.OLD_DASHBOARD_PASSWORD;
+  if (old && old !== password) {
+    try { const data = await decrypt(box, old); console.log(`${what}: opened with the old password, sealing it with the new one.`); return { data, rotated: true }; } catch {}
+  }
+  if (fresh()) { console.warn(`${what}: doesn't open with this password; starting over because "fresh history" was chosen.`); return null; }
+  throw new LockedError(`${what} doesn't open with DASHBOARD_PASSWORD. Nothing was published, so the last good version stays up. ` +
+    `If you changed the password, add the old one as the OLD_DASHBOARD_PASSWORD secret and run the update again; to start over on purpose, run it with "fresh history".`);
+}
+// The previous state (history included), or null when there is none
+export async function readPublishedState(password, dir = SITE) {
+  const box = readPublishedBox(dir);
   if (!box) return null;
-  try { return { state: await decrypt(box, password), salt: box.salt }; }
-  catch { console.warn("Could not decrypt the published dashboard with this password: starting a fresh history."); return null; }
+  const r = await openWithEither(box, password, "The published history");
+  return r && { state: r.data, salt: r.rotated ? null : box.salt };
 }
 
 export const sha256 = s => "sha256-" + createHash("sha256").update(s, "utf8").digest("base64");
@@ -95,8 +110,8 @@ export function compactHistory(points, now = Date.now()) {
 export const VAULT_FILE = path.join(ROOT, "vault.enc.json");
 export async function readVault(password) {
   if (!existsSync(VAULT_FILE)) return {};
-  try { return await decrypt(JSON.parse(readFileSync(VAULT_FILE, "utf8")), password); }
-  catch { console.warn("Could not open vault.enc.json with this password: starting an empty vault."); return {}; }
+  const r = await openWithEither(JSON.parse(readFileSync(VAULT_FILE, "utf8")), password, "The saved logins (vault.enc.json)");
+  return r ? r.data : {};
 }
 export async function writeVault(vault, password) {
   if (!Object.keys(vault).length) return;
@@ -107,3 +122,16 @@ export async function writeVault(vault, password) {
 // The Studio backend's access token: derived from the dashboard password, so it never has to be stored
 export const studioToken = password => createHmac("sha256", password).update("studio-token-v1").digest("base64url");
 export const readStudio = () => readJSON(path.join(ROOT, "studio.json"), null);
+
+// The archive by ID: a post that drops out of a network's "latest posts" keeps its last known numbers here,
+// so it still counts as an example (titles, what worked) after the network stops listing it.
+export function archivePosts(state, chId, oldPosts, newPosts, now = Date.now()) {
+  const fresh = new Set(newPosts.map(v => v.id)), arc = new Map((state.archive[chId] || []).map(v => [v.id, v]));
+  for (const id of fresh) arc.delete(id);
+  for (const v of oldPosts) if (!fresh.has(v.id)) {
+    const last = (v.hist || []).at(-1) || {};
+    arc.set(v.id, { id: v.id, title: v.title, url: v.url, thumb: v.thumb, published: v.published, duration: v.duration,
+      views: last.views ?? v.views, likes: last.likes ?? v.likes, comments: last.comments ?? v.comments, lastSeen: last.t || now });
+  }
+  state.archive[chId] = [...arc.values()].sort((a, b) => (b.published || 0) - (a.published || 0)).slice(0, 400);
+}

@@ -11,7 +11,7 @@
 import { writeFileSync } from "node:fs";
 import { collectTrending } from "./trending.mjs";
 import { collectComments, collectIgRivals, computeAlerts, sendAlerts, collectQuestions, morningBrief, collectAudience } from "./extras.mjs";
-import { loadConfig, requirePassword, readPublishedState, compactHistory, compactPostHistory, readVault, writeVault, studioToken, readStudio, STATE_FILE } from "./lib.mjs";
+import { loadConfig, requirePassword, readPublishedState, LockedError, compactHistory, compactPostHistory, readVault, writeVault, archivePosts, studioToken, readStudio, STATE_FILE } from "./lib.mjs";
 
 const GRAPH = `https://graph.facebook.com/${process.env.GRAPH_API_VERSION || "v24.0"}`;
 const YT = "https://www.googleapis.com/youtube/v3";
@@ -244,8 +244,9 @@ const SOURCES = { youtube, tiktok, facebook, instagram };
 // ───────── Run ─────────
 const config = loadConfig();
 const password = requirePassword();
-const prev = (await readPublishedState(password))?.state;
-const vault = VAULT = await readVault(password);
+let prev, vault;
+try { prev = (await readPublishedState(password))?.state; vault = VAULT = await readVault(password); }
+catch (e) { if (!(e instanceof LockedError)) throw e; console.error((process.env.GITHUB_ACTIONS ? "::error::" : "") + e.message); process.exit(1); }
 await connectMeta(vault, config);
 let manual = {};
 try { manual = JSON.parse(process.env.MANUAL_STATS || "{}"); } catch { console.error("MANUAL_STATS is not valid JSON, ignoring it."); }
@@ -265,7 +266,7 @@ if (settings.youtubeHandle) for (const c of config.channels) if (c.platform === 
 
 const state = {
   title: config.title, timezone: config.timezone, updateEveryMinutes: config.updateEveryMinutes ?? 60,
-  generatedAt: now, studio: readStudio()?.url ? { url: readStudio().url, token: studioToken(password) } : null, channels: [], history: prev?.history || {}, videos: prev?.videos || {}, goals: config.goals || [], errors: []
+  generatedAt: now, studio: readStudio()?.url ? { url: readStudio().url, token: studioToken(password) } : null, channels: [], history: prev?.history || {}, videos: prev?.videos || {}, archive: prev?.archive || {}, goals: config.goals || [], errors: []
 };
 
 for (const ch of config.channels) {
@@ -281,6 +282,7 @@ for (const ch of config.channels) {
       if (got.posts) {
         // Each post keeps its own view history (last 30 days), for "views in the last 24 h"
         const old = new Map((state.videos[ch.id] || []).map(v => [v.id, v]));
+        archivePosts(state, ch.id, [...old.values()], got.posts, now);
         state.videos[ch.id] = got.posts.map(v => {
           const snap = { t: now, views: v.views };
           if (v.likes != null) snap.likes = v.likes;
@@ -333,7 +335,7 @@ if (studio?.url) {
 }
 
 // Channels removed from config.json drop out of the dashboard
-for (const k of Object.keys(state.history)) if (!config.channels.some(c => c.id === k)) { delete state.history[k]; delete state.videos[k]; }
+for (const k of Object.keys(state.history)) if (!config.channels.some(c => c.id === k)) { delete state.history[k]; delete state.videos[k]; delete state.archive[k]; }
 // Warn a month before the TikTok login runs out
 if (vault.tiktok?.refreshExpires && vault.tiktok.refreshExpires - now < 30 * 864e5)
   state.errors.push({ channel: config.channels.find(c => c.platform === "tiktok")?.id, message: `the TikTok login expires ${new Date(vault.tiktok.refreshExpires).toDateString()}: run npm run connect:tiktok again`, t: now });

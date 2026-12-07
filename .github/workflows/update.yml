@@ -12,6 +12,11 @@ on:
         description: 'Numbers for channels without an API, as JSON. Example: {"tiktok":{"followers":31250,"views":8400000}}'
         required: false
         default: ""
+      fresh:
+        description: "Start a fresh history (only if the old password is lost: everything collected so far is dropped)"
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: write
@@ -29,6 +34,8 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
+      - name: Run the tests (a change that breaks something is never published)
+        run: npm test
       - name: Deploy the Studio backend (when it changed)
         run: node scripts/deploy-studio.mjs
         env:
@@ -55,12 +62,20 @@ jobs:
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
           YOUTUBE_AUTH_CODE: ${{ secrets.YOUTUBE_AUTH_CODE }}
           MANUAL_STATS: ${{ inputs.manual }}
+          OLD_DASHBOARD_PASSWORD: ${{ secrets.OLD_DASHBOARD_PASSWORD }}
+          ALLOW_FRESH_HISTORY: ${{ inputs.fresh && 'yes' || '' }}
       - name: Encrypt and build the page
         run: npm run build
         env:
           TIKTOK_CLIENT_KEY: ${{ secrets.TIKTOK_CLIENT_KEY }}
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           DASHBOARD_PASSWORD: ${{ secrets.DASHBOARD_PASSWORD }}
+      - name: Check the page before publishing (if it fails, the last good version stays online)
+        run: npm run verify
+        env:
+          DASHBOARD_PASSWORD: ${{ secrets.DASHBOARD_PASSWORD }}
+          OLD_DASHBOARD_PASSWORD: ${{ secrets.OLD_DASHBOARD_PASSWORD }}
+          ALLOW_FRESH_HISTORY: ${{ inputs.fresh && 'yes' || '' }}
       - name: Publish
         run: |
           git config user.name "fittkenner"

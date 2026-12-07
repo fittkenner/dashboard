@@ -48,6 +48,8 @@ const trending = { updated: now - 17 * 6e4, region: "US", channels: [],
   popular: [tv("p1", "Big creator collab", "Popular Channel", 12, 4100000, null, false), tv("p2", "Funny pets compilation", "Pets", 8, 950000, null, true)] };
 const state = { trending, settings: { region: "US", keywords: ["desk setup"], competitors: ["@buildbros"] }, studio: process.env.DEMO_STUDIO_URL ? { url: process.env.DEMO_STUDIO_URL, token: "demo-token" } : null, title: "Creator Dashboard (demo)", timezone: "America/Los_Angeles", updateEveryMinutes: 60, generatedAt: now - 17 * 6e4,
   channels: channels.map(({ id, platform, name, url }) => ({ id, platform, name, url })), history, videos,
+  archive: { "yt-main": [["Why bridges hum in the wind", 48, 182000], ["The hidden part of a zipper", 61, 94000], ["How elevators know your floor", 75, 41000]]
+    .map(([title, d, views], i) => ({ id: "old" + i, title, url: "https://www.youtube.com", published: now - d * 864e5, views, likes: Math.round(views / 30), lastSeen: now - (d - 20) * 864e5 })) },
   goals: [{ channel: "yt-main", target: 15000 }, { channel: "tiktok", target: 60000 }], errors: [],
   ytAnalytics: (() => {
     const d = i => new Date(now - i * DAY).toISOString().slice(0, 10), daily = [];

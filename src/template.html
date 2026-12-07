@@ -1827,6 +1827,16 @@
     .view-title, #view-hub h2.vh-title { filter: none !important; }
     nav.views, nav.views.tabs4 { box-shadow: inset 0 1px 0 rgba(255,255,255,.3) !important; }
   }
+  /* the archive of older posts, under Latest posts */
+  .arch { margin-top: 10px; border-top: 1px solid rgba(255,255,255,.08); padding-top: 8px; }
+  .arch > summary { cursor: pointer; font-size: 13px; color: var(--text-2); list-style: none; padding: 4px 2px; }
+  .arch > summary b { color: var(--text); }
+  .arch-list { display: grid; gap: 4px; margin-top: 6px; max-height: 420px; overflow: auto; }
+  .arch-row { display: grid; grid-template-columns: 10px minmax(0, 1fr); column-gap: 8px; align-items: center; padding: 7px 10px; border-radius: 10px; text-decoration: none; color: var(--text);
+    background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.07); content-visibility: auto; contain-intrinsic-size: auto 44px; }
+  .arch-row .punto { width: 8px; height: 8px; border-radius: 50%; background: var(--c, var(--mg)); grid-row: span 2; }
+  .arch-row b { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .arch-row small { font-size: 11.5px; color: var(--text-2); }
 </style>
 </head>
 <body>
@@ -2899,6 +2909,28 @@ function drawVideos() {
     f.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openVideoStats(v); } });
     box.append(f);
   }
+  drawArchive(box, ids);
+}
+// Older posts the networks no longer list: kept by ID with their last known numbers (drawn only when opened)
+function drawArchive(box, ids) {
+  const rows = ids.flatMap(id => (D.archive?.[id] || []).map(v => ({ ...v, channel: D.channels.find(c => c.id === id) }))).filter(v => v.channel)
+    .sort((a, b) => (b.published || 0) - (a.published || 0));
+  if (!rows.length) return;
+  const det = el("details", "arch"), sum = el("summary"), list = el("div", "arch-list");
+  sum.append(el("b", null, "Archive"), el("small", null, ` · ${rows.length} older post${rows.length > 1 ? "s" : ""} the networks no longer list, with their last numbers`));
+  det.append(sum, list);
+  det.addEventListener("toggle", () => {
+    if (!det.open || list.childElementCount) return;
+    for (const v of rows.slice(0, 200)) {
+      const r = el(v.url ? "a" : "div", "arch-row"); if (v.url) { r.href = v.url; r.target = "_blank"; r.rel = "noopener"; }
+      brandVars(r, v.channel.id);
+      const n = v.views ?? v.likes, what = v.views != null ? "views" : "likes";
+      r.append(el("span", "punto"), el("b", null, v.title || "(no title)"),
+        el("small", null, `${plat(v.channel.platform).label} · ${v.published ? dateTime(v.published) : "?"} · ${n != null ? compact(n) + " " + what : "—"} · last seen ${ago(v.lastSeen)}`));
+      list.append(r);
+    }
+  });
+  box.append(det);
 }
 
 // The AI's face: an evil purple phantom — a wisp of shadow with a smoky horn-curl, a ragged tail,
