@@ -141,6 +141,12 @@ Each order shows its state: *Waiting for your Mac*, *Claude planning*, *Ready to
   notes reach Claude in the program's 360×640 pixels) and keeps a small photo; approve the first 3 seconds, turn the
   quality check into notes, reopen done notes and **Send to Claude** (Script notes ask first: they redo those voice lines).
   Videos made before the frame strip existed get theirs from the Mac helper while it's idle.
+- **👁 Gemini watches it** (in Review draft): Gemini on your Mac watches the picture and listens to the voice of the
+  draft, then suggests up to 12 notes at the exact second (with the part each one is about), a verdict and a line about the
+  first 3 seconds. They're only suggestions: **Keep** turns one into your note (marked Gemini), **Dismiss** drops it, and
+  only your notes go to Claude. It uses Gemini CLI with your Google account (your Gemini plan, no API key): the helper
+  sends it a light copy (540 px, 15 fps, under 12 MB) and finds the CLI on its own once it's installed:
+  `npm i -g @google/gemini-cli`, then type `gemini` once in Terminal and sign in with Google.
 - **3D frames are kept**: every frame your Mac draws is saved under a fingerprint of what the camera sees (each visible
   part, the camera, lights, colors, size and quality). When a video is made again (a fix with notes, a retry), every frame
   that looks the same is copied instead of drawn, so only the scenes that changed take GPU time. Kept in

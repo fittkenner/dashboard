@@ -2158,7 +2158,11 @@
   .rd-photo b { position: absolute; top: -6px; left: -6px; width: 20px; height: 20px; border-radius: 50%; background: var(--acc); color: #1a0716; display: grid; place-items: center; font: 800 10.5px var(--ui); }
   .rd-at { color: var(--text); font-family: var(--ui); font-variant-numeric: tabular-nums; }
   .rd-tag { justify-self: start; font: 700 10.5px var(--ui); padding: 2px 7px; border-radius: 999px; background: rgba(255,95,210,.16); color: #ffb3ea; white-space: nowrap; }
-  .rd-tag.script { background: rgba(160,130,255,.2); color: #cbb8ff; } .rd-tag.ok { background: color-mix(in srgb, var(--up) 16%, transparent); color: var(--up); }
+  .rd-tag.script { background: rgba(160,130,255,.2); color: #cbb8ff; } .rd-tag.gem { background: rgba(90,170,255,.18); color: #a9d4ff; }
+  .rd-gem-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; } .rd-gem-h .rd-h3 { margin: 0; }
+  .rd-gem-sum { margin: 8px 0 4px; font-size: 13px; line-height: 1.45; } .rd-gem-err { color: var(--down); font-size: 13px; margin: 8px 0 0; }
+  .rd-gem-wait { font-size: 13px; color: var(--text-2); margin: 8px 0 0; animation: rdGem 1.6s ease-in-out infinite alternate; } .rd-gem-all { margin-top: 6px; }
+  @keyframes rdGem { from { opacity: .55 } to { opacity: 1 } } @media (prefers-reduced-motion: reduce) { .rd-gem-wait { animation: none; } } .rd-tag.ok { background: color-mix(in srgb, var(--up) 16%, transparent); color: var(--up); }
   .rd-note-t { grid-column: 2 / -1; color: var(--text); } .rd-note-m { grid-column: 2 / -1; color: var(--text-2); font-size: 11.5px; }
   .rd-foot:empty { display: none; }
   .rd-send { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border-radius: 12px; background: #24102a; border: 1px solid rgba(255,95,210,.4); font: 700 13.5px var(--read); }
@@ -5431,6 +5435,41 @@ async function openReview(v) {
     b.append(ph, el("b", "rd-at", mmss(n.at)), el("span", "rd-tag " + tagCls, tag), el("span", "rd-note-t", n.text), el("small", "rd-note-m", meta));
     b.addEventListener("click", () => go(n.at)); f.append(b); if (extra) f.append(extra); return f;
   }
+  // ── 👁 Gemini watches it: Gemini on your Mac watches and listens to the draft and suggests notes at the second.
+  // They're only suggestions: «Keep» turns one into your note (marked Gemini), and only your notes go to Claude.
+  const gemBox = el("div", "rd-sec rd-gem"); let gemT = 0;
+  function drawGem() {
+    gemBox.replaceChildren(); clearTimeout(gemT);
+    const w = v.watch, waiting = w && ["queued", "working"].includes(w.status), ver = v.version || 1;
+    const head = el("div", "rd-gem-h"); head.append(el("h3", "rd-h3", "👁 Gemini watches it"));
+    if (!waiting) {
+      const go = mk(w?.status === "done" && w.version === ver ? "Watch again" : "Watch the draft", "rd-small acc", () => busy(go, err, () => save("watch", {})),
+        "Gemini on your Mac watches and listens to this draft and suggests notes at the exact second");
+      head.append(go);
+    }
+    gemBox.append(head);
+    if (!w) { gemBox.append(el("p", "rd-help", "Gemini on your Mac, signed in with your Google account (your Gemini Pro plan), watches the picture and listens to the voice, then suggests notes at the exact second. You choose which ones to keep.")); return; }
+    if (waiting) {
+      gemBox.append(el("p", "rd-gem-wait", w.status === "working" ? `Gemini is watching version ${w.version} on your Mac… (a minute or two)` : "Waiting for your Mac to hand the draft to Gemini…"));
+      gemT = setTimeout(async () => { if (sig.aborted) return; try { const r = await api(`/videos/${v.id}`); Object.assign(v, r.video); } catch {} if (!sig.aborted) { drawGem(); if (!["queued", "working"].includes(v.watch?.status)) drawNotes(); } }, 12e3);
+      return;
+    }
+    if (w.status === "failed") { gemBox.append(el("p", "rd-gem-err", w.error || "Gemini couldn't watch it")); return; }
+    const old = w.version !== ver ? ` (about version ${w.version})` : "";
+    if (w.summary) gemBox.append(el("p", "rd-gem-sum", w.summary + old));
+    if (w.hook) { const h = el("p", "rd-help"); h.append(el("b", null, "First 3 seconds: "), w.hook); gemBox.append(h); }
+    const ns = w.notes || [];
+    if (!ns.length) { gemBox.append(el("p", "rd-help", w.total ? "You went through all of Gemini's notes." : "Gemini found nothing to change.")); return; }
+    for (const n of ns) {
+      const acts = el("div", "rd-btns");
+      const keep = mk("Keep", "rd-small acc", () => busy(keep, err, () => save("watch/" + n.id, { keep: true })), "Add it to your notes");
+      const drop = mk("Dismiss", "rd-small", () => busy(drop, err, () => save("watch/" + n.id, { keep: false })), "Gemini is wrong about this one");
+      acts.append(keep, drop);
+      gemBox.append(noteRow({ ...n, version: w.version }, "", "Gemini · " + n.para, "gem", acts));
+    }
+    if (ns.length > 1) { const row = el("div", "rd-btns rd-gem-all"), all = mk(`Keep all ${ns.length}`, "rd-small", () => busy(all, err, () => save("watch/all", { keep: true }))); row.append(all); gemBox.append(row); }
+  }
+  sig.addEventListener("abort", () => clearTimeout(gemT));
   let sent = false;
   function drawNotes() {
     list.replaceChildren();
@@ -5440,7 +5479,7 @@ async function openReview(v) {
       const acts = el("div", "rd-btns");
       if (n.checkIn) acts.append(mk("✓ It's fixed", "rd-small acc", () => busy(acts.firstChild, err, () => save("notes/" + n.id, { resolved: true }))), mk("Not yet", "rd-small", () => busy(acts.lastChild, err, () => save("notes/" + n.id, { reopen: true }))));
       else acts.append(mk("Delete", "rd-small", () => busy(acts.firstChild, err, () => save("notes/" + n.id, null, "DELETE"))));
-      list.append(noteRow(n, String(k + 1), n.para || "Animation", n.para === "Script" ? "script" : "", acts));
+      list.append(noteRow(n, String(k + 1), (n.by === "gemini" ? "Gemini · " : "") + (n.para || "Animation"), n.para === "Script" ? "script" : n.by === "gemini" ? "gem" : "", acts));
     });
     if (done.length) {
       list.append(el("p", "rd-help", `Done (${done.length})`));
@@ -5472,14 +5511,14 @@ async function openReview(v) {
   async function save(path, body, method = "POST") {
     const r = await api(`/videos/${v.id}/${path}`, method, body);
     Object.assign(v, r.video); const i = AV.list.findIndex(x => x.id === v.id); if (i >= 0) AV.list[i] = v;
-    drawHook(); drawQa(); drawNotes();
+    drawHook(); drawQa(); drawGem(); drawNotes();
   }
   // ── Put it together ──
   side.append(pad, panel, bar, hookBox);
   side.append(S ? stripBox : noStrip);
   if (starts.length > 1) side.append(chips);
-  side.append(said, qaBox, list, foot, err);
-  drawHook(); drawQa(); drawNotes();
+  side.append(said, qaBox, ...(v.fileType === "mp3" ? [] : [gemBox]), list, foot, err);
+  drawHook(); drawQa(); drawGem(); drawNotes();
   if (S) blobOf(`/videos/${v.id}/strip`).then(u => { if (sig.aborted) return; stripUrl = u; buildStrip(); }).catch(() => { stripBox.replaceWith(noStrip); });
   const refit = () => { if (sig.aborted) return; if (!zoneN.hidden) drawZone(); if (!panel.hidden) fitLayer(); };
   const ro = new ResizeObserver(() => requestAnimationFrame(refit)); ro.observe(video); sig.addEventListener("abort", () => ro.disconnect());

@@ -268,6 +268,31 @@ ${String(v.plan.program || "").slice(0, PROGRAM_MAX)}
 ${JSON.stringify(v.plan).slice(0, 14000)}`}
 `;
 }
+// Gemini on your Mac watches the draft (picture AND sound) and leaves notes at the second they're about. They come back
+// as suggestions: you keep the ones you agree with, and only those go to Claude with "Send to Claude".
+function watchPrompt(v) {
+  const starts = v.sceneStarts || [], open = (v.notes || []).filter(n => !n.resolved);
+  return `You are a strict reviewer of vertical short videos (YouTube Shorts, TikTok, Reels) for the Rat Society channel: animated explainers that build an object part by part, with Mark's voice and big word-by-word captions.
+Watch the attached video from start to end and LISTEN to its audio. It is draft version ${v.version || 1} of "${clip(v.title || v.topic, 200)}"${v.duration ? `, ${Math.round(v.duration)} seconds long` : ""}, look: ${lookOf(v.look) === "3d" ? "3D" : "pixel art"}.
+${(v.scenes || []).length ? `The script, scene by scene${starts.length === v.scenes.length ? " (with the second each one starts)" : ""}:
+${v.scenes.map((x, i) => `${i + 1}.${starts.length === v.scenes.length ? ` [${(+starts[i]).toFixed(1)} s]` : ""} VOICE: ${clip(x.say, 400)}\n   PICTURE: ${clip(x.image, 300)}`).join("\n")}
+` : ""}
+${CHANNEL_RULES}
+
+Find the problems a viewer would notice, and say exactly when:
+- Animation: parts popping in or vanishing, frozen shots, jumpy camera, the picture not matching what the voice says, parts in the wrong place.
+- Pixel art: unreadable shapes, flicker, muddy colors, things too small for a phone.
+- Effect: distracting or missing effects.
+- On-screen text: typos, words cut off or hidden, captions out of sync with the voice, too long to read.
+- Script: wrong or doubtful facts, a weak first 3 seconds, a boring stretch, a confusing sentence.
+- Audio: cut words, mispronounced words, odd pauses or silence, music over the voice, sudden volume jumps, clicks.
+Only real problems, the important ones first, at most 12. If the video is good, give fewer notes. Each note says what to change, in 1-2 short plain sentences, as an instruction to the animator.
+${open.length ? `The creator already wrote these notes, don't repeat them:\n${open.map(n => `- ${mmssOf(n.at)} ${clip(n.text, 160)}`).join("\n")}\n` : ""}
+Reply with ONE JSON object only (no markdown), in English:
+{"summary":"2-3 sentences: your verdict, the best part and the weakest part","hook":"one sentence: do the first 3 seconds make you keep watching, and why","notes":[{"at":12.5,"para":"one of: ${NOTE_FOR.join(", ")}","text":"what to change"}]}
+"at" is the second where the problem starts.`;
+}
+const mmssOf = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
 function kitPrompt(v) {
   const script = String(v.script || (v.scenes || []).map(x => x.say).join("\n\n")).slice(0, 16000);
   return CLAUDE_INTRO + `Video: ${v.title || v.topic}\nScript:\n${script}\n\n${TITLE_GUIDE}
@@ -402,6 +427,7 @@ export class Store extends DurableObject {
   async failTask(t, error) {
     Object.assign(t, { status: "failed", error }); await this.put("brain:" + t.id, t);
     if (t.kind === "make" && t.videoId) await this.patchVideo(t.videoId, { status: "failed", step: "Failed", error: "Claude on your Mac: " + error });
+    if (t.kind === "watch" && t.videoId) { const v = await this.get("video:" + t.videoId, null); if (v?.watch?.task === t.id) await this.patchVideo(v.id, { watch: { ...v.watch, status: "failed", error: "Gemini on your Mac: " + error } }); }
     const wait = { script: "scriptWait", thumbs: "thumbsWait", kit: "kitWait" }[t.kind];
     if (wait && t.videoId) { const v = await this.get("video:" + t.videoId, null); if (v?.hub && v[wait]?.task === t.id) await this.patchVideo(v.id, { [wait]: null, error: "Claude on your Mac: " + error }); }
     if (t.kind === "stage" && t.projectId) {
@@ -423,7 +449,23 @@ export class Store extends DurableObject {
       if (!err) { Object.assign(t, { status: "done", done: Date.now(), prompt: "" }); await this.put("brain:" + t.id, t); }
       return err;
     }
-    if (!j || typeof j !== "object") return "Claude's answer wasn't valid JSON";
+    if (!j || typeof j !== "object") return t.kind === "watch" ? "Gemini's answer wasn't valid JSON" : "Claude's answer wasn't valid JSON";
+    if (t.kind === "watch") {
+      const v = await this.get("video:" + t.videoId, null);
+      if (!Array.isArray(j.notes)) return "Gemini's answer had no notes list";
+      if (v && v.watch?.task === t.id) {
+        const end = v.duration || 1e9, starts = (t.version === (v.version || 1) ? v.sceneStarts : v.prev?.sceneStarts) || [];
+        const notes = j.notes.map(n => {
+          const at = Math.min(end, Math.max(0, +n?.at || 0)), text = String(n?.text || "").trim().slice(0, 500);
+          let scene = 0; starts.forEach((x, i) => { if (at >= x) scene = i; });
+          return text && { id: uid(), at: Math.round(at * 10) / 10, para: NOTE_FOR.includes(n.para) ? n.para : "Animation", text, scene: starts.length ? scene + 1 : null };
+        }).filter(Boolean).slice(0, 15).sort((a, b) => a.at - b.at);
+        v.watch = { status: "done", task: t.id, version: t.version, t: v.watch.t, done: Date.now(), summary: String(j.summary || "").trim().slice(0, 700), hook: String(j.hook || "").trim().slice(0, 300), notes, total: notes.length };
+        v.updated = Date.now(); await this.put("video:" + v.id, v);
+      }
+      Object.assign(t, { status: "done", done: Date.now(), prompt: "" }); await this.put("brain:" + t.id, t);
+      return null;
+    }
     if ((t.kind === "script" || t.kind === "thumbs") && t.videoId) {
       const r = await hubTaskDone(this, t, j, HUBX);
       if (typeof r === "string") return r;
@@ -886,7 +928,7 @@ Reply with ONE JSON object only, in English, the WHOLE script again:
       if (p === "/takes" && m === "GET") return json({ stats: await this.get("takes:stats", { reused: 0, reusedChars: 0, made: 0, madeChars: 0 }), count: (await this.get("takes", [])).length });
       // ───────── Reviewing a draft: notes at a time ("at 0:04 this part hides the valve"), the quality findings,
       // the first 3 seconds approved for this version, and "fix with my notes" (Claude redoes the shots, the voice is reused)
-      mm = p.match(/^\/videos\/([\w-]+)\/(notes|qa|hook|fix|cover|predict|strip|takes)(?:\/([\w-]+))?$/);
+      mm = p.match(/^\/videos\/([\w-]+)\/(notes|qa|hook|fix|cover|predict|strip|takes|watch)(?:\/([\w-]+))?$/);
       if (mm && m !== "GET") {
         const key = "video:" + mm[1], v = await this.get(key, null);
         if (!v) return json({ error: "not found" }, 404);
@@ -937,6 +979,22 @@ Reply with ONE JSON object only, in English, the WHOLE script again:
           // The thumbnail you approved (its words and color): the delivery package draws it again from the video's first picture
           const text = String(body.text || "").trim().slice(0, 40);
           v.cover = text ? { text, color: /^#[0-9a-f]{6}$/i.test(body.color) ? body.color : "#ffe14d", version: v.version || 1, t: Date.now() } : null;
+        } else if (kind === "watch" && !sub && m === "POST") {
+          // 👁 Gemini watches it: a task for the helper on your Mac (only one that says Gemini CLI is signed in takes it)
+          if (!v.parts || v.fileType === "mp3") return json({ error: "there's no draft video to watch yet" }, 400);
+          if (["queued", "working"].includes(v.watch?.status)) { const o = await this.get("brain:" + v.watch.task, null); if (o && ["queued", "working"].includes(o.status)) return json({ video: v }); }
+          const g = await this.get("gpu", {});
+          if (!g.gemini) return json({ error: "Gemini isn't set up on your Mac yet: open Terminal and run npm i -g @google/gemini-cli, then type gemini once and sign in with your Google account (then the helper finds it on its own)" }, 400);
+          const task = await this.newTask("watch", watchPrompt(v), { videoId: v.id, version: v.version || 1 });
+          v.watch = { status: "queued", task: task.id, version: v.version || 1, t: Date.now() };
+        } else if (kind === "watch" && sub && m === "POST") {
+          // Keep one of Gemini's notes (it becomes your note, marked "Gemini") or let it go
+          const ws = v.watch?.notes || [], n = sub === "all" ? null : ws.find(x => x.id === sub);
+          if (sub !== "all" && !n) return json({ error: "no such note" }, 404);
+          const take = sub === "all" ? ws : [n];
+          if (body.keep) for (const x of take) (v.notes ||= []).push({ id: uid(), at: x.at, text: x.text, para: x.para, zone: null, photo: null, scene: x.scene, version: v.watch.version || v.version || 1, by: "gemini", t: Date.now() });
+          v.notes = (v.notes || []).slice(-60);
+          v.watch.notes = ws.filter(x => !take.includes(x));
         } else if (kind === "fix" && m === "POST") {
           const open = (v.notes || []).filter(n => !n.resolved);
           if (!open.length) return json({ error: "add a note first: what should change, and at what second" }, 400);
@@ -1091,27 +1149,32 @@ Reply with ONE JSON object only, in English, the WHOLE script again:
       if (p === "/work/waiting" && m === "GET") {
         const device = String(url.searchParams.get("device") || "").slice(0, 80);
         const bids = (await this.get("brain", [])).slice(-30), ball = await this.ctx.storage.get(bids.map(id => "brain:" + id));
-        const brain = [...ball.values()].some(x => x && (x.status === "queued" || (x.status === "working" && (Date.now() - x.claimedAt > 30 * 60e3 || (!!device && (!x.device || x.device === device))))));
+        const gem = !!(await this.get("gpu", {})).gemini;
+        const brain = [...ball.values()].some(x => x && (x.kind !== "watch" || gem) && (x.status === "queued" || (x.status === "working" && (Date.now() - x.claimedAt > 30 * 60e3 || (!!device && (!x.device || x.device === device))))));
         const vids = (await this.get("videos", [])).slice(0, 30), vall = await this.ctx.storage.get(vids.map(id => "video:" + id));
         return json({ waiting: brain || [...vall.values()].some(v => v?.status === "queued") });
       }
       if (p === "/brain/next" && m === "POST") {
         const g = await this.get("gpu", {});
-        await this.put("gpu", { ...g, at: Date.now(), device: String(body.device || g.device || "").slice(0, 80), claude: true });
+        const can = Array.isArray(body.can) ? body.can : [];
+        await this.put("gpu", { ...g, at: Date.now(), device: String(body.device || g.device || "").slice(0, 80), claude: true, gemini: can.includes("watch") });
         const ids = await this.get("brain", []), all = await this.ctx.storage.get(ids.map(id => "brain:" + id));
         const list = ids.map(id => all.get("brain:" + id)).filter(Boolean).reverse();
         // The helper only asks when it's free: a task still "working" on this same Mac (or taken by an older helper that
         // didn't say which Mac) was cut off by a restart, so it's taken back right away instead of after 30 minutes
         const device = String(body.device || "").slice(0, 80);
         const cutOff = x => x.status === "working" && (Date.now() - x.claimedAt > 30 * 60e3 || (!!device && (!x.device || x.device === device)));
-        const t = list.find(cutOff) || list.find(x => x.status === "queued");
+        // Only a helper with Gemini CLI signed in takes a "watch" (Gemini watches the draft)
+        const fit = x => x.kind !== "watch" || can.includes("watch");
+        const t = list.find(x => fit(x) && cutOff(x)) || list.find(x => fit(x) && x.status === "queued");
         if (!t) return json({ task: null });
         if (++t.tries > 3) { await this.failTask(t, "Claude didn't finish after 3 tries"); return json({ task: null }); }
         Object.assign(t, { status: "working", claimedAt: Date.now(), device: device || null }); await this.put("brain:" + t.id, t);
         if (t.videoId && t.kind === "make") await this.patchVideo(t.videoId, { step: "Claude is planning the shots on your Mac", pct: 4 });
+        if (t.kind === "watch") { const v = await this.get("video:" + t.videoId, null); if (v?.watch?.task === t.id) await this.patchVideo(v.id, { watch: { ...v.watch, status: "working", started: Date.now() } }); }
         let pixel = null;
         if (t.kind === "make" && t.videoId) { const v = await this.get("video:" + t.videoId, null); if (v && v.mode !== "voice" && lookOf(v.look) === "pixel") pixel = { pixel: true, scenes: (v.scenes || []).length || undefined }; }
-        return json({ task: { id: t.id, kind: t.kind, prompt: t.prompt, hard: !!t.hard, ...pixel } });
+        return json({ task: { id: t.id, kind: t.kind, prompt: t.prompt, hard: !!t.hard, ...pixel, ...(t.kind === "watch" ? { videoId: t.videoId, version: t.version } : {}) } });
       }
       mm = p.match(/^\/brain\/([\w-]+)\/(done|fail)$/);
       if (mm && m === "POST") {
@@ -1138,7 +1201,8 @@ Reply with ONE JSON object only, in English, the WHOLE script again:
         // 3D first: GitHub only starts its "every 5 minutes" runner every few hours, so it's the backup for when the Mac is off.
         const gpu = body.look === "3d", any = gpu && body.any === true;
         const fits = x => (any || (x.look === "3d") === gpu) && (!x.hub || body.phases === true), stale = x => x.look === "3d" ? 90 * 60e3 : 40 * 60e3;
-        if (gpu) await this.put("gpu", { at: Date.now(), device: String(body.device || "").slice(0, 80), busy: false, any });
+        const g0 = gpu ? await this.get("gpu", {}) : null;   // keeps what the brain side said (Claude, Gemini)
+        if (gpu) await this.put("gpu", { claude: g0.claude, gemini: g0.gemini, at: Date.now(), device: String(body.device || "").slice(0, 80), busy: false, any });
         const order = any ? [...list.filter(x => x.look === "3d"), ...list.filter(x => x.look !== "3d")] : list;
         // The helper only asks when it's free, so an order still "working" on this same Mac was cut off (sleep, restart):
         // it goes back to it right away and the render goes on from the frames it kept
@@ -1146,7 +1210,7 @@ Reply with ONE JSON object only, in English, the WHOLE script again:
         const v = (gpu && device && order.find(x => x.status === "working" && x.byDevice === device && (!x.hub || body.phases === true)))
           || order.find(x => fits(x) && x.status === "queued") || order.find(x => fits(x) && x.status === "working" && Date.now() - (x.claimedAt || 0) > stale(x));
         if (!v) return json({ job: null });
-        if (gpu) await this.put("gpu", { at: Date.now(), device, busy: true, any });
+        if (gpu) await this.put("gpu", { claude: g0.claude, gemini: g0.gemini, at: Date.now(), device, busy: true, any });
         const wasWorking = v.status === "working";
         // A new draft of a hub video: the one before is kept for "before / after"
         if (v.hub && v.phase === "draft" && v.parts && !wasWorking && v.version) {

@@ -144,3 +144,48 @@ test("old voices: offered once per video, kept only when Whisper hears the scene
   await s.call("/videos/o1/takes", "POST", { saved: 1 });
   assert.deepEqual((await s.call("/takes/old")).body.videos, []);
 });
+
+// 👁 Gemini watches it: a task only a helper with Gemini CLI takes; its notes are suggestions until you keep them
+test("Gemini watches the draft: only a helper with Gemini takes it, and its notes wait for your OK", async () => {
+  const s = await doneVideo();
+  // Gemini isn't set up on the Mac yet: the page says how
+  assert.match((await s.call("/videos/v1/watch", "POST", {})).body.error, /gemini-cli/);
+  await s.call("/brain/next", "POST", { device: "Mac", can: ["watch"] });   // a helper that has Gemini
+  const v = (await s.call("/videos/v1/watch", "POST", {})).body.video;
+  assert.equal(v.watch.status, "queued");
+  assert.match(s.mem.get("brain:" + v.watch.task).prompt, /LISTEN to its audio[\s\S]*\[2\.5 s\] VOICE: b/);
+  // asking twice doesn't make a second task
+  assert.equal((await s.call("/videos/v1/watch", "POST", {})).body.video.watch.task, v.watch.task);
+  // a helper without Gemini doesn't take it (and isn't kept from its upkeep by it)
+  assert.equal((await s.call("/brain/next", "POST", { device: "Mac" })).body.task, null);
+  assert.equal((await s.call("/work/waiting?device=Mac")).body.waiting, false);
+  const task = (await s.call("/brain/next", "POST", { device: "Mac", can: ["watch"] })).body.task;
+  assert.deepEqual([task.kind, task.videoId, task.version], ["watch", "v1", 1]);
+  assert.equal(s.mem.get("video:v1").watch.status, "working");
+  const text = "Here:\n" + JSON.stringify({ summary: "Good build.", hook: "Strong.", notes: [
+    { at: 6.4, para: "Audio", text: "The voice cuts off on 'valve'." }, { at: 1.2, para: "Weird", text: "The lid pops in." }, { at: 99, para: "Script", text: "" }] });
+  assert.equal((await s.call(`/brain/${task.id}/done`, "POST", { text })).body.ok, true);
+  let w = s.mem.get("video:v1").watch;
+  assert.deepEqual([w.status, w.summary, w.notes.map(n => [n.at, n.para, n.scene])], ["done", "Good build.", [[1.2, "Animation", 1], [6.4, "Audio", 3]]]);
+  assert.equal((s.mem.get("video:v1").notes || []).length, 0);   // nothing goes to Claude until you keep it
+  // Keep one, dismiss the other
+  let r = (await s.call(`/videos/v1/watch/${w.notes[1].id}`, "POST", { keep: true })).body.video;
+  assert.deepEqual([r.notes.length, r.notes[0].by, r.notes[0].at, r.notes[0].scene, r.watch.notes.length], [1, "gemini", 6.4, 3, 1]);
+  r = (await s.call(`/videos/v1/watch/${r.watch.notes[0].id}`, "POST", { keep: false })).body.video;
+  assert.deepEqual([r.notes.length, r.watch.notes.length], [1, 0]);
+});
+test("Gemini failing shows why on the draft", async () => {
+  const s = await doneVideo();
+  await s.call("/brain/next", "POST", { device: "Mac", can: ["watch"] });
+  await s.call("/videos/v1/watch", "POST", {});
+  const task = (await s.call("/brain/next", "POST", { device: "Mac", can: ["watch"] })).body.task;
+  await s.call(`/brain/${task.id}/fail`, "POST", { error: "Gemini CLI isn't signed in on this Mac" });
+  assert.match(s.mem.get("video:v1").watch.error, /Gemini on your Mac: Gemini CLI isn't signed in/);
+});
+test("the copy for Gemini stays small, even for a long video", async () => {
+  const { reviewCopyArgs } = await import("../scripts/render-lib.mjs");
+  for (const secs of [20, 60, 180, 600]) {
+    const a = reviewCopyArgs("in.mp4", "out.mp4", secs), kb = parseInt(a[a.indexOf("-b:v") + 1]) + parseInt(a[a.indexOf("-b:a") + 1]);
+    assert.ok(kb * secs / 8 / 1024 <= 12.5, `${secs} s → ${(kb * secs / 8 / 1024).toFixed(1)} MB`);
+  }
+});

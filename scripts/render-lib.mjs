@@ -100,3 +100,11 @@ export function sceneCuts(says, gaps, total) {
   for (let k = 0; k < n; k++) if (Math.abs(edges[k + 1] - edges[k] - exp[k]) > exp[k] * 0.55) return null;
   return out;
 }
+
+// A light copy for Gemini (it's sent inside the request, so it has to stay small): 540 px wide, 15 fps, mono voice
+export function reviewCopyArgs(input, output, secs) {
+  const total = 11 * 8 * 1024 / Math.max(1, secs), audio = total < 500 ? 48 : 64, video = Math.max(90, Math.min(1400, Math.floor(total - audio - 8)));
+  const small = video < 200;
+  return ["-y", "-i", input, "-vf", `scale=${small ? 360 : 540}:-2,fps=${small ? 10 : 15}`, "-c:v", "libx264", "-preset", "veryfast", "-b:v", video + "k", "-maxrate", Math.round(video * 1.3) + "k",
+    "-bufsize", video * 2 + "k", "-c:a", "aac", "-b:a", audio + "k", "-ac", "1", "-movflags", "+faststart", output];
+}

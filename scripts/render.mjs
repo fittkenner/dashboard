@@ -18,7 +18,7 @@ import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { studioToken, readStudio } from "./lib.mjs";
 import { makePixelVideo, testPixelProgram, programOf } from "./pixel/make.mjs";
-import { takeHash, splitByWords, parseFreezes, parseSilences, qaChecks, sceneStarts, sceneCuts, framesKey, framesToRedo, captionGroups, toSrt } from "./render-lib.mjs";
+import { takeHash, splitByWords, parseFreezes, parseSilences, qaChecks, sceneStarts, sceneCuts, framesKey, framesToRedo, captionGroups, toSrt, reviewCopyArgs } from "./render-lib.mjs";
 
 const pw = process.env.DASHBOARD_PASSWORD;
 const BASE = (process.env.STUDIO_URL || readStudio()?.url || "").replace(/\/$/, "");
@@ -450,11 +450,64 @@ function claudeOnce(prompt, { hard = false, long = hard } = {}) {
     p.stdin.end(prompt);
   });
 }
+// ───────── Gemini on the Mac: watches a draft (picture and sound) and leaves notes at the second ─────────
+// Gemini CLI with the Google account you signed in with (`gemini` in Terminal, your Gemini plan), never an API key.
+// The helper looks for it every 10 minutes, so installing it later needs no restart.
+const GEMINI_BIN = process.env.GEMINI_BIN || "gemini";
+let geminiOk = false, geminiCheck = 0;
+function geminiReady() {
+  if (Date.now() - geminiCheck > 10 * 60e3) {
+    geminiCheck = Date.now();
+    const was = geminiOk, r = spawnSync(GEMINI_BIN, ["--version"], { timeout: 20e3, env: cleanEnv(), encoding: "utf8" });
+    geminiOk = r.status === 0 && /\d+\.\d+/.test(r.stdout || "");
+    if (geminiOk !== was) console.log(geminiOk ? `Gemini CLI ${String(r.stdout).trim()} found: Gemini can watch your drafts` : "Gemini CLI isn't on this Mac (npm i -g @google/gemini-cli to add it)");
+  }
+  return geminiOk;
+}
+function geminiOnce(prompt, cwd) {
+  return new Promise((resolve, reject) => {
+    const p = spawn(GEMINI_BIN, ["-p", prompt, "-o", "json", "--skip-trust", "--approval-mode", "plan", ...(process.env.GEMINI_MODEL ? ["-m", process.env.GEMINI_MODEL] : [])],
+      { cwd, env: cleanEnv(), stdio: ["ignore", "pipe", "pipe"] });
+    let out = "", err = "";
+    const timer = setTimeout(() => { p.kill("SIGTERM"); reject(new Error("Gemini took more than 12 minutes")); }, 12 * 60e3);
+    p.stdout.on("data", d => { out += d; }); p.stderr.on("data", d => { err = (err + d).slice(-4000); });
+    p.on("error", e => { clearTimeout(timer); geminiCheck = 0; reject(new Error(e.code === "ENOENT" ? "Gemini CLI isn't installed on this Mac: npm i -g @google/gemini-cli" : e.message)); });
+    p.on("close", code => {
+      clearTimeout(timer);
+      let j = null; try { j = JSON.parse(out.slice(out.indexOf("{"))); } catch {}
+      if (j?.response && !j.error) return resolve(String(j.response));
+      const msg = String(j?.error?.message || err || out || `exit ${code}`).trim().split("\n").slice(-2).join(" ");
+      reject(new Error(/log ?in|auth|credential|sign in|oauth|GEMINI_API_KEY/i.test(msg) ? "Gemini CLI isn't signed in on this Mac: open Terminal, type gemini and sign in with your Google account" : "Gemini: " + msg.slice(0, 300)));
+    });
+  });
+}
+async function watchTurn(task) {
+  const dir = mkdtempSync(path.join(tmpdir(), "watch-"));
+  try {
+    const file = path.join(dir, "draft.mp4"), copy = path.join(dir, "review.mp4");
+    writeFileSync(file, await api(`/videos/${task.videoId}/file`));
+    execFileSync("ffmpeg", reviewCopyArgs(file, copy, duration(file)), { stdio: ["ignore", "ignore", "pipe"], maxBuffer: 64 << 20 });
+    rmSync(file, { force: true });
+    console.log(`  review copy for Gemini: ${(statSync(copy).size / 1048576).toFixed(1)} MB`);
+    return await geminiOnce(`${task.prompt}\n\nThe video: @review.mp4`, dir);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+}
 async function brainTurn() {
   let task = null;
-  try { ({ task } = await api("/brain/next", { method: "POST", body: { device: hostname() } })); } catch { return false; }
+  try { ({ task } = await api("/brain/next", { method: "POST", body: { device: hostname(), can: geminiReady() ? ["watch"] : [] } })); } catch { return false; }
   if (!task) return false;
   busyTask = task.id;
+  if (task.kind === "watch") {
+    console.log(`Gemini task ${task.id}: watching draft ${task.videoId} (version ${task.version})`);
+    try {
+      const r = await api(`/brain/${task.id}/done`, { method: "POST", body: { text: await watchTurn(task) } });
+      console.log(r.ok ? `Gemini task ${task.id} done` : `Gemini task ${task.id}: ${r.error} (trying again)`);
+    } catch (e) {
+      console.log(`Gemini task ${task.id} failed: ${e.message}`);
+      await api(`/brain/${task.id}/fail`, { method: "POST", body: { error: String(e.message).slice(0, 400) } }).catch(() => {});
+    } finally { busyTask = null; }
+    return true;
+  }
   console.log(`Claude task ${task.id} (${task.kind}) on ${task.hard && hardOn() ? HARD_MODEL + " (falls back to " + MODEL + ")" : MODEL}, ${EFFORT} effort`);
   try {
     let text = await claudeCode(task.prompt, { hard: !!task.hard });
