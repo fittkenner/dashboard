@@ -41,8 +41,10 @@ export async function pixelInfo(dir, prog) {
 }
 
 // program: the JavaScript Claude wrote · durations: seconds of each scene · dir: an empty work folder
-export async function makePixelVideo({ program, durations, dir, width = 1440, height = 2560, fps = 30, crf = 14, progress = () => {}, timeout = 30 * 60e3 }) {
-  const prog = path.join(dir, "program.mjs"), durs = path.join(dir, "durations.json"), video = path.join(dir, "visual.mp4");
+// native: keep the program's own size and frame rate, lossless (FFV1 in RGB): fast, and the final pass enlarges it once
+// to the size it needs (720p for a draft, 1440p for the final) instead of encoding 1440p twice
+export async function makePixelVideo({ program, durations, dir, width = 1440, height = 2560, fps = 30, crf = 14, native = false, progress = () => {}, timeout = 30 * 60e3 }) {
+  const prog = path.join(dir, "program.mjs"), durs = path.join(dir, "durations.json"), video = path.join(dir, native ? "visual.mkv" : "visual.mp4");
   writeFileSync(prog, String(program || ""));
   writeFileSync(durs, JSON.stringify(durations));
   const info = await pixelInfo(dir, prog);
@@ -51,7 +53,7 @@ export async function makePixelVideo({ program, durations, dir, width = 1440, he
   await new Promise((resolve, reject) => {
     const p = run(dir, [prog, durs]);
     const ff = spawn("ffmpeg", ["-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", `${info.w}x${info.h}`, "-r", String(info.fps), "-i", "-",
-      "-vf", `scale=${width}:${height}:flags=neighbor,fps=${fps},format=yuv420p`, "-c:v", "libx264", "-preset", "veryfast", "-crf", String(crf), video],
+      ...(native ? ["-c:v", "ffv1", "-pix_fmt", "bgr0"] : ["-vf", `scale=${width}:${height}:flags=neighbor,fps=${fps},format=yuv420p`, "-c:v", "libx264", "-preset", "veryfast", "-crf", String(crf)]), video],
       { stdio: ["pipe", "ignore", "pipe"] });
     p.stdout.pipe(ff.stdin);
     ff.stdin.on("error", () => {});

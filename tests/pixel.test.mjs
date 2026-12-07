@@ -87,3 +87,13 @@ test("errorOf keeps the error and the line in Claude's program", () => {
   const e = errorOf("file:///x/program.mjs:3\nReferenceError: nope is not defined\n    at Object.draw (file:///x/program.mjs:3:9)\n    at file:///y/run.mjs:65:40\n");
   assert.match(e, /ReferenceError: nope/); assert.doesNotMatch(e, /run\.mjs/);
 });
+test("native: the program's own size and frame rate, lossless, for the final pass to enlarge once", { skip: !hasFfmpeg && "no ffmpeg" }, async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "pixel-"));
+  try {
+    const video = await makePixelVideo({ program: DEMO, durations: [1, 1], dir, native: true });
+    const probe = spawnSync("ffprobe", ["-v", "error", "-select_streams", "v:0", "-count_frames", "-show_entries", "stream=codec_name,width,height,nb_read_frames", "-of", "csv=p=0", video], { encoding: "utf8" }).stdout.trim().split(",");
+    const info = JSON.parse(spawnSync(process.execPath, [new URL("../scripts/pixel/run.mjs", import.meta.url).pathname, path.join(dir, "program.mjs"), "--info"], { encoding: "utf8" }).stdout || "{}");
+    assert.equal(probe[0], "ffv1");
+    if (info.w) assert.deepEqual(probe.slice(1).map(Number), [info.w, info.h, 2 * info.fps]);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});

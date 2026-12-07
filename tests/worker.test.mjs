@@ -98,3 +98,15 @@ test("Fable 5.2 only for 3D scenes and fixes with notes; Opus 5.5 for the rest",
   assert.equal(await hardOf({ id: "b", look: "3d", scenes: [{ say: "x" }] }), true);
   assert.equal(await hardOf({ id: "c", look: "pixel", scenes: [{ say: "x" }], fixing: ["n1"] }), true);
 });
+test("the time left learns your Mac apart from the cloud, and Claude's planning time", async () => {
+  const s = await withVideos([{ id: "p1", look: "pixel", seconds: 60 }]);
+  await s.storage.put("gpu", { at: Date.now(), device: "Mac", any: true });
+  await s.storage.put("rstats", { pixel: { perSec: 30, n: 5 } });   // the slow cloud
+  const left = async () => { const v = (await s.call("/videos")).body.videos[0]; return (v.readyAt - v.startsAt) / 60e3; };
+  assert.ok(await left() < 10, "on the Mac it doesn't use the cloud's slow numbers");
+  await s.store.learnPlan(3 * 60e3);
+  assert.equal((await s.storage.get("rstats")).plan.ms, 3 * 60e3);
+  await s.store.learnSpeed({ look: "pixel", by: "mac", startedAt: Date.now() - 6 * 60e3, duration: 60 });
+  const st = await s.storage.get("rstats");
+  assert.ok(st["pixel@mac"] && st.pixel.perSec === 30);
+});

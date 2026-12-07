@@ -243,12 +243,12 @@ async function make(job) {
       await step(captions ? "Adding subtitles" : "Finishing", 90, Math.round(postSeconds(script)));
       out = path.join(dir, "short.mp4");
       run("ffmpeg", ["-y", "-i", vis.video, "-i", sound,
-        "-vf", `tpad=stop_mode=clone:stop_duration=2${draft ? `,scale=720:1280:flags=${job.plan?.kind === "pixelfx" || job.look !== "3d" ? "neighbor" : "lanczos"}` : ""}${captions ? `,ass='${path.join(dir, "subs.ass").replace(/\\/g, "/").replace(/:/g, "\\:")}'` : ""}`, ...finalEncode(script, draft),
+        "-vf", `${vis.native ? `fps=${FPS},scale=${draft ? "720:1280" : `${W}:${H}`}:flags=neighbor,` : ""}tpad=stop_mode=clone:stop_duration=2${draft && !vis.native ? `,scale=720:1280:flags=${job.plan?.kind === "pixelfx" || job.look !== "3d" ? "neighbor" : "lanczos"}` : ""}${captions ? `,ass='${path.join(dir, "subs.ass").replace(/\\/g, "/").replace(/:/g, "\\:")}'` : ""}`, ...finalEncode(script, draft),
         "-c:a", "aac", "-b:a", "160k", "-shortest", "-movflags", "+faststart", out]);
       await step("Checking the video", 94, 30);
       qa = qualityCheck(out, script, wantVoice);
       thumb = path.join(dir, "thumb.jpg");
-      run("ffmpeg", ["-y", "-ss", String(Math.min(2.5, script.scenes[0].dur * 0.7)), "-i", vis.video, "-vf", "scale=1080:1920:flags=lanczos", "-q:v", "2", "-frames:v", "1", thumb]);
+      run("ffmpeg", ["-y", "-ss", String(Math.min(2.5, script.scenes[0].dur * 0.7)), "-i", vis.video, "-vf", `scale=1080:1920:flags=${vis.native ? "neighbor" : "lanczos"}`, "-q:v", "2", "-frames:v", "1", thumb]);
       if (phase !== "final") try { strip = makeStrip(out, dir); } catch (e) { console.log(`  ${job.id}: no frame strip (${String(e.message).slice(0, 120)})`); }
     }
 
@@ -307,9 +307,9 @@ function cleanFrames() {
 async function pixelVideo(job, script, dir, step) {
   await step("Drawing with pixelfx", 18);
   const durations = script.scenes.map(s => s.dur);
-  const video = await makePixelVideo({ program: job.plan.program, durations, dir, width: W, height: H, fps: FPS,
+  const video = await makePixelVideo({ program: job.plan.program, durations, dir, native: true,
     progress: (n, total, eta) => step(`Drawing frame ${n} of ${total}`, 18 + Math.round(70 * n / total), eta == null ? undefined : Math.round(eta + postSeconds(script))) });
-  return { video };
+  return { video, native: true };
 }
 async function visuals(job, script, dir, step, draft = false) {
   if (job.plan?.kind === "pixelfx") return pixelVideo(job, script, dir, step);

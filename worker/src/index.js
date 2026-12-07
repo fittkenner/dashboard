@@ -327,9 +327,17 @@ export class Store extends DurableObject {
   // Seconds of work per second of video for each look: starts with a guess and learns from every finished video
   async learnSpeed(v) {
     if (!v.startedAt || !v.duration || v.fileType === "mp3") return;
-    const look = lookOf(v.look), stats = await this.get("rstats", {}), g = RENDER_GUESS[look], old = stats[look] || { perSec: g.perSec, n: 0 };
+    // Your Mac and the cloud learn apart: the cloud (GitHub) is much slower, and mixing them made the Mac's times look long
+    const look = lookOf(v.look), key = look + (v.by === "mac" ? "@mac" : ""), stats = await this.get("rstats", {}), g = RENDER_GUESS[look], old = stats[key] || { perSec: g.perSec, n: 0 };
     const sample = Math.min(g.perSec * 10, Math.max(g.perSec * 0.2, ((Date.now() - v.startedAt) / 1000 - g.fixed) / v.duration));
-    stats[look] = { perSec: old.n ? old.perSec * 0.6 + sample * 0.4 : sample, n: Math.min(old.n + 1, 99), t: Date.now() };
+    stats[key] = { perSec: old.n ? old.perSec * 0.6 + sample * 0.4 : sample, n: Math.min(old.n + 1, 99), t: Date.now() };
+    await this.put("rstats", stats);
+  }
+  // How long Claude takes to plan a video on your Mac, learned from the last ones (it starts at 8 minutes)
+  async learnPlan(ms) {
+    if (!(ms > 20e3 && ms < 3 * 3600e3)) return;
+    const stats = await this.get("rstats", {}), old = stats.plan;
+    stats.plan = { ms: old?.n ? old.ms * 0.6 + ms * 0.4 : ms, n: Math.min((old?.n || 0) + 1, 99), t: Date.now() };
     await this.put("rstats", stats);
   }
   // Fills startsAt / readyAt on the videos not done yet: each look has its own line (Pixel on GitHub, 3D on your Mac),
@@ -337,7 +345,13 @@ export class Store extends DurableObject {
   async etas(list) {
     const stats = await this.get("rstats", {}), now = Date.now(), mac = await this.macOnline(), g0 = await this.get("gpu", null), macAll = mac && !!g0?.any;
     const laneOf = look => macAll ? "3d" : look;
-    const est = v => { const look = lookOf(v.look), g = RENDER_GUESS[look]; return (g.fixed + (stats[look]?.perSec || g.perSec) * (v.seconds || 45)) * 1000; };
+    // Seconds of work per second of video where it'll run: your Mac's own numbers (a guess until it has some) or the cloud's
+    const est = v => {
+      const look = lookOf(v.look), g = RENDER_GUESS[look], onMac = v.status === "working" ? v.by === "mac" : laneOf(look) === "3d";
+      const perSec = onMac ? stats[look + "@mac"]?.perSec || (look === "3d" ? stats[look]?.perSec : null) || g.perSec : stats[look]?.perSec || g.perSec;
+      return (g.fixed + perSec * (v.seconds || 45)) * 1000;
+    };
+    const planMs = stats.plan?.ms || CLAUDE_PLAN_MS;
     const lane = { pixel: now, "3d": now }, open = [...list].reverse().filter(v => ["working", "queued", "planning"].includes(v.status));
     for (const v of open.filter(v => v.status === "working")) {
       const look = lookOf(v.look), live = v.eta && now - (v.etaAt || 0) < 3 * 60e3;
@@ -351,7 +365,7 @@ export class Store extends DurableObject {
       // 3D and Claude's planning both need your Mac: while it's off nobody can say when
       if ((look === "3d" || v.status === "planning") && !mac) { v.startsAt = v.readyAt = null; continue; }
       // Claude's plan counts from when it was asked for (so the wait goes down), at least a minute while it isn't back
-      const plan = v.status === "planning" ? Math.max(60e3, (v.planAt || now) + CLAUDE_PLAN_MS - now) : 0;
+      const plan = v.status === "planning" ? Math.max(60e3, (v.planAt || now) + planMs - now) : 0;
       const ready = now + plan + START_WAIT[laneOf(look)], behind = lane[laneOf(look)] > ready;
       v.startsAt = Math.max(lane[laneOf(look)], ready); v.readyAt = v.startsAt + est(v); v.etaLive = false; v.onMac = laneOf(look) === "3d";
       // What it's waiting for, said on its card: Claude's plan, the video ahead in line, or the machine picking it up
@@ -1112,6 +1126,7 @@ Reply with ONE JSON object only, in English, the WHOLE script again:
           else await this.failTask(t, err);
           return json({ ok: false, error: err });
         }
+        if (t.kind === "make" && t.claimedAt) await this.learnPlan(Date.now() - t.claimedAt);
         return json({ ok: true });
       }
 
