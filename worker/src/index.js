@@ -774,6 +774,13 @@ Reply with ONE JSON object only, in English, the WHOLE script again:
 {"title":"${clip(body.title, 200).replace(/"/g, "'")} (or a better one if a note asks)","caption":"post caption with max 5 on-topic hashtags","scenes":[{"say":"narration","image":"what we SEE in this shot"}]}`, { seconds });
         return json({ task: this.taskView(task), mac: await this.macOnline() });
       }
+      // Finished videos with no frame strip yet (made before it existed): the Mac makes theirs while it's idle
+      if (p === "/strips/missing" && m === "GET") {
+        const ids = await this.get("videos", []), all = await this.ctx.storage.get(ids.slice(-200).map(id => "video:" + id));
+        const videos = [...all.values()].filter(v => v && v.status === "done" && v.parts && v.fileType !== "mp3" && !v.strip?.parts && (v.stripTried || 0) < 2)
+          .sort((a, b) => (b.done || 0) - (a.done || 0)).slice(0, 3).map(v => ({ id: v.id, duration: v.duration || 0 }));
+        return json({ videos });
+      }
       if (p === "/videos" && m === "POST") {
         const scenes = Array.isArray(body.scenes) ? body.scenes.slice(0, 80).map(cleanScene).filter(x => x.say || x.image) : [];
         const topic = String(body.topic || body.title || scenes[0]?.say || "").trim().slice(0, 500);
@@ -808,7 +815,7 @@ Reply with ONE JSON object only, in English, the WHOLE script again:
       if (p === "/takes" && m === "GET") return json({ stats: await this.get("takes:stats", { reused: 0, reusedChars: 0, made: 0, madeChars: 0 }), count: (await this.get("takes", [])).length });
       // ───────── Reviewing a draft: notes at a time ("at 0:04 this part hides the valve"), the quality findings,
       // the first 3 seconds approved for this version, and "fix with my notes" (Claude redoes the shots, the voice is reused)
-      mm = p.match(/^\/videos\/([\w-]+)\/(notes|qa|hook|fix|cover|predict)(?:\/([\w-]+))?$/);
+      mm = p.match(/^\/videos\/([\w-]+)\/(notes|qa|hook|fix|cover|predict|strip)(?:\/([\w-]+))?$/);
       if (mm && m !== "GET") {
         const key = "video:" + mm[1], v = await this.get(key, null);
         if (!v) return json({ error: "not found" }, 404);
@@ -832,6 +839,10 @@ Reply with ONE JSON object only, in English, the WHOLE script again:
         } else if (kind === "qa" && sub != null) {
           const x = (v.qa || [])[+sub]; if (!x) return json({ error: "no such finding" }, 404);
           x.ok = !!body.ok;
+        } else if (kind === "strip" && !sub && m === "POST") {
+          // The frame strip the Mac made later for a video that had none (or a try that didn't work: at most 2)
+          if (body.failed || !(+body.parts > 0)) v.stripTried = (v.stripTried || 0) + 1;
+          else v.strip = { parts: Math.min(8, +body.parts), every: +body.every || 0.5, cols: +body.cols || 10, total: +body.total || 0, w: +body.w || 72, h: +body.h || 128 };
         } else if (kind === "hook") {
           v.hookOk = body.ok ? { version: v.version || 1, t: Date.now() } : null;
         } else if (kind === "predict" && !sub && m === "POST") {

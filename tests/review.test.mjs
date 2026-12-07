@@ -106,3 +106,17 @@ test("Review script: «fix with my notes» needs notes and sends the whole scrip
   assert.equal(task.kind, "script");
   assert.match(task.prompt, /This is version 3 of the script/); assert.match(task.prompt, /- scene 2: sentence 2: name the tab/); assert.match(task.prompt, /1\. VOICE: A soda can is a tiny tank\./);
 });
+test("videos made before the frame strip get one later: listed until the Mac sends it, and only tried twice", async () => {
+  const s = await loadStore();
+  await s.storage.put("videos", ["a", "b", "c"]);
+  s.mem.set("video:a", { id: "a", status: "done", parts: 2, fileType: "mp4", done: 2 });
+  s.mem.set("video:b", { id: "b", status: "done", parts: 1, fileType: "mp3", done: 3 });
+  s.mem.set("video:c", { id: "c", status: "done", parts: 1, fileType: "mp4", done: 1, strip: { parts: 1 } });
+  assert.deepEqual((await s.call("/strips/missing")).body.videos.map(v => v.id), ["a"]);
+  await s.call("/videos/a/strip", "POST", { failed: true }); await s.call("/videos/a/strip", "POST", { failed: true });
+  assert.deepEqual((await s.call("/strips/missing")).body.videos, []);
+  s.mem.set("video:a", { ...s.mem.get("video:a"), stripTried: 0 });
+  const v = (await s.call("/videos/a/strip", "POST", { parts: 1, every: 0.5, cols: 10, total: 12, w: 72, h: 128 })).body.video;
+  assert.deepEqual(v.strip, { parts: 1, every: 0.5, cols: 10, total: 12, w: 72, h: 128 });
+  assert.deepEqual((await s.call("/strips/missing")).body.videos, []);
+});

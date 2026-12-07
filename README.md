@@ -129,6 +129,7 @@ Each order shows its state: *Waiting for your Mac*, *Claude planning*, *Ready to
   says what it's for (Animation, Pixel art, Effect, On-screen text, Script, Audio), can mark an area of the frame (Pixel
   notes reach Claude in the program's 360×640 pixels) and keeps a small photo; approve the first 3 seconds, turn the
   quality check into notes, reopen done notes and **Send to Claude** (Script notes ask first: they redo those voice lines).
+  Videos made before the frame strip existed get theirs from the Mac helper while it's idle.
 - **Resume**: if the Mac sleeps or restarts mid-render, it takes its order back and goes on from the frames it kept (`~/.cache/rat-society/frames`, cleaned after 3 days).
 - **Watch** streams from a link that expires after 6 hours, so it starts at once and jumps to any second.
 - **📦 Package**: one ZIP with the MP4, the approved cover (1080×1920 and 1280×720), `captions.srt`, `texts.txt` (title,

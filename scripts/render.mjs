@@ -44,6 +44,13 @@ async function api(p, { method = "GET", body, raw } = {}) {
 }
 const run = (cmd, args) => execFileSync(cmd, args, { stdio: ["ignore", "ignore", "pipe"], maxBuffer: 64 << 20 });
 const duration = f => +execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", f]).toString().trim();
+// The frame strip for "Review draft": a small frame every half second (at most 240), in a grid of 10 columns
+function makeStrip(video, dir) {
+  const secs = duration(video), every = Math.max(0.5, Math.ceil(secs / 240 * 2) / 2), total = Math.max(1, Math.ceil(secs / every)), rows = Math.ceil(total / 10);
+  const file = path.join(dir, "strip.jpg");
+  run("ffmpeg", ["-y", "-i", video, "-vf", `fps=1/${every},scale=72:128:flags=area,tile=10x${rows}`, "-frames:v", "1", "-q:v", "6", file]);
+  return { file, every, cols: 10, total, w: 72, h: 128 };
+}
 const LANGS = { english: "en", spanish: "es", español: "es", french: "fr", chinese: "zh", japanese: "ja", korean: "ko" };
 
 function parseJSON(text) {
@@ -222,13 +229,7 @@ async function make(job) {
       qa = qualityCheck(out, script, wantVoice);
       thumb = path.join(dir, "thumb.jpg");
       run("ffmpeg", ["-y", "-ss", String(Math.min(2.5, script.scenes[0].dur * 0.7)), "-i", vis.video, "-vf", "scale=1080:1920:flags=lanczos", "-q:v", "2", "-frames:v", "1", thumb]);
-      // The frame strip for "Review draft": a small frame every half second (at most 240), in a grid of 10 columns
-      try {
-        const secs = duration(out), every = Math.max(0.5, Math.ceil(secs / 240 * 2) / 2), total = Math.max(1, Math.ceil(secs / every)), rows = Math.ceil(total / 10);
-        const file = path.join(dir, "strip.jpg");
-        run("ffmpeg", ["-y", "-i", out, "-vf", `fps=1/${every},scale=72:128:flags=area,tile=10x${rows}`, "-frames:v", "1", "-q:v", "6", file]);
-        strip = { file, every, cols: 10, total, w: 72, h: 128 };
-      } catch (e) { console.log(`  ${job.id}: no frame strip (${String(e.message).slice(0, 120)})`); }
+      try { strip = makeStrip(out, dir); } catch (e) { console.log(`  ${job.id}: no frame strip (${String(e.message).slice(0, 120)})`); }
     }
 
     await step("Uploading", 96, 20);
@@ -409,6 +410,28 @@ async function brainTurn() {
   return true;
 }
 
+// Videos made before the frame strip existed get theirs while the Mac is idle (a few at a time, every 10 minutes)
+let stripCheck = 0;
+async function backfillStrips() {
+  if (Date.now() - stripCheck < 10 * 60e3) return;
+  stripCheck = Date.now();
+  let list = [];
+  try { ({ videos: list } = await api("/strips/missing")); } catch { return; }   // an older Studio without this route
+  for (const v of list || []) {
+    const dir = mkdtempSync(path.join(tmpdir(), "strip-"));
+    try {
+      const file = path.join(dir, "video.mp4");
+      writeFileSync(file, await api(`/videos/${v.id}/file`));
+      const strip = makeStrip(file, dir), buf = readFileSync(strip.file); let parts = 0;
+      for (let o = 0; o < buf.length; o += CHUNK) await api(`/jobs/${v.id}/strip/${parts++}`, { method: "PUT", raw: buf.subarray(o, o + CHUNK) });
+      await api(`/videos/${v.id}/strip`, { method: "POST", body: { ...strip, file: undefined, parts } });
+      console.log(`  ${v.id}: frame strip made for Review draft`);
+    } catch (e) {
+      console.log(`  ${v.id}: no frame strip (${String(e.message).slice(0, 120)})`);
+      await api(`/videos/${v.id}/strip`, { method: "POST", body: { failed: true } }).catch(() => {});
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  }
+}
 // When the helper's own code changes on GitHub, it restarts while idle (launchd starts it again and run.sh pulls the new code)
 let codeCheck = Date.now();
 function helperOutdated() {
@@ -444,7 +467,7 @@ for (let i = 0; GPU || i < MAX_JOBS; i++) {
   if (GPU && await brainTurn()) { i--; continue; }
   try { ({ job } = await api("/jobs/next", { method: "POST", body: GPU ? { look: "3d", any: true, device: hostname() } : {} })); }
   catch (e) { if (!GPU) throw e; console.log(`Studio unreachable (${String(e.message).slice(0, 80)}), retrying…`); }
-  if (!job) { if (GPU) { if (helperOutdated()) { console.log("New helper code on GitHub: restarting to load it."); process.exit(0); } await new Promise(r => setTimeout(r, 20000)); continue; } break; }
+  if (!job) { if (GPU) { await backfillStrips(); if (helperOutdated()) { console.log("New helper code on GitHub: restarting to load it."); process.exit(0); } await new Promise(r => setTimeout(r, 20000)); continue; } break; }
   console.log(`Order ${job.id}`);
   try { await make(job); made++; }
   catch (e) {
