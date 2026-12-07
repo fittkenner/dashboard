@@ -5,7 +5,7 @@ import { encrypt, sha256 } from "../scripts/lib.mjs";
 import { verifySite } from "../scripts/verify.mjs";
 
 const NOW = Date.UTC(2026, 11, 7, 12);
-const FILES = ["sw.js", "manifest.webmanifest", "icon.svg", "status.json"];
+const FILES = ["sw.js", "manifest.webmanifest", "icon.svg", "apple-touch-icon.png", "icon-192.png", "status.json"];
 async function page(state, pw = "the-password-1") {
   const box = await encrypt(state, pw), script = `\nconst BOX = ${JSON.stringify(box)};\n`, style = "body{}";
   return `<meta http-equiv="Content-Security-Policy" content="script-src '${sha256(script)}'; style-src '${sha256(style)}'"><style>${style}</style><script>${script}</script>`;

@@ -33,7 +33,7 @@ html = html.replace("__CSP__", csp);
 mkdirSync(SITE, { recursive: true });
 writeFileSync(path.join(SITE, "index.html"), html);
 // The Atomic Studio letters (Chakra Petch and Nunito, OFL license with its text) go next to the page
-for (const f of ["sw.js", "manifest.webmanifest", "icon.svg", "callback.html", "privacy.html", "terms.html", "Nunito.ttf", "ChakraPetch-Medium.ttf", "ChakraPetch-SemiBold.ttf", "ChakraPetch-Bold.ttf", "OFL-nunito.txt", "OFL-chakrapetch.txt"]) copyFileSync(path.join(ROOT, "src", f), path.join(SITE, f));
+for (const f of ["sw.js", "manifest.webmanifest", "icon.svg", "apple-touch-icon.png", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "favicon-32.png", "callback.html", "privacy.html", "terms.html", "Nunito.ttf", "ChakraPetch-Medium.ttf", "ChakraPetch-SemiBold.ttf", "ChakraPetch-Bold.ttf", "OFL-nunito.txt", "OFL-chakrapetch.txt"]) copyFileSync(path.join(ROOT, "src", f), path.join(SITE, f));
 writeFileSync(path.join(SITE, ".nojekyll"), "");
 
 // A public status file with no numbers in it: which channels updated and why the others didn't

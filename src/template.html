@@ -7,9 +7,10 @@
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#06030c">
 <meta http-equiv="Content-Security-Policy" content="__CSP__">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="icon.svg">
+<link rel="manifest" href="manifest.webmanifest?v=alfred">
+<link rel="icon" href="icon.svg?v=alfred" type="image/svg+xml">
+<link rel="icon" href="favicon-32.png?v=alfred" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=alfred" sizes="180x180">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -2079,6 +2080,12 @@
     .rd-side { overflow-y: auto; height: 100%; box-sizing: border-box; margin: 0; max-width: none; padding: 14px 20px 24px; }
   }
   @media (prefers-reduced-motion: reduce) { .rs-wait::before { animation: none; } }
+  /* The name in the bar: a clean two-tone wordmark (no blurry glow or doubled shadow) and Alfred filling his tile */
+  header.top.topbar h1#title { filter: none !important; text-shadow: none !important; display: flex; align-items: baseline; gap: .28em; font-weight: 700; letter-spacing: .015em; color: #f4eeff; -webkit-text-fill-color: currentColor; }
+  .topbar .short-name .first { flex: none; color: #ff7ad9 !important; background: linear-gradient(180deg, #ffc2ef 0%, #ff6fd6 55%, #e04fd0 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; text-shadow: none !important; }
+  .topbar .short-name .rest { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 600; color: #e9e1fb; }
+  .topbar .emblem { background: radial-gradient(circle at 50% 38%, #4a1d86 0%, #1f0b3d 58%, #0d0519 100%) !important; border: 1px solid rgba(255,255,255,.16) !important; box-shadow: inset 0 1px 0 rgba(255,255,255,.14), 0 0 12px rgba(150, 80, 255, .25) !important; }
+  .topbar .emblem > * { width: 100%; height: 100%; transform: scale(.98) translateY(1px); }
 </style>
 </head>
 <body>
@@ -6513,7 +6520,7 @@ setInterval(() => { if (D && !document.hidden) drawLcd(); }, 1000);
 // The short name in the bar: the first word in the accent color, like "Atomic Studio"
 function drawTitle(text) {
   const t = $("title"), [first, ...rest] = String(text).split(" ");
-  t.dataset.text = text; t.replaceChildren(el("span", "first", first), rest.length ? " " + rest.join(" ") : "");
+  t.dataset.text = text; t.replaceChildren(el("span", "first", first), ...(rest.length ? [el("span", "rest", rest.join(" "))] : []));
 }
 // ───────── Spanish inspiration → an original English video ─────────
 function avInspire(v) {

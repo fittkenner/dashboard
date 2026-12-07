@@ -1,7 +1,7 @@
 // Offline copy of the dashboard: network first, the last saved copy when offline.
-const CACHE = "creator-dashboard-v1";
+const CACHE = "creator-dashboard-v2";
 self.addEventListener("install", e => e.waitUntil(self.skipWaiting()));
-self.addEventListener("activate", e => e.waitUntil(self.clients.claim()));
+self.addEventListener("activate", e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener("fetch", e => {
   const r = e.request;
   if (r.method !== "GET" || r.mode !== "navigate" || new URL(r.url).origin !== self.location.origin) return;
@@ -16,7 +16,7 @@ self.addEventListener("fetch", e => {
 self.addEventListener("push", e => {
   let m = {};
   try { m = e.data ? e.data.json() : {}; } catch { m = { body: e.data && e.data.text() }; }
-  const icon = new URL("icon.svg", self.registration.scope).href;
+  const icon = new URL("icon-192.png", self.registration.scope).href;
   e.waitUntil(self.registration.showNotification(m.title || "Dashboard", { body: m.body || "", icon, badge: icon, tag: m.tag || m.key || undefined, data: { url: m.url || "./" } }));
 });
 self.addEventListener("notificationclick", e => {

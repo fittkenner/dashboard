@@ -12,7 +12,7 @@ import { ROOT, SITE, decrypt, sha256 } from "./lib.mjs";
 
 const boxOf = html => { const m = html?.match(/const BOX = (\{.*?\});\n/); return m ? JSON.parse(m[1]) : null; };
 const points = st => Object.values(st?.history || {}).reduce((a, h) => a + (h?.length || 0), 0);
-const NEEDED = ["sw.js", "manifest.webmanifest", "icon.svg", "status.json"];
+const NEEDED = ["sw.js", "manifest.webmanifest", "icon.svg", "apple-touch-icon.png", "icon-192.png", "status.json"];
 
 export async function verifySite({ html, password, oldPassword, prevHtml, channelIds = [], now = Date.now(), files = [], fresh = false }) {
   const problems = [];
