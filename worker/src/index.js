@@ -8,6 +8,7 @@
 // Every request needs "Authorization: Bearer <STUDIO_TOKEN>"; the token travels inside the encrypted page.
 import { DurableObject } from "cloudflare:workers";
 import { PIXELFX_CATALOG } from "./pixelfx-catalog.js";
+import { hubRoutes, hubTaskDone, hubJobDone } from "./hub9.js";
 
 const json = (data, status = 200, headers = {}) => new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json", ...headers } });
 const uid = () => crypto.randomUUID().slice(0, 8);
@@ -52,7 +53,7 @@ export default {
     if (url.pathname === "/health") return json({ ok: true, service: "studio" }, 200, h);
     // Signed links that expire (made by POST /videos/:id/link): the player streams the video straight from here,
     // jumping to any second without downloading the whole file first. Nothing else is reachable without the token.
-    const media = url.pathname.match(/^\/media\/([\w-]+)\/(\d+)\/([a-f0-9]{32})\/(file|thumb|srt)$/);
+    const media = url.pathname.match(/^\/media\/([\w-]+)\/(\d+)\/([a-f0-9]{32})\/(file|thumb|srt|final|fthumb|voice|prev)$/);
     if (media && (req.method === "GET" || req.method === "HEAD")) {
       const [, id, exp, sig, kind] = media;
       if (+exp < Date.now() / 1000 || !(await sameToken(sig, await signMedia(env.STUDIO_TOKEN, id, exp)))) return json({ error: "this link expired" }, 403, h);
@@ -384,6 +385,8 @@ export class Store extends DurableObject {
   async failTask(t, error) {
     Object.assign(t, { status: "failed", error }); await this.put("brain:" + t.id, t);
     if (t.kind === "make" && t.videoId) await this.patchVideo(t.videoId, { status: "failed", step: "Failed", error: "Claude on your Mac: " + error });
+    const wait = { script: "scriptWait", thumbs: "thumbsWait", kit: "kitWait" }[t.kind];
+    if (wait && t.videoId) { const v = await this.get("video:" + t.videoId, null); if (v?.hub && v[wait]?.task === t.id) await this.patchVideo(v.id, { [wait]: null, error: "Claude on your Mac: " + error }); }
     if (t.kind === "stage" && t.projectId) {
       const pr = await this.get("project:" + t.projectId, null);
       if (pr && pr.working?.taskId === t.id) { pr.working = null; pr.workError = "Claude on your Mac: " + error; await this.put("project:" + pr.id, pr); }
@@ -404,6 +407,11 @@ export class Store extends DurableObject {
       return err;
     }
     if (!j || typeof j !== "object") return "Claude's answer wasn't valid JSON";
+    if ((t.kind === "script" || t.kind === "thumbs") && t.videoId) {
+      const r = await hubTaskDone(this, t, j, HUBX);
+      if (typeof r === "string") return r;
+      if (r) { Object.assign(t, { status: "done", done: Date.now(), prompt: "" }); await this.put("brain:" + t.id, t); return null; }
+    }
     if (t.kind === "script") {
       const list = (j.scenes || []).map(cleanScene).filter(x => x.say);
       if (!list.length) return "the script came back without scenes";
@@ -411,7 +419,7 @@ export class Store extends DurableObject {
     } else if (t.kind === "kit") {
       const kit = j.kit || j;
       if (!kit?.youtube) return "the kit came back empty";
-      const v = await this.patchVideo(t.videoId, { kit: { ...kit, model: "Claude", t: Date.now() } });
+      const v = await this.patchVideo(t.videoId, { kit: { ...kit, model: "Claude", t: Date.now() }, kitWait: null });
       t.result = { kit: v?.kit || null };
     } else if (t.kind === "make") {
       const v = await this.get("video:" + t.videoId, null);
@@ -439,7 +447,9 @@ export class Store extends DurableObject {
         }
         if (j.kit?.youtube) v.kit = { ...j.kit, model: "Claude", t: Date.now() };
         // Cancelled while Claude was working: nothing to queue
-        if (v.status === "planning") Object.assign(v, { status: "queued", step: "In line", pct: 2, updated: Date.now() });
+        // Hub videos: the scenes wait for your OK, unless it was "fix with my notes" (then the new draft is made right away)
+        if (v.status === "planning" && v.hub) Object.assign(v, (v.fixing || []).length && v.stage === "draft" ? { status: "queued", phase: "draft", step: "In line", pct: 2 } : { status: "idle", phase: null, step: "Scenes ready", pct: 100 }, { updated: Date.now() });
+        else if (v.status === "planning") Object.assign(v, { status: "queued", step: "In line", pct: 2, updated: Date.now() });
         await this.put("video:" + v.id, v);
         t.result = { videoId: v.id };
       }
@@ -507,6 +517,7 @@ Add at the end 3 title options and a thumbnail idea.`,
     for (let i = 0; i < (v.strip?.parts || 0); i++) keys.push(`vbin:${v.id}:strip:${i}`);
     for (let i = 0; i < (v.narration?.parts || 0); i++) keys.push(`vbin:${v.id}:narr:${i}`);
     for (let i = 0; i < (v.oldVoice?.parts || 0); i++) keys.push(`vbin:${v.id}:oldv:${i}`);
+    for (const [k, n] of [["final", v.final?.parts], ["fthumb", v.final?.thumbParts], ["voice", v.voiceFile?.parts], ["prev", v.prev?.parts]]) for (let i = 0; i < (n || 0); i++) keys.push(`vbin:${v.id}:${k}:${i}`);
     for (let i = 0; i < keys.length; i += 128) await this.ctx.storage.delete(keys.slice(i, i + 128));
   }
 
@@ -606,9 +617,11 @@ At most 40 bullets and about 4,000 characters. Reply with the notebook only, in 
 
   async fetch(req) {
     const url = new URL(req.url), p = url.pathname.replace(/\/+$/, ""), m = req.method;
-    const binary = /^\/jobs\/[\w-]+\/(file|thumb|strip)\/\d+$/.test(p) || /^\/takes\/[a-f0-9]{64}(\/old)?$/.test(p) || /^\/videos\/[\w-]+\/(narration|oldvoice)\/\d+$/.test(p);
+    const binary = /^\/jobs\/[\w-]+\/(file|thumb|strip|final|fthumb|voice)\/\d+$/.test(p) || /^\/takes\/[a-f0-9]{64}(\/old)?$/.test(p) || /^\/videos\/[\w-]+\/(narration|oldvoice)\/\d+$/.test(p);
     const body = !binary && (m === "POST" || m === "PUT") ? await req.json().catch(() => ({})) : {};
     try {
+      // The Video Hub in 9 stages (worker/src/hub9.js)
+      if (p.startsWith("/hub/")) { const r = await hubRoutes(this, p, m, body, HUBX); if (r) return r; }
       // Chat (the conversation is shared between your devices)
       if (p === "/chat" && m === "GET") return json({ messages: await this.get("chat", []) });
       if (p === "/chat" && m === "DELETE") { await this.put("chat", []); return json({ ok: true }); }
@@ -781,7 +794,8 @@ ${notes.map(x => `- ${x.scene ? `scene ${x.scene}: ` : ""}${x.text}`).join("\n")
 ${CHANNEL_RULES}
 
 Reply with ONE JSON object only, in English, the WHOLE script again:
-{"title":"${clip(body.title, 200).replace(/"/g, "'")} (or a better one if a note asks)","caption":"post caption with max 5 on-topic hashtags","scenes":[{"say":"narration","image":"what we SEE in this shot"}]}`, { seconds });
+{"title":"${clip(body.title, 200).replace(/"/g, "'")} (or a better one if a note asks)","caption":"post caption with max 5 on-topic hashtags","scenes":[{"say":"narration","image":"what we SEE in this shot"}]}`, { seconds, videoId: clip(body.videoId, 20) || undefined });
+        if (task.videoId) { const hv = await this.get("video:" + task.videoId, null); if (hv?.hub) await this.patchVideo(hv.id, { scriptWait: { task: task.id, t: Date.now() }, prevScript: { scenes: hv.scenes, title: hv.title, version: hv.scriptVersion || 1 }, error: null }); }
         return json({ task: this.taskView(task), mac: await this.macOnline() });
       }
       // Finished videos with no frame strip yet (made before it existed): the Mac makes theirs while it's idle
@@ -979,7 +993,7 @@ Reply with ONE JSON object only, in English, the WHOLE script again:
         }
         return json({ error: "not found" }, 404);
       }
-      mm = p.match(/^\/videos\/([\w-]+)(?:\/(file|thumb|strip|retry|kit|srt|link))?$/);
+      mm = p.match(/^\/videos\/([\w-]+)(?:\/(file|thumb|strip|retry|kit|srt|link|final|fthumb|voice|prev))?$/);
       if (mm) {
         const key = "video:" + mm[1], v = await this.get(key, null);
         if (!v) return json({ error: "not found" }, 404);
@@ -995,24 +1009,25 @@ Reply with ONE JSON object only, in English, the WHOLE script again:
         }
         // A link the player can stream from without the token (it stops working after 6 hours)
         if (mm[2] === "link" && m === "POST") {
-          if (v.status !== "done") return json({ error: "not ready" }, 404);
+          if (v.status !== "done" && !(v.hub && (v.parts || v.final?.parts || v.voiceFile?.parts))) return json({ error: "not ready" }, 404);
           const exp = Math.floor(Date.now() / 1000) + 6 * 3600, sig = await signMedia(this.env.STUDIO_TOKEN, v.id, exp);
           if (!sig) return json({ error: "no token" }, 500);
           const base = `${url.origin}/media/${v.id}/${exp}/${sig}`;
-          return json({ url: base + "/file", thumb: v.thumbParts ? base + "/thumb" : null, srt: v.srt ? base + "/srt" : null, expires: exp * 1000 });
+          return json({ url: v.parts ? base + "/file" : null, thumb: v.thumbParts ? base + "/thumb" : null, srt: v.srt ? base + "/srt" : null, expires: exp * 1000,
+            final: v.final?.parts ? base + "/final" : null, fthumb: v.final?.thumbParts ? base + "/fthumb" : null, voice: v.voiceFile?.parts ? base + "/voice" : null, prev: v.prev?.parts ? base + "/prev" : null });
         }
-        if (mm[2] === "file" || mm[2] === "thumb" || mm[2] === "strip") {
-          const n = mm[2] === "file" ? v.parts : mm[2] === "thumb" ? v.thumbParts : v.strip?.parts, prefix = `vbin:${v.id}:${mm[2]}:`;
+        if (["file", "thumb", "strip", "final", "fthumb", "voice", "prev"].includes(mm[2])) {
+          const n = { file: v.parts, thumb: v.thumbParts, strip: v.strip?.parts, final: v.final?.parts, fthumb: v.final?.thumbParts, voice: v.voiceFile?.parts, prev: v.prev?.parts }[mm[2]], prefix = `vbin:${v.id}:${mm[2]}:`;
           if (!n) return json({ error: "not ready" }, 404);
-          const ext = mm[2] !== "file" ? "jpg" : v.fileType === "mp3" ? "mp3" : "mp4";
+          const ext = ["thumb", "strip", "fthumb"].includes(mm[2]) ? "jpg" : mm[2] === "voice" || (mm[2] === "file" && v.fileType === "mp3") ? "mp3" : "mp4";
           const head = { "content-type": { jpg: "image/jpeg", mp3: "audio/mpeg", mp4: "video/mp4" }[ext], "content-disposition": `inline; filename="${v.id}.${ext}"`, "accept-ranges": "bytes" };
-          const size = mm[2] === "file" ? v.size : 0, rangeHeader = req.headers.get("range");
+          const box = { file: v, final: v.final, voice: v.voiceFile, prev: v.prev }[mm[2]], size = box?.size || 0, rangeHeader = req.headers.get("range");
           const self = this;
           // Part of the file (the player asks for the bytes of the second it jumps to): only the parts that hold them are read
           if (rangeHeader && size) {
             const r = parseRange(rangeHeader, size);
             if (!r) return new Response(null, { status: 416, headers: { ...head, "content-range": `bytes */${size}` } });
-            const [start, end] = r, ps = v.partSize || 0;
+            const [start, end] = r, ps = box?.partSize || 0;
             const stream = new ReadableStream({ async start(c) {
               let off = 0, i = 0;
               if (ps) { i = Math.floor(start / ps); off = i * ps; }
@@ -1104,17 +1119,23 @@ Reply with ONE JSON object only, in English, the WHOLE script again:
         // 3D videos are made by the helper on your computer (your GPU). Pixel ones too when the helper says it can (any: true),
         // 3D first: GitHub only starts its "every 5 minutes" runner every few hours, so it's the backup for when the Mac is off.
         const gpu = body.look === "3d", any = gpu && body.any === true;
-        const fits = x => any || (x.look === "3d") === gpu, stale = x => x.look === "3d" ? 90 * 60e3 : 40 * 60e3;
+        const fits = x => (any || (x.look === "3d") === gpu) && (!x.hub || body.phases === true), stale = x => x.look === "3d" ? 90 * 60e3 : 40 * 60e3;
         if (gpu) await this.put("gpu", { at: Date.now(), device: String(body.device || "").slice(0, 80), busy: false, any });
         const order = any ? [...list.filter(x => x.look === "3d"), ...list.filter(x => x.look !== "3d")] : list;
         // The helper only asks when it's free, so an order still "working" on this same Mac was cut off (sleep, restart):
         // it goes back to it right away and the render goes on from the frames it kept
         const device = String(body.device || "").slice(0, 80);
-        const v = (gpu && device && order.find(x => x.status === "working" && x.byDevice === device))
+        const v = (gpu && device && order.find(x => x.status === "working" && x.byDevice === device && (!x.hub || body.phases === true)))
           || order.find(x => fits(x) && x.status === "queued") || order.find(x => fits(x) && x.status === "working" && Date.now() - (x.claimedAt || 0) > stale(x));
         if (!v) return json({ job: null });
         if (gpu) await this.put("gpu", { at: Date.now(), device, busy: true, any });
         const wasWorking = v.status === "working";
+        // A new draft of a hub video: the one before is kept for "before / after"
+        if (v.hub && v.phase === "draft" && v.parts && !wasWorking && v.version) {
+          for (let k = 0; k < v.parts; k++) { const b = await this.ctx.storage.get(`vbin:${v.id}:file:${k}`); if (b) await this.ctx.storage.put(`vbin:${v.id}:prev:${k}`, b); }
+          for (let k = v.parts; k < (v.prev?.parts || 0); k++) await this.ctx.storage.delete(`vbin:${v.id}:prev:${k}`);
+          v.prev = { parts: v.parts, size: v.size, partSize: v.partSize, version: v.version, sceneStarts: v.sceneStarts || [], duration: v.duration };
+        }
         Object.assign(v, { status: "working", claimedAt: Date.now(), startedAt: Date.now(), step: "Starting", pct: 2, eta: null, updated: Date.now(), by: gpu ? "mac" : "cloud", byDevice: gpu ? device : null, resumed: wasWorking ? (v.resumed || 0) + 1 : v.resumed || 0 });
         await this.put("video:" + v.id, v);
         return json({ job: v });
@@ -1129,7 +1150,12 @@ Reply with ONE JSON object only, in English, the WHOLE script again:
           // The runner measures its own speed while drawing frames and says how many seconds are left
           if (+body.eta > 0) Object.assign(v, { eta: Date.now() + Math.min(+body.eta, 48 * 3600) * 1000, etaAt: Date.now() });
         }
+        if (mm[2] === "fail" && v.hub && v.cancel) { Object.assign(v, { status: "idle", phase: null, cancel: false, step: "Cancelled", pct: 0, updated: Date.now() }); await this.put(key, v); return json({ video: v }); }
         if (mm[2] === "fail") Object.assign(v, { status: "failed", error: String(body.error || "failed").slice(0, 500), step: "Failed" });
+        if (mm[2] === "done" && v.hub && v.phase !== "draft") {
+          const msg = hubJobDone(v, body, HUBX); v.updated = Date.now(); await this.put(key, v);
+          await this.pushAll(msg).catch(() => 0); return json({ video: v });
+        }
         if (mm[2] === "done") Object.assign(v, { status: "done", step: "Ready", pct: 100, title: String(body.title || v.topic).slice(0, 200), caption: String(body.caption || "").slice(0, 2200),
           script: String(body.script || "").slice(0, 24000), duration: +body.duration || 0, size: +body.size || 0, parts: +body.parts || 0, thumbParts: +body.thumbParts || 0,
           fileType: body.fileType === "mp3" ? "mp3" : "mp4", voiceUsed: String(body.voiceUsed || "").slice(0, 80), done: Date.now(),
@@ -1140,10 +1166,11 @@ Reply with ONE JSON object only, in English, the WHOLE script again:
           strip: body.strip && +body.strip.parts ? { parts: Math.min(8, +body.strip.parts), every: +body.strip.every || 0.5, cols: +body.strip.cols || 10, total: +body.strip.total || 0, w: +body.strip.w || 72, h: +body.strip.h || 128 } : null });
         if (mm[2] === "done") for (const n of v.notes || []) if (n.sent && !n.resolved && !n.checkIn) n.checkIn = v.version;
         if (mm[2] === "done") await this.learnSpeed(v);
+        if (mm[2] === "done" && v.hub) await this.pushAll(hubJobDone(v, body, HUBX)).catch(() => 0);
         v.updated = Date.now(); await this.put(key, v);
         return json({ video: v });
       }
-      mm = p.match(/^\/jobs\/([\w-]+)\/(file|thumb|strip)\/(\d+)$/);
+      mm = p.match(/^\/jobs\/([\w-]+)\/(file|thumb|strip|final|fthumb|voice)\/(\d+)$/);
       if (mm && m === "PUT") {
         const buf = await req.arrayBuffer();
         if (buf.byteLength > 1.9 * 1024 * 1024) return json({ error: "chunk too big" }, 413);
@@ -1254,7 +1281,7 @@ Give 6 viralBets, best odds first: original videos built on the viral formula, e
         // Mark (ElevenLabs) made here with the studio's key, so the computer helper needs no ElevenLabs key
         if (!this.env.ELEVENLABS_API_KEY) return json({ error: "no ELEVENLABS_API_KEY" }, 400);
         const text = String(body.text || "").slice(0, 2500), h = await takeHash(this.env.ELEVENLABS_VOICE_ID || "WTUK291rZZ9CLPCiFTfh", text);
-        const kept = await this.ctx.storage.get("take:" + h);
+        const kept = body.fresh ? null : await this.ctx.storage.get("take:" + h);   // fresh: another take of the same words
         if (kept) { await this.countTake("reused", text.length); return new Response(kept, { headers: { "content-type": "audio/mpeg", "x-take": "reused" } }); }
         try { const b = await elevenTTS(this.env, text); await this.saveTake(h, b, text.length); return new Response(b, { headers: { "content-type": "audio/mpeg", "x-take": "new" } }); }
         catch (e) { return json({ error: String(e.message || e).slice(0, 200) }, 502); }
@@ -1874,3 +1901,11 @@ async function webPush(sub, payload, vapid, contact) {
   const sig = b64u(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, sk, txt(head + "." + claims)));
   return fetch(sub.endpoint, { method: "POST", body, headers: { authorization: `vapid t=${head}.${claims}.${sig}, k=${vapid.pub}`, "content-encoding": "aes128gcm", "content-type": "application/octet-stream", ttl: "86400", urgency: "normal" } });
 }
+
+// What the 9-stage Video Hub (hub9.js) uses from here
+const HUBX = { json, uid, clampSec, lookOf, cleanScene, kitPrompt, scriptPrompt, CLAUDE_INTRO,
+  get SCRIPT_REPLY() { return `
+
+Reply with ONE JSON object only, in English:
+{"title":"best of 6 titles scored with the title guide","caption":"post caption with max 5 on-topic hashtags","scenes":[{"say":"narration","image":"what we SEE in this shot: which part appears, moves or gets highlighted, and how the camera moves"}]}
+${TITLE_GUIDE}`; } };

@@ -110,16 +110,16 @@ function voiceMaker(job, lang) {
   return {
     used, stats, async say(text) {
       const h = takeHash(XI_VOICE, text);
-      if (local(h) && existsSync(local(h))) { stats.reused++; used.add("ElevenLabs Mark"); return readFileSync(local(h)); }
+      if (!job.freshVoice && local(h) && existsSync(local(h))) { stats.reused++; used.add("ElevenLabs Mark"); return readFileSync(local(h)); }
       let b = null;
       if (useStudio) {
-        try { b = await api("/ai/voice", { method: "POST", body: { text } }); }
+        try { b = await api("/ai/voice", { method: "POST", body: { text, fresh: !!job.freshVoice } }); }
         catch (e) { throw new Error(`Mark (ElevenLabs) isn't available: ${String(e.message).slice(0, 160)}. Check the ELEVENLABS_API_KEY secret and your credits`); }
       } else {
-        b = await api(`/takes/${h}?chars=${text.length}`).catch(() => null);
+        b = job.freshVoice ? null : await api(`/takes/${h}?chars=${text.length}`).catch(() => null);
         if (b) stats.reused++;
         else {
-          try { b = await elevenlabs(text); stats.made++; }
+          try { b = await elevenlabs(text); stats.made++; stats.chars = (stats.chars || 0) + text.length; }
           catch (e) { throw new Error(`Mark (ElevenLabs) failed: ${String(e.message).slice(0, 160)}. Check your ElevenLabs credits`); }
           await api(`/takes/${h}?chars=${text.length}`, { method: "PUT", raw: b }).catch(() => {});
         }
@@ -153,16 +153,22 @@ ${lines.join("\n")}
 
 // The final file, 1440p: high quality (CRF 18, about what YouTube recommends for 1440p), with a cap on the bitrate
 // so a long video still fits in the Studio. Pixel art and flat 3D compress well, so most files are much smaller.
-const finalEncode = script => {
+const finalEncode = (script, draft = false) => {
   const secs = script.scenes.reduce((a, s) => a + (s.dur || 3), 0), cap = secs > 180 ? "9M" : "16M";
+  // The draft of the Video Hub: half size (720×1280), lighter, quick to upload and to watch on the phone
+  if (draft) return ["-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-maxrate", "5M", "-bufsize", "10M", "-pix_fmt", "yuv420p", "-r", String(FPS)];
   return ["-c:v", "libx264", "-preset", "medium", "-profile:v", "high", "-crf", "18", "-maxrate", cap, "-bufsize", secs > 180 ? "18M" : "32M", "-pix_fmt", "yuv420p", "-r", String(FPS)];
 };
 // Seconds to add the subtitles, encode the final video and upload it, after the frames are drawn
 const postSeconds = script => 25 + 0.35 * script.scenes.reduce((a, s) => a + (s.dur || 3), 0);
 async function make(job) {
   const dir = mkdtempSync(path.join(tmpdir(), "short-"));
-  const step = (s, pct, eta) => { console.log(`  ${job.id}: ${s}${eta ? ` (~${Math.ceil(eta / 60)} min left)` : ""}`); return api(`/jobs/${job.id}/progress`, { method: "POST", body: { step: s, pct, eta } }).catch(() => {}); };
-  const mode = job.mode || "video+voice", wantVoice = mode !== "video", wantVideo = mode !== "voice";
+  // Video Hub stages: "voice" makes only the voice, "draft" a half-size video, "final" the 1440×2560 one (no phase: all at once)
+  const phase = job.phase || null, draft = phase === "draft";
+  // You can cancel from the app: the answer to each progress report says so, and the work stops at the next check
+  const step = (s, pct, eta) => { console.log(`  ${job.id}: ${s}${eta ? ` (~${Math.ceil(eta / 60)} min left)` : ""}`); return api(`/jobs/${job.id}/progress`, { method: "POST", body: { step: s, pct, eta } }).then(r => { if (r?.video?.cancel) cancelled = true; }).catch(() => {}); };
+  const mode = phase === "voice" ? "voice" : job.mode || "video+voice", wantVoice = mode !== "video", wantVideo = mode !== "voice";
+  cancelled = false;
   try {
     let script;
     if (job.scenes?.length) script = { title: job.title || job.topic, caption: job.caption || "", scenes: job.scenes.map(s => ({ say: String(s.say || "").replace(/\s+/g, " ").trim(), image: String(s.image || s.say || job.topic).trim() })).filter(s => s.say || s.image) };
@@ -180,6 +186,7 @@ async function make(job) {
 
     for (let i = 0; i < n && !own; i++) {
       const s = script.scenes[i];
+      if (cancelled) throw new Error("cancelled");
       if (wantVoice) await step(`Voice ${i + 1} of ${n}`, wantVideo ? 3 + Math.round(12 * i / n) : 10 + Math.round(70 * i / n));
       if (wantVoice && s.say) {
         s.audio = path.join(dir, `v${i}.audio`); writeFileSync(s.audio, await voice.say(s.say));
@@ -211,25 +218,38 @@ async function make(job) {
     }
 
     let out, thumb = null, strip = null, fileType = "mp4", qa = [];
+    if (phase === "voice") {
+      // The voice alone, to listen to in the app before any picture is drawn
+      await step("Uploading the voice", 90);
+      out = path.join(dir, "voice.mp3");
+      run("ffmpeg", ["-y", "-i", path.join(dir, "voice.wav"), "-c:a", "libmp3lame", "-b:a", "160k", out]);
+      const buf = readFileSync(out); let parts = 0;
+      for (let o = 0; o < buf.length; o += CHUNK) await api(`/jobs/${job.id}/voice/${parts++}`, { method: "PUT", raw: buf.subarray(o, o + CHUNK) });
+      await api(`/jobs/${job.id}/done`, { method: "POST", body: { parts, size: buf.length, partSize: CHUNK, duration: Math.round(duration(out) * 100) / 100,
+        durs: script.scenes.map(s => s.voice || 0), chars: voice.stats.chars || 0, made: voice.stats.made, reused: voice.stats.reused } });
+      console.log(`  ${job.id}: voice ready (${voice.stats.made} new, ${voice.stats.reused} reused)`);
+      return;
+    }
     if (!wantVideo) {
       await step("Making the mp3", 80);
       out = path.join(dir, "voice.mp3"); fileType = "mp3";
       run("ffmpeg", ["-y", "-i", sound, "-c:a", "libmp3lame", "-b:a", "160k", out]);
     } else {
       await step("Putting the video together", 16);
-      const vis = await visuals(job, script, dir, step);
+      const vis = await visuals(job, script, dir, step, draft);
+      if (cancelled) throw new Error("cancelled");
       const captions = job.captions !== false && script.scenes.some(s => s.say);
       if (captions) writeFileSync(path.join(dir, "subs.ass"), subtitles(script.scenes));
       await step(captions ? "Adding subtitles" : "Finishing", 90, Math.round(postSeconds(script)));
       out = path.join(dir, "short.mp4");
       run("ffmpeg", ["-y", "-i", vis.video, "-i", sound,
-        "-vf", `tpad=stop_mode=clone:stop_duration=2${captions ? `,ass=${path.join(dir, "subs.ass")}` : ""}`, ...finalEncode(script),
+        "-vf", `tpad=stop_mode=clone:stop_duration=2${draft ? `,scale=720:1280:flags=${job.plan?.kind === "pixelfx" || job.look !== "3d" ? "neighbor" : "lanczos"}` : ""}${captions ? `,ass='${path.join(dir, "subs.ass").replace(/\\/g, "/").replace(/:/g, "\\:")}'` : ""}`, ...finalEncode(script, draft),
         "-c:a", "aac", "-b:a", "160k", "-shortest", "-movflags", "+faststart", out]);
       await step("Checking the video", 94, 30);
       qa = qualityCheck(out, script, wantVoice);
       thumb = path.join(dir, "thumb.jpg");
       run("ffmpeg", ["-y", "-ss", String(Math.min(2.5, script.scenes[0].dur * 0.7)), "-i", vis.video, "-vf", "scale=1080:1920:flags=lanczos", "-q:v", "2", "-frames:v", "1", thumb]);
-      try { strip = makeStrip(out, dir); } catch (e) { console.log(`  ${job.id}: no frame strip (${String(e.message).slice(0, 120)})`); }
+      if (phase !== "final") try { strip = makeStrip(out, dir); } catch (e) { console.log(`  ${job.id}: no frame strip (${String(e.message).slice(0, 120)})`); }
     }
 
     await step("Uploading", 96, 20);
@@ -238,6 +258,13 @@ async function make(job) {
       for (let o = 0; o < buf.length; o += CHUNK) await api(`/jobs/${job.id}/${kind}/${parts++}`, { method: "PUT", raw: buf.subarray(o, o + CHUNK) });
       return parts;
     };
+    if (phase === "final") {
+      // The final video goes next to the draft (the draft and its notes stay)
+      const parts = await upload(out, "final"), thumbParts = thumb ? await upload(thumb, "fthumb") : 0;
+      await api(`/jobs/${job.id}/done`, { method: "POST", body: { parts, size: statSync(out).size, partSize: CHUNK, duration: Math.round(duration(out)), thumbParts } });
+      console.log(`  ${job.id}: final video ready (${(statSync(out).size / 1048576).toFixed(1)} MB)`);
+      return;
+    }
     const parts = await upload(out, "file"), thumbParts = thumb ? await upload(thumb, "thumb") : 0;
     const stripInfo = strip ? { ...strip, file: undefined, parts: await upload(strip.file, "strip") } : null;
     await api(`/jobs/${job.id}/done`, { method: "POST", body: {
@@ -247,8 +274,11 @@ async function make(job) {
     if (qa.length) console.log(`  ${job.id}: ${qa.length} thing(s) to check (${[...new Set(qa.map(x => x.kind))].join(", ")})`);
     console.log(`  ${job.id}: ready (${fileType}, ${(statSync(out).size / 1048576).toFixed(1)} MB, ${Math.round(duration(out))} s)`);
     for (const f of done) if (FRAMES_DIR && f.startsWith(FRAMES_DIR)) rmSync(f, { recursive: true, force: true });
-  } finally { done = []; rmSync(dir, { recursive: true, force: true }); cleanFrames(); }
+  } finally {
+    done = []; rmSync(dir, { recursive: true, force: true }); cleanFrames();
+  }
 }
+let cancelled = false;
 
 // The quality check runs ffmpeg's own detectors on the finished file (a few seconds even for a long video)
 function qualityCheck(file, script, voiced) {
@@ -281,7 +311,7 @@ async function pixelVideo(job, script, dir, step) {
     progress: (n, total, eta) => step(`Drawing frame ${n} of ${total}`, 18 + Math.round(70 * n / total), eta == null ? undefined : Math.round(eta + postSeconds(script))) });
   return { video };
 }
-async function visuals(job, script, dir, step) {
+async function visuals(job, script, dir, step, draft = false) {
   if (job.plan?.kind === "pixelfx") return pixelVideo(job, script, dir, step);
   const pixel = job.look !== "3d";
   await step("Planning the shots", 17);
@@ -290,7 +320,7 @@ async function visuals(job, script, dir, step) {
     : (await api("/ai/scene3d", { method: "POST", body: { title: script.title, scenes: script.scenes.map(s => ({ say: s.say, image: s.image })) } })).plan;
   Object.assign(plan, { durations: script.scenes.map(s => s.dur) },
     pixel ? { width: 180, height: 320, fps: 12, samples: 10, cpu: true }
-      : { width: W, height: H, fps: 30 });
+      : draft ? { width: 720, height: 1280, fps: 30, samples: 16 } : { width: W, height: H, fps: 30 });
   const planFile = path.join(dir, "plan.json"), frames = FRAMES_DIR ? path.join(FRAMES_DIR, framesKey(job.id, plan)) : path.join(dir, "frames");
   writeFileSync(planFile, JSON.stringify(plan));
   let had = 0;
@@ -314,6 +344,7 @@ async function visuals(job, script, dir, step) {
       const n = existsSync(frames) ? readdirSync(frames).length : 0, spent = (Date.now() - t0) / 1000, fresh = n - had;
       const eta = fresh >= 3 ? Math.round((total - n) * spent / fresh + postSeconds(script)) : undefined;
       step(`${pixel ? "Drawing" : "Rendering"} frame ${n} of ${total}`, 18 + Math.round(70 * n / total), eta);
+      if (cancelled) p.kill();
     }, 15000);
     p.on("error", e => { clearInterval(tick); reject(new Error(`Blender didn't start (${e.message})`)); });
     p.on("close", code => { clearInterval(tick); code === 0 ? resolve() : reject(new Error(`Blender stopped (${code}): ${tail.split("\n").filter(l => /error|Error|Traceback/.test(l)).slice(-2).join(" ").slice(0, 300)}`)); });
@@ -541,7 +572,7 @@ for (let i = 0; GPU || i < MAX_JOBS; i++) {
   let job;
   if (GPU) pullBrain();
   if (GPU && await brainTurn()) { i--; continue; }
-  try { ({ job } = await api("/jobs/next", { method: "POST", body: GPU ? { look: "3d", any: true, device: hostname() } : {} })); }
+  try { ({ job } = await api("/jobs/next", { method: "POST", body: GPU ? { look: "3d", any: true, device: hostname(), phases: true } : { phases: true } })); }
   catch (e) { if (!GPU) throw e; console.log(`Studio unreachable (${String(e.message).slice(0, 80)}), retrying…`); }
   if (!job) { if (GPU) { await backfillStrips(); await backfillTakes(); if (helperOutdated()) { console.log("New helper code on GitHub: restarting to load it."); process.exit(0); } await new Promise(r => setTimeout(r, 20000)); continue; } break; }
   console.log(`Order ${job.id}`);
