@@ -6,7 +6,7 @@ import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { loadStore } from "./worker-stub.mjs";
-import { makePixelVideo, errorOf } from "../scripts/pixel/make.mjs";
+import { makePixelVideo, testPixelProgram, errorOf } from "../scripts/pixel/make.mjs";
 import { catalogLines } from "../scripts/pixel/catalog.mjs";
 import { PIXELFX_CATALOG } from "../worker/src/pixelfx-catalog.js";
 
@@ -70,7 +70,7 @@ test("the runner draws Claude's program to a 1440×2560 video", { skip: !hasFfmp
     assert.equal(probe, "1440,2560,60");
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
-test("the program runs in a sandbox: no writing files, no secrets, and a crash says where", async () => {
+test("the program runs in a sandbox (no ffmpeg needed): no writing files, no secrets, and a crash says where", async () => {
   const dir = mkdtempSync(path.join(tmpdir(), "pixel-"));
   process.env.SECRET_FOR_TEST = "s3cret";
   try {
@@ -79,7 +79,8 @@ test("the program runs in a sandbox: no writing files, no secrets, and a crash s
     const env = `export default function video() { if (globalThis.process.env.SECRET_FOR_TEST) throw new Error("saw the secret"); throw new Error("clean env"); }`;
     await assert.rejects(makePixelVideo({ program: env, durations: [1], dir }), /clean env/);
     const crash = `export default function video() { return { scenes: [{ draw(p, t) { if (t > 0.2) nope(); } }] }; }`;
-    await assert.rejects(makePixelVideo({ program: crash, durations: [1], dir }), /stopped at frame \d+.*nope is not defined/);
+    assert.match(await testPixelProgram({ program: crash, dir, seconds: 1 }), /stopped at frame \d+.*nope is not defined/);
+    assert.equal(await testPixelProgram({ program: DEMO, scenes: 2, dir, seconds: 1 }), null);
   } finally { delete process.env.SECRET_FOR_TEST; rmSync(dir, { recursive: true, force: true }); }
 });
 test("errorOf keeps the error and the line in Claude's program", () => {
