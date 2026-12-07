@@ -104,6 +104,15 @@ plans the shots; Mark (ElevenLabs) or your own recording is the voice.
   draws every frame on a 360×640 canvas with pixelfx and its 244 effects (fire, explosions, water, sparks, pickups...). `scripts/pixel/run.mjs`
   runs it in a sandbox (Node's permission model: it can't write files or start programs, and it gets no secrets), and ffmpeg blows it up 4×
   without smoothing, so every pixel stays a sharp square. Before handing it in, the Mac runs the program once; if it crashes, Claude gets the error and fixes it.
+- **👾 Pixel without the Mac**: with the `CLAUDE_CODE_OAUTH_TOKEN` secret, GitHub Actions (`render.yml`) runs Claude Code itself for
+  Pixel videos (script, pixelfx program, thumbnails, kit), tests the program, draws it and uploads the mp4, all in one run. Your Mac can be off.
+  Set it up once:
+  1. On your computer, in Terminal: `claude setup-token` (sign in with your Claude subscription; it prints a long token).
+  2. GitHub → this repo → Settings → Secrets and variables → Actions → New repository secret: `CLAUDE_CODE_OAUTH_TOKEN`, paste the token.
+  3. Optional, so a render starts the minute you order instead of on GitHub's schedule (which GitHub often runs late): make a
+     [fine-grained token](https://github.com/settings/personal-access-tokens/new) for this repo only, with **Actions: Read and write**,
+     and save it as the secret `RENDER_DISPATCH_TOKEN`. The next *Update dashboard* run hands it to Studio.
+  If your Mac helper is on too, whichever is free first takes the Pixel work. 3D plans and Gemini's reviews stay on the Mac.
 - **🧊 3D** is a Blender scene Claude plans from simple shapes, rendered on your Mac's GPU.
 - **Skills always up to date**: the *Sync pixelfx* workflow brings pixelfx's changes into `vendor/pixelfx` every 6 hours (only if the tests pass),
   and the Mac helper pulls `~/alfreds-brain` every 10 minutes, where estudio-definitivo and pixelfx are synced from GitHub too.

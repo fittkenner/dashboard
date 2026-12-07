@@ -6,6 +6,8 @@
 //   3. Blender builds the object part by part from Claude's shot plan and renders it (scripts/blender/scene3d.py)
 // The Mac helper is also Alfred's video brain: it runs Claude Code (your Claude subscription, no API key) for the
 // scripts, shot plans and publishing kits the app asks for, and sends the answers back to Studio.
+// Pixel videos don't need the Mac: with the CLAUDE_CODE_OAUTH_TOKEN secret (`claude setup-token`, same subscription),
+// GitHub Actions runs Claude Code itself for them (script, pixelfx program, kit) and then makes the video.
 //      Modes: video + voice, video only (captions, optional music), voice only (mp3)
 //   4. ffmpeg adds the voice and big word-by-word subtitles, 1440×2560 (1440p: the networks re-compress less and YouTube gives it its better codec)
 //   5. uploads the mp4 + thumbnail back to Studio, where the dashboard plays it
@@ -27,6 +29,10 @@ if (!(pw || process.env.STUDIO_TOKEN) || !BASE) { console.log("::notice::Studio 
 const TOKEN = process.env.STUDIO_TOKEN || studioToken(pw);   // the Mac helper keeps only this token, never the password
 const MAX_JOBS = +process.env.MAX_JOBS || 3;
 const GPU = process.argv.includes("--gpu");   // the helper on your computer: makes the 3D videos
+// Claude in the cloud (GitHub Actions): takes Claude's work for Pixel videos only; 3D stays on your Mac
+const CLOUD = !GPU && (process.env.CLOUD_CLAUDE === "1" || !!process.env.CLAUDE_CODE_OAUTH_TOKEN);
+const DEVICE = CLOUD ? "cloud" : hostname(), WHERE = CLOUD ? "in GitHub" : "on this Mac";
+const T0 = Date.now(), BUDGET = 60 * 60e3;   // the workflow stops at 90 minutes: no new work is started after 60
 const SCENE3D = path.join(path.dirname(fileURLToPath(import.meta.url)), "blender", "scene3d.py");
 const W = 1440, H = 2560, FPS = 30, CHUNK = 1.5 * 1024 * 1024;
 
@@ -397,8 +403,11 @@ if (process.argv.includes("--check")) {
   const { videos } = await api("/videos");
   const list = videos.filter(v => v.look !== "3d").filter(v => v.status === "queued" || (v.status === "working" && Date.now() - (v.claimedAt || 0) > 40 * 60e3));
   const waiting = list.length, blender = list.some(v => v.planKind !== "pixelfx" && v.mode !== "voice") ? 1 : 0;   // pixelfx videos need only Node and ffmpeg
-  console.log(waiting ? `${waiting} video(s) waiting.` : "No videos waiting.");
-  if (process.env.GITHUB_OUTPUT) (await import("node:fs")).appendFileSync(process.env.GITHUB_OUTPUT, `waiting=${waiting}\nblender=${blender}\n`);
+  // Claude's work for Pixel videos (script, pixelfx program, kit), done here when the CLAUDE_CODE_OAUTH_TOKEN secret is set
+  const thinking = CLOUD ? +(await api("/brain/cloud").catch(() => null))?.waiting || 0 : 0;
+  console.log(waiting || thinking ? `${waiting} video(s) waiting${thinking ? `, ${thinking} task(s) for Claude` : ""}.` : "Nothing waiting.");
+  if (process.env.GITHUB_OUTPUT) (await import("node:fs")).appendFileSync(process.env.GITHUB_OUTPUT,
+    `waiting=${waiting}\nblender=${blender}\nclaude=${thinking ? 1 : 0}\nwork=${waiting || thinking ? 1 : 0}\n`);
   process.exit(0);
 }
 
@@ -414,6 +423,8 @@ const EFFORT = process.env.CLAUDE_CODE_EFFORT || "high";
 function cleanEnv() {
   const env = { ...process.env }; delete env.ANTHROPIC_API_KEY;
   if (env.CLAUDECODE || env.CLAUDE_CODE_ENTRYPOINT) { for (const k of Object.keys(env)) if (/^CLAUDE/.test(k)) delete env[k]; delete env.ANTHROPIC_BASE_URL; }
+  // In the cloud, the sign-in is the CLAUDE_CODE_OAUTH_TOKEN secret (your subscription): Claude Code needs it
+  if (process.env.CLAUDE_CODE_OAUTH_TOKEN) env.CLAUDE_CODE_OAUTH_TOKEN = process.env.CLAUDE_CODE_OAUTH_TOKEN;
   return env;
 }
 // The hard model may not be on your plan (or need extra usage credits): then the task goes on with MODEL right away,
@@ -463,13 +474,15 @@ function claudeOnce(prompt, { hard = false, long = hard } = {}) {
     };
     p.stdout.on("data", d => { buf += d; let i; while ((i = buf.indexOf("\n")) >= 0) { const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (line) event(line); } });
     p.stderr.on("data", d => { err = (err + d).slice(-4000); });
-    p.on("error", e => { clearTimeout(timer); reject(new Error(e.code === "ENOENT" ? "Claude Code isn't installed on this Mac: run scripts/mac/install.sh again" : e.message)); });
+    p.on("error", e => { clearTimeout(timer); reject(new Error(e.code === "ENOENT" ? (CLOUD ? "Claude Code didn't install in GitHub Actions" : "Claude Code isn't installed on this Mac: run scripts/mac/install.sh again") : e.message)); });
     p.on("close", code => {
       clearTimeout(timer); claudeRuns.delete(claudeNow);
       if (buf.trim()) event(buf.trim());
       if (j && !j.is_error && j.result) return resolve(String(j.result));
       const msg = String(j?.result || err || tail || `exit ${code}`).trim().split("\n").slice(-2).join(" ");
-      reject(new Error(/unknown option|unrecognized|--effort|--fallback-model/i.test(msg) ? "Claude Code on this Mac is too old for these models: run `claude update` in Terminal" : /log ?in|api key|auth|credential/i.test(msg) ? "Claude Code isn't signed in on this Mac: open Terminal, type claude and sign in with your Claude account" : "Claude Code: " + msg.slice(0, 300)));
+      reject(new Error(/unknown option|unrecognized|--effort|--fallback-model/i.test(msg) ? `Claude Code ${WHERE} is too old for these models${CLOUD ? "" : ": run `claude update` in Terminal"}`
+        : /log ?in|api key|auth|credential|token/i.test(msg) ? (CLOUD ? "Claude Code isn't signed in in GitHub: run `claude setup-token` on your computer and save the token as the CLAUDE_CODE_OAUTH_TOKEN secret again" : "Claude Code isn't signed in on this Mac: open Terminal, type claude and sign in with your Claude account")
+        : "Claude Code: " + msg.slice(0, 300)));
     });
     p.stdin.end(prompt);
   });
@@ -553,7 +566,7 @@ async function splitPlan(task, opts) {
 }
 async function brainTurn() {
   let task = null;
-  try { ({ task } = await api("/brain/next", { method: "POST", body: { device: hostname(), can: geminiReady() ? ["watch"] : [] } })); } catch { return false; }
+  try { ({ task } = await api("/brain/next", { method: "POST", body: CLOUD ? { device: DEVICE, cloud: true, can: [] } : { device: DEVICE, can: geminiReady() ? ["watch"] : [] } })); } catch { return false; }
   if (!task) return false;
   busyTask = task.id;
   if (task.kind === "watch") {
@@ -702,17 +715,22 @@ function pullBrain() {
 if (GPU) console.log(`Helper on (${hostname()}): Claude Code for scripts and shot plans (in ${BRAIN_DIR}), Blender for 3D and Pixel. Keep this Mac awake and plugged in.`);
 // Every minute: "this Mac is on" to Studio, also while Claude thinks for 10+ minutes (otherwise the app shows it as off);
 // every 20 s while Claude works, with what it's doing
+// In the cloud only while Claude works (so its task isn't taken as stuck), and without saying "the Mac is on"
 let busyTask = null, beats = 0;
-if (GPU) setInterval(() => {
+if (GPU || CLOUD) setInterval(() => {
+  if (CLOUD && !busyTask) return;
   if (!busyTask && ++beats % 3) return;
   const now = busyTask ? claudeNowAll() : undefined;
-  api("/gpu/beat", { method: "POST", body: { device: hostname(), task: busyTask, now } }).catch(() => {});
+  api("/gpu/beat", { method: "POST", body: { device: DEVICE, task: busyTask, now, ...(CLOUD ? { cloud: true } : {}) } }).catch(() => {});
 }, 20e3).unref();
 let made = 0;
 for (let i = 0; GPU || i < MAX_JOBS; i++) {
   let job;
   if (GPU) pullBrain();
   if (GPU && await brainTurn()) { i--; continue; }
+  if (!GPU && Date.now() - T0 > BUDGET) { console.log("Time's almost up for this run: the next run goes on."); break; }
+  // In the cloud: Claude's work first (a Pixel video whose program is ready is then made in this same run)
+  if (CLOUD && await brainTurn()) { i--; continue; }
   try { ({ job } = await api("/jobs/next", { method: "POST", body: GPU ? { look: "3d", any: true, device: hostname(), phases: true } : { phases: true } })); }
   catch (e) { if (!GPU) throw e; console.log(`Studio unreachable (${String(e.message).slice(0, 80)}), retrying…`); }
   if (!job) { if (GPU) { trimFrameCache(); await backfillStrips(); await backfillTakes(); if (helperOutdated()) { console.log("New helper code on GitHub: restarting to load it."); process.exit(0); } await new Promise(r => setTimeout(r, 20000)); continue; } break; }

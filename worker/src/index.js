@@ -4,6 +4,8 @@
 // shot plans, every project step, publishing kits) is done by Claude Code on the creator's Mac (Opus 5.5 on high effort,
 // Fable 5.2 on high for the shot plans, like Atomic Studio's hub), with their Claude subscription: the app queues a "brain"
 // task here, the Mac helper (scripts/render.mjs --gpu) takes it, runs Claude and sends the answer back.
+// Pixel videos don't need the Mac: GitHub Actions (render.yml, with the CLAUDE_CODE_OAUTH_TOKEN secret) runs Claude Code
+// for their tasks too ("cloud"), and Studio starts that workflow as soon as there's Pixel work (RENDER_DISPATCH_TOKEN).
 // Everything is stored in one SQLite-backed Durable Object.
 // Every request needs "Authorization: Bearer <STUDIO_TOKEN>"; the token travels inside the encrypted page.
 import { DurableObject } from "cloudflare:workers";
@@ -397,7 +399,7 @@ export class Store extends DurableObject {
     for (const v of waiting) {
       const look = lookOf(v.look);
       // 3D and Claude's planning both need your Mac: while it's off nobody can say when
-      if ((look === "3d" || v.status === "planning") && !mac) { v.startsAt = v.readyAt = null; continue; }
+      if (look === "3d" && !mac) { v.startsAt = v.readyAt = null; continue; }
       // Claude's plan counts from when Claude started it on your Mac (or was asked for), so the wait goes down; past the
       // usual time it says a couple of minutes more (the card also says how long Claude has been at it)
       const plan = v.status === "planning" ? Math.max(2 * 60e3, (v.planStart || v.planAt || now) + planMs - now) : 0;
@@ -424,7 +426,46 @@ export class Store extends DurableObject {
   // Claude on the Mac is busy with a task (it can think 10+ minutes without calling): the Mac is on even if it's quiet
   async thinking() {
     const ids = (await this.get("brain", [])).slice(-12), all = await this.ctx.storage.get(ids.map(id => "brain:" + id));
-    return [...all.values()].some(t => t?.status === "working" && Date.now() - (t.beatAt || t.claimedAt || 0) < 30 * 60e3);
+    return [...all.values()].some(t => t?.status === "working" && t.device !== "cloud" && Date.now() - (t.beatAt || t.claimedAt || 0) < 30 * 60e3);
+  }
+  // Claude's tasks the cloud may do: everything for a Pixel video (script, pixelfx program, thumbnails, kit). 3D plans,
+  // Gemini's reviews and the project notebook stay on your Mac.
+  async cloudFit(t) {
+    if (!t?.videoId || !["make", "script", "thumbs", "kit"].includes(t.kind)) return false;
+    const v = await this.get("video:" + t.videoId, null);
+    return !!v && lookOf(v.look) === "pixel";
+  }
+  // Starts the render workflow on GitHub right away (instead of waiting for its schedule, which GitHub often runs late)
+  // when there's Pixel work: at most once every 3 minutes. Needs the RENDER_DISPATCH_TOKEN secret (fine-grained, this repo,
+  // "Actions: read and write"); without it, the schedule still picks the work up.
+  async kickRender() {
+    const token = this.env?.GH_DISPATCH_TOKEN, repo = this.env?.RENDER_REPO;
+    if (!token || !repo) return false;
+    const last = await this.get("kick", 0);
+    if (Date.now() - last < 3 * 60e3) return false;
+    if (!(await this.pixelWork())) return false;
+    await this.put("kick", Date.now());
+    const r = await fetch(`https://api.github.com/repos/${repo}/actions/workflows/render.yml/dispatches`, {
+      method: "POST", headers: { authorization: `Bearer ${token}`, accept: "application/vnd.github+json", "user-agent": "rat-society-studio", "content-type": "application/json" },
+      body: JSON.stringify({ ref: "main" })
+    }).catch(() => null);
+    if (!r?.ok) await this.put("kick", 0);
+    return !!r?.ok;
+  }
+  // How many Claude tasks for the cloud are waiting (queued, or stuck 30 minutes without a sign of life)
+  async cloudTasks() {
+    const ids = (await this.get("brain", [])).slice(0, 30), all = await this.ctx.storage.get(ids.map(id => "brain:" + id));
+    let n = 0;
+    for (const t of all.values()) {
+      const open = t?.status === "queued" || (t?.status === "working" && Date.now() - (t.beatAt || t.claimedAt || 0) > (t.device === "cloud" ? 3 : 30) * 60e3);
+      if (open && await this.cloudFit(t)) n++;
+    }
+    return n;
+  }
+  async pixelWork() {
+    if (await this.cloudTasks()) return true;
+    const vids = (await this.get("videos", [])).slice(0, 30), vall = await this.ctx.storage.get(vids.map(id => "video:" + id));
+    return [...vall.values()].some(v => v && lookOf(v.look) === "pixel" && v.status === "queued");
   }
   async patchVideo(id, patch) { const v = await this.get("video:" + id, null); if (v) { Object.assign(v, patch, { updated: Date.now() }); await this.put("video:" + id, v); } return v; }
   // A new video waits in "planning" until Claude sends its shot plan and publishing kit
@@ -433,14 +474,15 @@ export class Store extends DurableObject {
   async planVideo(v) {
     const hard = lookOf(v.look) === "3d" || !!v.fixing?.length;
     const task = await this.newTask("make", makePrompt(v), { videoId: v.id, hard });
-    Object.assign(v, { status: "planning", step: "Waiting for Claude on your Mac", pct: 1, plan: undefined, brainId: task.id, planAt: Date.now(), planStart: null, planNow: null });
+    Object.assign(v, { status: "planning", step: lookOf(v.look) === "pixel" ? "Waiting for Claude" : "Waiting for Claude on your Mac", pct: 1, plan: undefined, brainId: task.id, planAt: Date.now(), planStart: null, planNow: null });
   }
   async failTask(t, error) {
     Object.assign(t, { status: "failed", error }); await this.put("brain:" + t.id, t);
-    if (t.kind === "make" && t.videoId) await this.patchVideo(t.videoId, { status: "failed", step: "Failed", error: "Claude on your Mac: " + error });
+    const who = t.device === "cloud" ? "Claude (cloud)" : "Claude on your Mac";
+    if (t.kind === "make" && t.videoId) await this.patchVideo(t.videoId, { status: "failed", step: "Failed", error: who + ": " + error });
     if (t.kind === "watch" && t.videoId) { const v = await this.get("video:" + t.videoId, null); if (v?.watch?.task === t.id) await this.patchVideo(v.id, { watch: { ...v.watch, status: "failed", error: "Gemini on your Mac: " + error } }); }
     const wait = { script: "scriptWait", thumbs: "thumbsWait", kit: "kitWait" }[t.kind];
-    if (wait && t.videoId) { const v = await this.get("video:" + t.videoId, null); if (v?.hub && v[wait]?.task === t.id) await this.patchVideo(v.id, { [wait]: null, error: "Claude on your Mac: " + error }); }
+    if (wait && t.videoId) { const v = await this.get("video:" + t.videoId, null); if (v?.hub && v[wait]?.task === t.id) await this.patchVideo(v.id, { [wait]: null, error: who + ": " + error }); }
     if (t.kind === "stage" && t.projectId) {
       const pr = await this.get("project:" + t.projectId, null);
       if (pr && pr.working?.taskId === t.id) { pr.working = null; pr.workError = "Claude on your Mac: " + error; await this.put("project:" + pr.id, pr); }
@@ -686,6 +728,12 @@ At most 40 bullets and about 4,000 characters. Reply with the notebook only, in 
   }
 
   async fetch(req) {
+    const res = await this.handle(req);
+    // Something you did in the app (not the runners' own calls): if it left Pixel work waiting, GitHub starts on it now
+    if (req.method !== "GET" && this.env?.GH_DISPATCH_TOKEN && !/^\/(jobs|brain|gpu|takes|work|strips)(\/|$)/.test(new URL(req.url).pathname)) await this.kickRender().catch(() => {});
+    return res;
+  }
+  async handle(req) {
     const url = new URL(req.url), p = url.pathname.replace(/\/+$/, ""), m = req.method;
     const binary = /^\/jobs\/[\w-]+\/(file|thumb|strip|final|fthumb|voice)\/\d+$/.test(p) || /^\/takes\/[a-f0-9]{64}(\/old)?$/.test(p) || /^\/videos\/[\w-]+\/(narration|oldvoice)\/\d+$/.test(p);
     const body = !binary && (m === "POST" || m === "PUT") ? await req.json().catch(() => ({})) : {};
@@ -1141,6 +1189,8 @@ Reply with ONE JSON object only, in English, the WHOLE script again:
       }
 
       // ───────── Claude on the Mac ("brain" tasks): the app queues, the Mac helper answers ─────────
+      // GitHub Actions asks whether there's Claude work it may do (Pixel videos), before installing Claude Code
+      if (p === "/brain/cloud" && m === "GET") return json({ waiting: await this.cloudTasks() });
       mm = p.match(/^\/brain\/([\w-]+)$/);
       if (mm && m === "GET") {
         const t = await this.get("brain:" + mm[1], null);
@@ -1149,7 +1199,8 @@ Reply with ONE JSON object only, in English, the WHOLE script again:
       // The Mac helper says it's alive every minute, also while Claude thinks or a backfill runs (no other call for minutes)
       if (p === "/gpu/beat" && m === "POST") {
         const g = await this.get("gpu", {});
-        await this.put("gpu", { ...g, at: Date.now(), device: String(body.device || g.device || "").slice(0, 80) });
+        // The cloud's beat keeps its task alive but doesn't say "your Mac is on"
+        if (!body.cloud) await this.put("gpu", { ...g, at: Date.now(), device: String(body.device || g.device || "").slice(0, 80) });
         if (/^[\w-]{1,40}$/.test(String(body.task || ""))) {
           const t = await this.get("brain:" + body.task, null);
           if (t && t.status === "working") {
@@ -1171,25 +1222,27 @@ Reply with ONE JSON object only, in English, the WHOLE script again:
         return json({ waiting: brain || [...vall.values()].some(v => v?.status === "queued") });
       }
       if (p === "/brain/next" && m === "POST") {
-        const g = await this.get("gpu", {});
-        const can = Array.isArray(body.can) ? body.can : [];
-        await this.put("gpu", { ...g, at: Date.now(), device: String(body.device || g.device || "").slice(0, 80), claude: true, gemini: can.includes("watch") });
+        const g = await this.get("gpu", {}), cloud = body.cloud === true;
+        const can = cloud ? [] : Array.isArray(body.can) ? body.can : [];
+        if (!cloud) await this.put("gpu", { ...g, at: Date.now(), device: String(body.device || g.device || "").slice(0, 80), claude: true, gemini: can.includes("watch") });
         const ids = await this.get("brain", []), all = await this.ctx.storage.get(ids.map(id => "brain:" + id));
         const list = ids.map(id => all.get("brain:" + id)).filter(Boolean).reverse();
         // The helper only asks when it's free: a task still "working" on this same Mac (or taken by an older helper that
         // didn't say which Mac) was cut off by a restart, so it's taken back right away instead of after 30 minutes
-        const device = String(body.device || "").slice(0, 80);
+        const device = cloud ? "cloud" : String(body.device || "").slice(0, 80);
         const cutOff = x => x.status === "working" && (Date.now() - (x.beatAt || x.claimedAt) > 30 * 60e3 || (!!device && (!x.device || x.device === device)));
-        // Only a helper with Gemini CLI signed in takes a "watch" (Gemini watches the draft)
-        const fit = x => x.kind !== "watch" || can.includes("watch");
+        // Only a helper with Gemini CLI signed in takes a "watch" (Gemini watches the draft); the cloud only Pixel videos' tasks
+        const okFor = new Map();
+        if (cloud) for (const x of list) if (x.status === "queued" || x.status === "working") okFor.set(x.id, await this.cloudFit(x));
+        const fit = x => cloud ? !!okFor.get(x.id) : x.kind !== "watch" || can.includes("watch");
         const t = list.find(x => fit(x) && cutOff(x)) || list.find(x => fit(x) && x.status === "queued");
         if (!t) return json({ task: null });
         // A restart of the helper on this Mac isn't Claude failing: it has its own, larger limit (tries count real failures)
         const restarted = t.status === "working" && !!device && (!t.device || t.device === device) && Date.now() - (t.beatAt || t.claimedAt) < 30 * 60e3;
-        if (restarted ? (t.restarts = (t.restarts || 0) + 1) > 6 : ++t.tries > 3) { await this.failTask(t, restarted ? "the helper on your Mac restarted too many times while Claude was working" : "Claude didn't finish after 3 tries"); return json({ task: null }); }
+        if (restarted ? (t.restarts = (t.restarts || 0) + 1) > 6 : ++t.tries > 3) { await this.failTask(t, restarted ? (cloud ? "the cloud run stopped too many times while Claude was working" : "the helper on your Mac restarted too many times while Claude was working") : "Claude didn't finish after 3 tries"); return json({ task: null }); }
         Object.assign(t, { status: "working", claimedAt: Date.now(), device: device || null }); await this.put("brain:" + t.id, t);
         // planStart: when Claude began (again after a restart), so the card can say how long it has been at it
-        if (t.videoId && t.kind === "make") await this.patchVideo(t.videoId, { step: "Claude is planning the shots on your Mac", pct: 4, planStart: Date.now(), planNow: null });
+        if (t.videoId && t.kind === "make") await this.patchVideo(t.videoId, { step: cloud ? "Claude is writing the pixel animation" : "Claude is planning the shots on your Mac", pct: 4, planStart: Date.now(), planNow: null });
         if (t.kind === "watch") { const v = await this.get("video:" + t.videoId, null); if (v?.watch?.task === t.id) await this.patchVideo(v.id, { watch: { ...v.watch, status: "working", started: Date.now() } }); }
         let pixel = null;
         if (t.kind === "make" && t.videoId) { const v = await this.get("video:" + t.videoId, null); if (v && v.mode !== "voice" && lookOf(v.look) === "pixel") {

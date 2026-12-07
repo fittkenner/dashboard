@@ -1,8 +1,11 @@
 name: Make AI videos
 
-# Checks Studio for Pixel Pro orders every 5 minutes and makes them (scripts/render.mjs + pixelfx, vendor/pixelfx).
+# Makes the Pixel Pro videos without your Mac (scripts/render.mjs + pixelfx, vendor/pixelfx):
+#   1. Claude Code (your Claude subscription, CLAUDE_CODE_OAUTH_TOKEN secret) writes the script, the pixelfx program and the kit
+#   2. Mark (ElevenLabs) reads it, pixelfx draws every frame, ffmpeg makes the 1440x2560 mp4 and it goes back to Studio
+# Studio starts this right away when you order (RENDER_DISPATCH_TOKEN), and the schedule is the backup.
 # 3D Pro orders are made by the helper on your Mac (scripts/mac/), with its GPU.
-# The repo is public, so these minutes are free. Logs only show order IDs and steps.
+# The repo is public, so these minutes are free. Logs only show order IDs and steps, never the topic, the script or Claude's answer.
 on:
   schedule:
     - cron: "*/5 * * * *"       # GitHub may start it a few minutes late
@@ -29,6 +32,8 @@ jobs:
       ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
       ELEVENLABS_VOICE_ID: ${{ vars.ELEVENLABS_VOICE_ID }}
       ELEVENLABS_MODEL: ${{ vars.ELEVENLABS_MODEL }}
+      # Only says whether the secret is set (the token itself is given to the last step alone)
+      CLOUD_CLAUDE: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' && '1' || '' }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -43,19 +48,26 @@ jobs:
         id: check
         run: node scripts/render.mjs --check
       - name: Install ffmpeg
-        if: steps.check.outputs.waiting != '0' && steps.check.outputs.waiting != ''
+        if: steps.check.outputs.work == '1'
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq ffmpeg fonts-dejavu-core libxi6 libxkbcommon0 libsm6 libgl1 > /dev/null
+      - name: Install Claude Code (it writes the Pixel videos here, with your Claude subscription)
+        if: steps.check.outputs.claude == '1'
+        run: |
+          npm install -g --silent @anthropic-ai/claude-code
+          mkdir -p .claude/skills && cp -r vendor/pixelfx/skills/pixelfx .claude/skills/
       - uses: actions/setup-python@v6
         if: steps.check.outputs.blender == '1'
         with:
           python-version: "3.13"
           cache: pip
           cache-dependency-path: scripts/blender/requirements.txt
-      - name: Install Blender (as a Python module, only for older orders: pixelfx videos need only Node and ffmpeg)
+      - name: "Install Blender (as a Python module, only for older orders; pixelfx videos need only Node and ffmpeg)"
         if: steps.check.outputs.blender == '1'
         run: pip install -q -r scripts/blender/requirements.txt
       - name: Make the videos
-        if: steps.check.outputs.waiting != '0' && steps.check.outputs.waiting != ''
+        if: steps.check.outputs.work == '1'
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
         run: node scripts/render.mjs
