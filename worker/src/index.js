@@ -392,6 +392,7 @@ export class Store extends DurableObject {
       // Claude's plan counts from when Claude started it on your Mac (or was asked for), so the wait goes down; past the
       // usual time it says a couple of minutes more (the card also says how long Claude has been at it)
       const plan = v.status === "planning" ? Math.max(2 * 60e3, (v.planStart || v.planAt || now) + planMs - now) : 0;
+      v.planLate = v.status === "planning" && now - (v.planStart || v.planAt || now) > planMs;
       const ready = now + plan + START_WAIT[laneOf(look)], behind = lane[laneOf(look)] > ready;
       v.startsAt = Math.max(lane[laneOf(look)], ready); v.readyAt = v.startsAt + est(v); v.etaLive = false; v.onMac = laneOf(look) === "3d";
       // What it's waiting for, said on its card: Claude's plan, the video ahead in line, or the machine picking it up
@@ -423,7 +424,7 @@ export class Store extends DurableObject {
   async planVideo(v) {
     const hard = lookOf(v.look) === "3d" || !!v.fixing?.length;
     const task = await this.newTask("make", makePrompt(v), { videoId: v.id, hard });
-    Object.assign(v, { status: "planning", step: "Waiting for Claude on your Mac", pct: 1, plan: undefined, brainId: task.id, planAt: Date.now(), planStart: null });
+    Object.assign(v, { status: "planning", step: "Waiting for Claude on your Mac", pct: 1, plan: undefined, brainId: task.id, planAt: Date.now(), planStart: null, planNow: null });
   }
   async failTask(t, error) {
     Object.assign(t, { status: "failed", error }); await this.put("brain:" + t.id, t);
@@ -1142,7 +1143,12 @@ Reply with ONE JSON object only, in English, the WHOLE script again:
         await this.put("gpu", { ...g, at: Date.now(), device: String(body.device || g.device || "").slice(0, 80) });
         if (/^[\w-]{1,40}$/.test(String(body.task || ""))) {
           const t = await this.get("brain:" + body.task, null);
-          if (t && t.status === "working") { t.beatAt = Date.now(); await this.put("brain:" + t.id, t); }
+          if (t && t.status === "working") {
+            t.beatAt = Date.now(); await this.put("brain:" + t.id, t);
+            // What Claude is doing on the Mac (thinking, reading the skills, writing N lines), shown on the video's card
+            const n = body.now;
+            if (t.kind === "make" && t.videoId && n && typeof n === "object") await this.patchVideo(t.videoId, { planNow: { doing: String(n.doing || "").slice(0, 40), lines: Math.max(0, Math.round(+n.lines || 0)), chars: Math.max(0, Math.round(+n.chars || 0)), at: Date.now() } });
+          }
         }
         return json({ ok: true });
       }
@@ -1174,7 +1180,7 @@ Reply with ONE JSON object only, in English, the WHOLE script again:
         if (restarted ? (t.restarts = (t.restarts || 0) + 1) > 6 : ++t.tries > 3) { await this.failTask(t, restarted ? "the helper on your Mac restarted too many times while Claude was working" : "Claude didn't finish after 3 tries"); return json({ task: null }); }
         Object.assign(t, { status: "working", claimedAt: Date.now(), device: device || null }); await this.put("brain:" + t.id, t);
         // planStart: when Claude began (again after a restart), so the card can say how long it has been at it
-        if (t.videoId && t.kind === "make") await this.patchVideo(t.videoId, { step: "Claude is planning the shots on your Mac", pct: 4, planStart: Date.now() });
+        if (t.videoId && t.kind === "make") await this.patchVideo(t.videoId, { step: "Claude is planning the shots on your Mac", pct: 4, planStart: Date.now(), planNow: null });
         if (t.kind === "watch") { const v = await this.get("video:" + t.videoId, null); if (v?.watch?.task === t.id) await this.patchVideo(v.id, { watch: { ...v.watch, status: "working", started: Date.now() } }); }
         let pixel = null;
         if (t.kind === "make" && t.videoId) { const v = await this.get("video:" + t.videoId, null); if (v && v.mode !== "voice" && lookOf(v.look) === "pixel") pixel = { pixel: true, scenes: (v.scenes || []).length || undefined }; }

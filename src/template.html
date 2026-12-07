@@ -4342,13 +4342,24 @@ function leftText(at) {
 const clockAt = at => new Date(at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 // While Claude plans the shots (one long step on your Mac, 10-20 minutes for a long video), the bar creeps from 4 to 18 %
 // with the time it has been at it, so a plan in progress doesn't look stuck
-const planMin = v => v.status === "planning" && v.planStart ? Math.max(0, (Date.now() - v.planStart) / 60e3) : null;
+const planMin = v => v.status === "planning" && (v.planStart || v.planNow) ? Math.max(0, (Date.now() - (v.planStart || v.planAt)) / 60e3) : null;
+// What Claude is doing right now on your Mac (the helper says it every 20 s)
+function planNowText(v) {
+  const n = v.planNow; if (!n || Date.now() - n.at > 2 * 60e3) return "";
+  return n.doing === "writing" ? `writing the shots: ${n.lines.toLocaleString("en-US")} lines so far` : n.doing;
+}
 const vPct = v => { const m = planMin(v); return m == null ? Math.round(v.pct || 0) : Math.round(4 + 14 * (1 - Math.exp(-m / 10))); };
 function vhEta(v) {
   if (v.status === "working") return v.readyAt ? `${leftText(v.readyAt)} left · ready around ${clockAt(v.readyAt)}${v.etaLive ? "" : " (estimate)"}` : "";
   if (!v.readyAt) return v.look === "3d" || v.status === "planning" ? "Time left shows when your Mac is on" : "";
   const pm = planMin(v);
-  if (pm != null) return `Claude has been planning for ${pm < 1 ? "under a minute" : Math.floor(pm) + " min"} (a long video takes 10–20) · ready in ${leftText(v.readyAt)}, around ${clockAt(v.readyAt)} (estimate)`;
+  if (pm != null) {
+    const now = planNowText(v), mins = pm < 1 ? "under a minute" : Math.floor(pm) + " min";
+    const head = `Claude: ${now ? now + " · " : ""}${mins} so far`;
+    // Past the usual time nobody knows when Claude ends: say how long the video takes after it, not a clock that sticks
+    if (v.planLate && v.startsAt) return `${head}, longer than usual · then ~${leftText(v.readyAt - v.startsAt + Date.now())} to make the video`;
+    return `${head} (a long video takes 10–20) · ready in ${leftText(v.readyAt)}, around ${clockAt(v.readyAt)} (estimate)`;
+  }
   // Before the render: what it's waiting for (Claude planning the shots, the video ahead, the machine picking it up)
   const why = { plan: "Claude is planning the shots first", ahead: "after the video ahead", "plan+ahead": "Claude is planning the shots, then the video ahead goes first", pickup: v.onMac ? "your Mac picks it up" : "the cloud picks it up" }[v.waitFor] || "";
   const starts = v.startsAt && v.startsAt - Date.now() > 90e3 ? `${why ? why + " · " : ""}render starts in ${leftText(v.startsAt)} · ` : "";

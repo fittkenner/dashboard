@@ -431,21 +431,36 @@ async function claudeCode(prompt, { hard = false, long = hard } = {}) {
     return claudeOnce(prompt, { hard: false, long: true });
   }
 }
+let claudeNow = null;   // what Claude is doing right now (sent to the app every 20 s while it works)
 function claudeOnce(prompt, { hard = false, long = hard } = {}) {
   return new Promise((resolve, reject) => {
     const env = cleanEnv(), minutes = long ? 35 : 15;
-    const args = ["-p", "--output-format", "json", "--model", hard ? HARD_MODEL : MODEL, ...(hard ? ["--fallback-model", MODEL] : []), "--effort", EFFORT,
+    // stream-json: the answer comes in as Claude writes it, so the app can show what it's doing (thinking, reading the
+    // channel skills, how many lines it has written) instead of a bar that doesn't move for 15 minutes
+    const args = ["-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages", "--model", hard ? HARD_MODEL : MODEL, ...(hard ? ["--fallback-model", MODEL] : []), "--effort", EFFORT,
       "--allowedTools", "Skill,Read,Glob,Grep", "--no-session-persistence", "--strict-mcp-config"];
     const p = spawn(process.env.CLAUDE_BIN || "claude", args, { cwd: BRAIN_DIR, env, stdio: ["pipe", "pipe", "pipe"] });
-    let out = "", err = "";
+    let buf = "", tail = "", err = "", j = null;
+    claudeNow = { doing: "thinking", lines: 0, chars: 0, since: Date.now() };
     const timer = setTimeout(() => { p.kill("SIGTERM"); reject(new Error(`Claude took more than ${minutes} minutes`)); }, minutes * 60e3);
-    p.stdout.on("data", d => { out += d; }); p.stderr.on("data", d => { err = (err + d).slice(-4000); });
+    const event = line => {
+      let e; try { e = JSON.parse(line); } catch { tail = (tail + line).slice(-4000); return; }
+      if (e.type === "result") { j = e; return; }
+      const ev = e.type === "stream_event" ? e.event : null;
+      if (ev?.type === "content_block_start" && ev.content_block?.type === "tool_use") claudeNow.doing = ev.content_block.name === "Skill" ? "reading the channel skills" : "reading files";
+      else if (ev?.type === "content_block_delta" && ev.delta?.type === "thinking_delta") claudeNow.doing = "thinking";
+      else if (ev?.type === "content_block_delta" && ev.delta?.type === "text_delta") {
+        const t = ev.delta.text || ""; claudeNow.doing = "writing"; claudeNow.chars += t.length; claudeNow.lines += (t.match(/\n/g) || []).length;
+      }
+    };
+    p.stdout.on("data", d => { buf += d; let i; while ((i = buf.indexOf("\n")) >= 0) { const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (line) event(line); } });
+    p.stderr.on("data", d => { err = (err + d).slice(-4000); });
     p.on("error", e => { clearTimeout(timer); reject(new Error(e.code === "ENOENT" ? "Claude Code isn't installed on this Mac: run scripts/mac/install.sh again" : e.message)); });
     p.on("close", code => {
-      clearTimeout(timer);
-      let j = null; try { j = JSON.parse(out); } catch {}
+      clearTimeout(timer); claudeNow = null;
+      if (buf.trim()) event(buf.trim());
       if (j && !j.is_error && j.result) return resolve(String(j.result));
-      const msg = String(j?.result || err || out || `exit ${code}`).trim().split("\n").slice(-2).join(" ");
+      const msg = String(j?.result || err || tail || `exit ${code}`).trim().split("\n").slice(-2).join(" ");
       reject(new Error(/unknown option|unrecognized|--effort|--fallback-model/i.test(msg) ? "Claude Code on this Mac is too old for these models: run `claude update` in Terminal" : /log ?in|api key|auth|credential/i.test(msg) ? "Claude Code isn't signed in on this Mac: open Terminal, type claude and sign in with your Claude account" : "Claude Code: " + msg.slice(0, 300)));
     });
     p.stdin.end(prompt);
@@ -643,9 +658,14 @@ function pullBrain() {
 }
 // --gpu: keep running on your computer: Claude tasks first, then 3D orders (checks every 20 s; the app shows it as online)
 if (GPU) console.log(`Helper on (${hostname()}): Claude Code for scripts and shot plans (in ${BRAIN_DIR}), Blender for 3D and Pixel. Keep this Mac awake and plugged in.`);
-// Every minute: "this Mac is on" to Studio, also while Claude thinks for 10+ minutes (otherwise the app shows it as off)
-let busyTask = null;
-if (GPU) setInterval(() => { api("/gpu/beat", { method: "POST", body: { device: hostname(), task: busyTask } }).catch(() => {}); }, 60e3).unref();
+// Every minute: "this Mac is on" to Studio, also while Claude thinks for 10+ minutes (otherwise the app shows it as off);
+// every 20 s while Claude works, with what it's doing
+let busyTask = null, beats = 0;
+if (GPU) setInterval(() => {
+  if (!busyTask && ++beats % 3) return;
+  const now = busyTask && claudeNow ? { doing: claudeNow.doing, lines: claudeNow.lines, chars: claudeNow.chars } : undefined;
+  api("/gpu/beat", { method: "POST", body: { device: hostname(), task: busyTask, now } }).catch(() => {});
+}, 20e3).unref();
 let made = 0;
 for (let i = 0; GPU || i < MAX_JOBS; i++) {
   let job;
