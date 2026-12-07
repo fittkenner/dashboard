@@ -128,6 +128,9 @@ Each order shows its state: *Waiting for your Mac*, *Claude planning*, *Ready to
   greeting or question first, no "But" before 8 s, length, hedging, asking to subscribe, sentences over 20 words, a
   repeated hook, "you" under 4 a minute); **Fix script with my notes** makes the next version on your Mac, and
   **Back to version N** brings the old one back.
+- **In the Video Hub** (like Atomic Studio): the script you're reviewing is a card in *In progress* with **Review script**
+  and **💡 N suggestions** (Alfred's and the channel rules'); a video you film says what's next (**Review script**, **Pick thumbnail**…).
+  **Ideas for the next one** keeps up to 3 ideas from your bank (yours first) with **Make this video** and ×; ones already made don't show.
 - **📝 Review draft** (full screen, like Atomic Studio): frame steps, ½× and ¼× speed, loop a scene, the safe zones of
   TikTok, Reels and Shorts, a frame strip with your notes pinned on it, the scenes and the sentence you hear. **+ Note**
   says what it's for (Animation, Pixel art, Effect, On-screen text, Script, Audio), can mark an area of the frame (Pixel
