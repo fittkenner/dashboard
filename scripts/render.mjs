@@ -7,7 +7,7 @@
 // The Mac helper is also Alfred's video brain: it runs Claude Code (your Claude subscription, no API key) for the
 // scripts, shot plans and publishing kits the app asks for, and sends the answers back to Studio.
 //      Modes: video + voice, video only (captions, optional music), voice only (mp3)
-//   4. ffmpeg adds the voice and big word-by-word subtitles, 1080×1920
+//   4. ffmpeg adds the voice and big word-by-word subtitles, 1440×2560 (1440p: the networks re-compress less and YouTube gives it its better codec)
 //   5. uploads the mp4 + thumbnail back to Studio, where the dashboard plays it
 // The logs are public (public repo): they only ever show order IDs and steps, never the topic or the script.
 import { execFileSync, spawn, spawnSync } from "node:child_process";
@@ -26,7 +26,7 @@ const TOKEN = process.env.STUDIO_TOKEN || studioToken(pw);   // the Mac helper k
 const MAX_JOBS = +process.env.MAX_JOBS || 3;
 const GPU = process.argv.includes("--gpu");   // the helper on your computer: makes the 3D videos
 const SCENE3D = path.join(path.dirname(fileURLToPath(import.meta.url)), "blender", "scene3d.py");
-const W = 1080, H = 1920, FPS = 30, CHUNK = 1.5 * 1024 * 1024;
+const W = 1440, H = 2560, FPS = 30, CHUNK = 1.5 * 1024 * 1024;
 
 async function api(p, { method = "GET", body, raw } = {}) {
   for (let attempt = 1; ; attempt++) {
@@ -129,8 +129,8 @@ function subtitles(scenes) {
   const lines = captionGroups(scenes).map(g => `Dialogue: 0,${assTime(g.start)},${assTime(g.end)},Main,,0,0,0,,${assText(g.text.toUpperCase())}`);
   return `[Script Info]
 ScriptType: v4.00+
-PlayResX: ${W}
-PlayResY: ${H}
+PlayResX: 1080
+PlayResY: 1920
 WrapStyle: 0
 
 [V4+ Styles]
@@ -143,6 +143,12 @@ ${lines.join("\n")}
 `;
 }
 
+// The final file, 1440p: high quality (CRF 18, about what YouTube recommends for 1440p), with a cap on the bitrate
+// so a long video still fits in the Studio. Pixel art and flat 3D compress well, so most files are much smaller.
+const finalEncode = script => {
+  const secs = script.scenes.reduce((a, s) => a + (s.dur || 3), 0), cap = secs > 180 ? "9M" : "16M";
+  return ["-c:v", "libx264", "-preset", "medium", "-profile:v", "high", "-crf", "18", "-maxrate", cap, "-bufsize", secs > 180 ? "18M" : "32M", "-pix_fmt", "yuv420p", "-r", String(FPS)];
+};
 // Seconds to add the subtitles, encode the final video and upload it, after the frames are drawn
 const postSeconds = script => 25 + 0.35 * script.scenes.reduce((a, s) => a + (s.dur || 3), 0);
 async function make(job) {
@@ -209,12 +215,12 @@ async function make(job) {
       await step(captions ? "Adding subtitles" : "Finishing", 90, Math.round(postSeconds(script)));
       out = path.join(dir, "short.mp4");
       run("ffmpeg", ["-y", "-i", vis.video, "-i", sound,
-        "-vf", `tpad=stop_mode=clone:stop_duration=2${captions ? `,ass=${path.join(dir, "subs.ass")}` : ""}`, "-c:v", "libx264", "-preset", "medium", "-crf", "23", "-maxrate", "6M", "-bufsize", "12M",
+        "-vf", `tpad=stop_mode=clone:stop_duration=2${captions ? `,ass=${path.join(dir, "subs.ass")}` : ""}`, ...finalEncode(script),
         "-c:a", "aac", "-b:a", "160k", "-shortest", "-movflags", "+faststart", out]);
       await step("Checking the video", 94, 30);
       qa = qualityCheck(out, script, wantVoice);
       thumb = path.join(dir, "thumb.jpg");
-      run("ffmpeg", ["-y", "-ss", String(Math.min(2.5, script.scenes[0].dur * 0.7)), "-i", vis.video, "-vf", "scale=720:1280", "-q:v", "3", "-frames:v", "1", thumb]);
+      run("ffmpeg", ["-y", "-ss", String(Math.min(2.5, script.scenes[0].dur * 0.7)), "-i", vis.video, "-vf", "scale=1080:1920:flags=lanczos", "-q:v", "2", "-frames:v", "1", thumb]);
     }
 
     await step("Uploading", 96, 20);
@@ -266,7 +272,7 @@ async function visuals(job, script, dir, step) {
     : (await api("/ai/scene3d", { method: "POST", body: { title: script.title, scenes: script.scenes.map(s => ({ say: s.say, image: s.image })) } })).plan;
   Object.assign(plan, { durations: script.scenes.map(s => s.dur) },
     pixel ? { width: 180, height: 320, fps: 12, samples: 10, cpu: true }
-      : { width: 1080, height: 1920, fps: 30 });
+      : { width: W, height: H, fps: 30 });
   const planFile = path.join(dir, "plan.json"), frames = FRAMES_DIR ? path.join(FRAMES_DIR, framesKey(job.id, plan)) : path.join(dir, "frames");
   writeFileSync(planFile, JSON.stringify(plan));
   let had = 0;
@@ -303,7 +309,7 @@ async function visuals(job, script, dir, step) {
     run("ffmpeg", ["-y", ...input, "-vf", "palettegen=max_colors=24:stats_mode=full", pal]);
     run("ffmpeg", ["-y", ...input, "-i", pal, "-filter_complex", `[0][1]paletteuse=dither=none,scale=${W}:${H}:flags=neighbor,fps=${FPS},format=yuv420p`,
       "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", video]);
-  } else run("ffmpeg", ["-y", ...input, "-vf", `fps=${FPS},format=yuv420p`, "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", video]);
+  } else run("ffmpeg", ["-y", ...input, "-vf", `fps=${FPS},format=yuv420p`, "-c:v", "libx264", "-preset", "veryfast", "-crf", "14", video]);
   return { video };
 }
 

@@ -1847,11 +1847,6 @@
   .vh-rv-sec > .row input { flex: 1; min-width: 0; }
   .vh-card .row .btn { max-width: 100%; white-space: normal; }
 .vh-pred { display: grid; gap: 4px; margin-top: 6px; }
-.vh-pred .good { color: var(--ok, #5ef2b0); } .vh-pred .bad { color: #ffb35e; }
-.vh-pred-form { flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-.vh-pred-form input, .vh-pred-form select { min-width: 0; flex: 1 1 140px; }
-.vh-pred-form .note, .vh-pred-form .err { flex-basis: 100%; }
-.vh-pred { display: grid; gap: 4px; margin-top: 6px; }
 .vh-pred .good { color: #5ef2b0; } .vh-pred .bad { color: #ffb35e; }
 .vh-pred-form { flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .vh-pred-form input, .vh-pred-form select { min-width: 0; flex: 1 1 140px; }
@@ -1860,6 +1855,63 @@
   .vh-rv-row > span { flex: 1 1 180px; min-width: 0; }
   .vh-rv-row.ok { opacity: .55; }
   .vh-at { font: 700 12px/1 var(--mono); padding: 5px 8px; border-radius: 8px; border: 1px solid rgba(255,140,225,.5); background: rgba(255,95,210,.12); color: #ffd0f1; cursor: pointer; }
+
+  /* ═════════ 3D GLASS (7-dic-2026) · like the "3D glassmorphism" guide: white glass, blur, iridescent edges ═════════
+     Each panel is a slab of glass: a white fill brighter at the top-left corner where the light hits, a thin white
+     edge, an iridescent rim (cyan → violet → pink → amber), an inner glow and a deep shadow that lifts it off the galaxy.
+     Fluid by design: the rim and the shine are painted once (no animation); only transform moves; the 3D tilt follows
+     a mouse on a computer and never runs on a phone; on a phone the glass doesn't blur what's behind it. */
+  :root {
+    --g3-tint: rgba(22, 10, 40, .62);
+    --g3-fill: radial-gradient(130% 70% at 0% 0%, rgba(255,255,255,.17), rgba(255,255,255,0) 52%),
+      linear-gradient(155deg, rgba(255,255,255,.12), rgba(255,255,255,.04) 40%, rgba(255,255,255,.025) 65%, rgba(255,150,230,.07));
+    --g3-iri: linear-gradient(135deg, rgba(255,255,255,.85) 0%, rgba(140,225,255,.65) 14%, rgba(176,120,255,.45) 32%, rgba(255,255,255,.05) 50%,
+      rgba(255,255,255,.04) 58%, rgba(255,105,210,.55) 80%, rgba(255,196,120,.7) 100%);
+    --g3-shadow: inset 0 1px 0 rgba(255,255,255,.38), inset 0 0 0 1px rgba(255,255,255,.04), inset 0 0 24px rgba(255,255,255,.05),
+      0 24px 48px -20px rgba(0,0,0,.8), 0 12px 36px -22px rgba(178, 96, 255, .55);
+    --g3-edge: rgba(255,255,255,.16);
+  }
+  .card, .core-box, .vh-card, .vh-tile, .more-card, .more-card.more-ai, .more-card.waiting, .vh-empty, .readout, .thumb-card, .alert, #lock form, .an-dlg, dialog {
+    background: var(--g3-fill), var(--g3-tint) !important; border: 1px solid var(--g3-edge) !important; box-shadow: var(--g3-shadow) !important; }
+  .card, .core-box, .vh-card, .more-card, .vh-tile, #lock form, .an-dlg, dialog { border-radius: 24px !important; }
+  .more-card.more-ai { background: radial-gradient(120% 140% at 0% 0%, rgba(150, 70, 255, .3), transparent 60%), var(--g3-fill), var(--g3-tint) !important; }
+  .vh-card.you { background: linear-gradient(180deg, rgba(255, 95, 210, .16), rgba(255, 95, 210, .03) 60%), var(--g3-fill), var(--g3-tint) !important; }
+  .vh-card.work { background: linear-gradient(180deg, rgba(190, 130, 255, .16), rgba(190, 130, 255, .03) 60%), var(--g3-fill), var(--g3-tint) !important; }
+  /* glass inside glass: lighter, no rim, no shadow (so the page doesn't get heavy) */
+  .item, .tr, .panel, .tip-row, .mx-ch, .card .card, .card .vh-card, .vh-card .vh-card, .vh-rv-sec {
+    background: linear-gradient(155deg, rgba(255,255,255,.09), rgba(255,255,255,.02) 55%), rgba(30, 14, 52, .42) !important;
+    border: 1px solid rgba(255,255,255,.11) !important; box-shadow: inset 0 1px 0 rgba(255,255,255,.16) !important; }
+  /* the iridescent rim: one static gradient, cut out to a thin ring */
+  .card, .core-box, .vh-card, .vh-tile, .more-card { position: relative; }
+  :is(.card:not(#mixer), .core-box, .vh-card:not(.work), .vh-tile, .more-card)::after {
+    content: "" !important; display: block !important; position: absolute !important; inset: -1px !important; border-radius: inherit; padding: 1.2px;
+    pointer-events: none; z-index: 1; opacity: .85; animation: none !important; transform: none !important; width: auto !important;
+    background: var(--g3-iri) !important;
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+  :is(.card .card, .card .vh-card, .vh-card .vh-card, .card .more-card)::after { display: none !important; }
+  /* buttons and chips: small glass pills */
+  .btn, .chip, .vh-chip, .seg, .msg-act, .vh-test, .topbar .btn.ibtn {
+    background: radial-gradient(120% 90% at 0% 0%, rgba(255,255,255,.16), transparent 60%), linear-gradient(155deg, rgba(255,255,255,.1), rgba(255,255,255,.03)), rgba(30, 14, 52, .55) !important;
+    border: 1px solid rgba(255,255,255,.2) !important; box-shadow: inset 0 1px 0 rgba(255,255,255,.3), 0 6px 16px -10px rgba(0,0,0,.7) !important; }
+  .btn.primary { background: radial-gradient(120% 90% at 0% 0%, rgba(255,255,255,.35), transparent 55%), linear-gradient(135deg, #b46bff, #ff5fd2) !important;
+    border-color: rgba(255,255,255,.4) !important; box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 10px 26px -10px rgba(255, 95, 210, .9) !important; }
+  .btn.danger { color: #ff9ad0; }
+  textarea, input[type=text], input[type=number], input[type=date], input[type=search], input[type=password], select {
+    background: linear-gradient(155deg, rgba(255,255,255,.08), rgba(255,255,255,.015)), rgba(8, 3, 16, .55) !important; border: 1px solid rgba(255,255,255,.16) !important;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.1), inset 0 -8px 16px -12px rgba(255,255,255,.08) !important; border-radius: 12px; }
+  /* the top bar and the tabs: frosted glass with the same rim of light */
+  header.top.topbar, nav.views, nav.views.tabs4 { box-shadow: inset 0 1px 0 rgba(255,255,255,.28), 0 14px 34px -16px rgba(0,0,0,.8) !important; border-color: rgba(255,255,255,.16) !important; }
+  /* On a computer: real blur behind the big panels (40 px, like the guide) and a 3D lift that follows the mouse */
+  @media (hover: hover) and (pointer: fine) and (min-width: 900px) {
+    :root { --g3-tint: rgba(22, 10, 40, .46); }
+    .card, .core-box, .vh-card, .vh-tile, .more-card { backdrop-filter: blur(40px) saturate(160%) !important; -webkit-backdrop-filter: blur(40px) saturate(160%) !important; }
+    .card .card, .card .vh-card, .vh-card .vh-card, .vh-list .vh-card .vh-card { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+    .g3-tilt { transform: perspective(1100px) rotateX(var(--g3x, 0deg)) rotateY(var(--g3y, 0deg)) translateY(-2px) !important; transition: transform .12s linear !important; will-change: transform; }
+    .g3-rest { transition: transform .5s cubic-bezier(.2,.8,.2,1) !important; }
+    :is(.card, .more-card, .vh-tile, .vh-card):hover::after { opacity: 1; }
+  }
+  @media (prefers-reduced-motion: reduce) { .g3-tilt { transform: none !important; } }
 </style>
 </head>
 <body>
@@ -5301,6 +5353,29 @@ function pointerFx2(e) {
 }
 addEventListener("pointerout", e => { const c = e.target.closest?.(".card.tilt"); if (c && !c.contains(e.relatedTarget)) c.classList.remove("tilt"); }, { passive: true });
 addEventListener("pointermove", pointerFx, { passive: true }); addEventListener("pointerdown", pointerFx, { passive: true });
+// 3D glass: the panel under the mouse leans toward it (only with a mouse on a big screen; one style write per frame)
+(() => {
+  const mq = matchMedia("(hover: hover) and (pointer: fine) and (min-width: 900px) and (prefers-reduced-motion: no-preference)");
+  let cur = null, ev = null, raf = 0;
+  const rest = c => { c.classList.remove("g3-tilt"); c.classList.add("g3-rest"); c.style.removeProperty("--g3x"); c.style.removeProperty("--g3y"); setTimeout(() => c.classList.remove("g3-rest"), 520); };
+  addEventListener("pointermove", e => {
+    if (!mq.matches || e.pointerType !== "mouse") return;
+    ev = e; if (raf) return;
+    raf = requestAnimationFrame(() => {
+      raf = 0;
+      let c = ev.target.closest?.(".more-card, .vh-tile, .card, .core-box");
+      // only panels that aren't huge and aren't inside another panel
+      while (c && c.parentElement?.closest(".card, .core-box, .more-card")) c = c.parentElement.closest(".card, .core-box, .more-card");
+      if (c && c.offsetHeight > 640) c = null;
+      if (cur && cur !== c) rest(cur);
+      cur = c; if (!c) return;
+      const r = c.getBoundingClientRect(), x = (ev.clientX - r.left) / r.width - .5, y = (ev.clientY - r.top) / r.height - .5;
+      c.classList.add("g3-tilt");
+      c.style.setProperty("--g3y", (x * 6).toFixed(2) + "deg"); c.style.setProperty("--g3x", (-y * 5).toFixed(2) + "deg");
+    });
+  }, { passive: true });
+  document.addEventListener("pointerleave", () => { if (cur) rest(cur); cur = null; });
+})();
 
 const BUDDY = { i: 0, t: null };
 function buddyLines() {
