@@ -420,9 +420,10 @@ function cleanEnv() {
 const NO_MODEL = /usage credits|requires? (a )?(paid|higher|max|pro)|switch to another model|not available|isn't available|no access|model.*(not found|unavailable|not supported)|limit (reached|exceeded)|rate.?limit/i;
 let hardOffUntil = 0;
 const hardOn = () => Date.now() > hardOffUntil;
-async function claudeCode(prompt, { hard = false } = {}) {
+// A whole video plan (every scene's shots or the pixelfx program, on high effort) can take Claude 20+ minutes: it gets 35
+async function claudeCode(prompt, { hard = false, long = hard } = {}) {
   const useHard = hard && hardOn();
-  try { return await claudeOnce(prompt, { hard: useHard, long: hard }); }
+  try { return await claudeOnce(prompt, { hard: useHard, long }); }
   catch (e) {
     if (!useHard || !NO_MODEL.test(e.message)) throw e;
     hardOffUntil = Date.now() + 6 * 3600e3;
@@ -432,7 +433,7 @@ async function claudeCode(prompt, { hard = false } = {}) {
 }
 function claudeOnce(prompt, { hard = false, long = hard } = {}) {
   return new Promise((resolve, reject) => {
-    const env = cleanEnv(), minutes = long ? 25 : 15;
+    const env = cleanEnv(), minutes = long ? 35 : 15;
     const args = ["-p", "--output-format", "json", "--model", hard ? HARD_MODEL : MODEL, ...(hard ? ["--fallback-model", MODEL] : []), "--effort", EFFORT,
       "--allowedTools", "Skill,Read,Glob,Grep", "--no-session-persistence", "--strict-mcp-config"];
     const p = spawn(process.env.CLAUDE_BIN || "claude", args, { cwd: BRAIN_DIR, env, stdio: ["pipe", "pipe", "pipe"] });
@@ -511,7 +512,8 @@ async function brainTurn() {
   }
   console.log(`Claude task ${task.id} (${task.kind}) on ${task.hard && hardOn() ? HARD_MODEL + " (falls back to " + MODEL + ")" : MODEL}, ${EFFORT} effort`);
   try {
-    let text = await claudeCode(task.prompt, { hard: !!task.hard });
+    const opts = { hard: !!task.hard, long: !!task.hard || task.kind === "make" };
+    let text = await claudeCode(task.prompt, opts);
     // Pixel: run Claude's pixelfx program once here before handing it in; if it crashes, Claude gets the error and fixes it
     if (task.pixel) {
       for (let round = 1; round <= 2; round++) {
@@ -522,7 +524,7 @@ async function brainTurn() {
         if (!problem) { console.log(`  the pixelfx program runs clean`); break; }
         console.log(`  the pixelfx program has a problem (${problem.slice(0, 160)}): ${round < 2 ? "asking Claude to fix it" : "handing it in anyway"}`);
         if (round === 2) break;
-        text = await claudeCode(`${task.prompt}\n\nYOUR PREVIOUS ANSWER:\n${text.slice(0, 70000)}\n\nWhen it was run, ${problem}.\nFix that and send the WHOLE answer again (the JSON, then the whole program in one \`\`\`js block).`, { hard: !!task.hard });
+        text = await claudeCode(`${task.prompt}\n\nYOUR PREVIOUS ANSWER:\n${text.slice(0, 70000)}\n\nWhen it was run, ${problem}.\nFix that and send the WHOLE answer again (the JSON, then the whole program in one \`\`\`js block).`, opts);
       }
     }
     const r = await api(`/brain/${task.id}/done`, { method: "POST", body: { text } });

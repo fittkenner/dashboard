@@ -1150,7 +1150,7 @@ Reply with ONE JSON object only, in English, the WHOLE script again:
         const device = String(url.searchParams.get("device") || "").slice(0, 80);
         const bids = (await this.get("brain", [])).slice(-30), ball = await this.ctx.storage.get(bids.map(id => "brain:" + id));
         const gem = !!(await this.get("gpu", {})).gemini;
-        const brain = [...ball.values()].some(x => x && (x.kind !== "watch" || gem) && (x.status === "queued" || (x.status === "working" && (Date.now() - x.claimedAt > 30 * 60e3 || (!!device && (!x.device || x.device === device))))));
+        const brain = [...ball.values()].some(x => x && (x.kind !== "watch" || gem) && (x.status === "queued" || (x.status === "working" && (Date.now() - (x.beatAt || x.claimedAt) > 30 * 60e3 || (!!device && (!x.device || x.device === device))))));
         const vids = (await this.get("videos", [])).slice(0, 30), vall = await this.ctx.storage.get(vids.map(id => "video:" + id));
         return json({ waiting: brain || [...vall.values()].some(v => v?.status === "queued") });
       }
@@ -1163,7 +1163,7 @@ Reply with ONE JSON object only, in English, the WHOLE script again:
         // The helper only asks when it's free: a task still "working" on this same Mac (or taken by an older helper that
         // didn't say which Mac) was cut off by a restart, so it's taken back right away instead of after 30 minutes
         const device = String(body.device || "").slice(0, 80);
-        const cutOff = x => x.status === "working" && (Date.now() - x.claimedAt > 30 * 60e3 || (!!device && (!x.device || x.device === device)));
+        const cutOff = x => x.status === "working" && (Date.now() - (x.beatAt || x.claimedAt) > 30 * 60e3 || (!!device && (!x.device || x.device === device)));
         // Only a helper with Gemini CLI signed in takes a "watch" (Gemini watches the draft)
         const fit = x => x.kind !== "watch" || can.includes("watch");
         const t = list.find(x => fit(x) && cutOff(x)) || list.find(x => fit(x) && x.status === "queued");
