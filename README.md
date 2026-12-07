@@ -1,7 +1,7 @@
 # Creator Dashboard
 
 A private stats dashboard for your social channels. It is a single static page on **GitHub Pages**
-(free), it **updates itself every hour** with GitHub Actions, and all of its data is **encrypted**
+(free), it **updates itself every 20 minutes** with GitHub Actions, and all of its data is **encrypted**
 inside the page, so only someone with your password can see the numbers, even though the site and the repository are public.
 
 - Total followers across all channels, with change over 24 h / 7 d / 30 d
@@ -14,10 +14,12 @@ inside the page, so only someone with your password can see the numbers, even th
 ## How it works
 
 ```
-GitHub Actions (hourly)
+GitHub Actions (every 20 minutes)
+  npm test            the tests run first: a change that breaks something is never published
   scripts/fetch.mjs   reads the previous history out of docs/index.html (decrypts it with your password),
                       adds a fresh snapshot from the APIs, and writes .state.json (never committed)
   scripts/build.mjs   gzip → AES-GCM-256 (key from PBKDF2-SHA256, 600,000 iterations) → docs/index.html
+  scripts/verify.mjs  checks the new page before it's published (see below); if anything is wrong, nothing is published
 GitHub Pages serves docs/ → your browser decrypts it with your password (Web Crypto)
 ```
 
@@ -62,10 +64,10 @@ What each platform gives:
 
 | | Followers | Total views / likes | Latest posts |
 |---|---|---|---|
-| YouTube | subscribers | channel views | last 25 videos: views, likes, comments |
+| YouTube | subscribers | channel views | last 50 videos: views, likes, comments; with YouTube Analytics also exact numbers for 90 days and the last 12 months (the year's 50 most-watched videos) |
 | TikTok | followers | total likes | last 20 videos: views, likes, comments |
 | Instagram | followers | — | last 20 posts: likes, comments, and views once the token has `instagram_business_manage_insights` (Instagram Login) or `instagram_manage_insights` (Facebook Page) |
-| Facebook | page followers | — | — |
+| Facebook | page followers | — | Reels: plays, likes, comments (the token needs `pages_read_engagement` and `read_insights`; without them only followers count) |
 
 TikTok's access token only lasts a day, so every run trades the refresh token for a new one; TikTok may hand
 back a new refresh token, which is kept in `vault.enc.json` (encrypted with your password, committed by the workflow,
@@ -93,6 +95,50 @@ revise them with notes, edit and approve them, and check titles. It runs on a fr
 The free AI allowance is about a few dozen scripts or chats a day and resets at 00:00 UTC. Models are tried in the
 order of `AI_MODELS` in `worker/wrangler.toml`.
 
+## Video Hub
+
+The **Video Hub** makes animated Shorts (👾 Pixel or 🧊 3D) from a script. Claude Code on your Mac writes the scripts and
+plans the shots; Blender draws them; Mark (ElevenLabs) or your own recording is the voice.
+
+**Two lanes**
+
+| | Renders | When |
+|---|---|---|
+| Your Mac (`node scripts/render.mjs --gpu`) | 3D first, then Pixel | while the helper runs: the Mac awake, plugged in, online. Without it, Claude's planning and every 3D video wait |
+| The cloud (the *Make AI videos* workflow on GitHub) | Pixel only | backup when the Mac is off; GitHub may start it hours late |
+
+Each order shows its state: *Waiting for your Mac*, *Claude planning*, *Ready to render*, *Voice*, the lane and its %, or *Error*.
+
+- **Voice takes are reused**: the same sentence with the same voice is never paid to ElevenLabs twice (kept in the Studio and on the Mac).
+- **🎙 Use my recording** (WAV/MP3): the video is made with it instead of ElevenLabs; rendering works with no ElevenLabs key at all.
+- **📝 Review**: a quality check marks frozen picture, gaps in the voice, a silent ending and a slow first sentence; approve
+  the first 3 seconds; leave notes at a second and **Fix with my notes** (Claude gets the notes and the previous plan).
+- **Resume**: if the Mac sleeps or restarts mid-render, it takes its order back and goes on from the frames it kept (`~/.cache/rat-society/frames`, cleaned after 3 days).
+- **Watch** streams from a link that expires after 6 hours, so it starts at once and jumps to any second.
+- **📦 Package**: one ZIP with the MP4, the approved cover (1080×1920 and 1280×720), `captions.srt`, `texts.txt` (title,
+  description, captions and hashtags per network, plus what's approved or still open) and `calendar.ics` (the next best time on each network).
+- **🔮 Predict**: save your guess of the views after 7 days *before* posting. Once the post is up (found by its title), the guess is
+  compared with the real views, and the hub tells you whether you usually guess high or low.
+
+## Checks before publishing
+
+`npm test` runs the tests (`tests/*.test.mjs`); `npm run verify` checks a built page. The workflow runs both and stops before
+*Publish* if anything fails, so the last good version stays online. The check makes sure that:
+
+- the page opens with `DASHBOARD_PASSWORD`, the data is from this run, every channel is there and no number is impossible;
+- the history didn't collapse compared with the version online now (a sign of a wrong password or a bad merge);
+- the security policy matches the page's script and style, and `sw.js`, `manifest.webmanifest`, `icon.svg` and `status.json` are next to it.
+
+## Optional connections
+
+| What | Secrets | Without it |
+|---|---|---|
+| Studio (Alfred, Video Hub) | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` | no Studio tab |
+| Mark's voice | `ELEVENLABS_API_KEY` | use your own recording (🎙), or make "Video only" orders |
+| YouTube Analytics | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `YOUTUBE_AUTH_CODE` (sign in once at `connect-youtube.html`) | public numbers only |
+| TikTok | `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET`, then `TIKTOK_AUTH_CODE` (sign in once at `connect-tiktok.html`) | TikTok numbers by hand |
+| Instagram without a Facebook page | `IG_ACCESS_TOKEN` | Instagram through the page token |
+
 ## Try it locally
 
 ```bash
@@ -109,10 +155,12 @@ npm run update                # fetch + build into docs/
 
 ## Good to know
 
-- **Changing the password**: update the secret. The next run cannot read the old history or vault, so the history starts over
-  and you need to run `connect:tiktok` again. Every device will ask for the new password.
-- **Losing the password** means losing the history: keep it in a password manager.
-- Each hourly run commits about 60–300 KB, so the repository grows over time. If it ever gets big, squash
+- **Changing the password**: first save the current one as the secret `OLD_DASHBOARD_PASSWORD`, then put the new one in
+  `DASHBOARD_PASSWORD`. The next run opens the history and the vault with the old password and saves them with the new one,
+  so nothing is lost; you can delete `OLD_DASHBOARD_PASSWORD` afterwards. Every device will ask for the new password.
+- **Losing the password** means losing the history: keep it in a password manager. If it's lost anyway, the update stops
+  (so nothing is overwritten by mistake) until you run *Update dashboard* by hand with **Start a fresh history** ticked.
+- Each run commits about 60–300 KB, so the repository grows over time. If it ever gets big, squash
   the history (`git checkout --orphan fresh && git add -A && git commit -m reset && git branch -M main && git push -f`):
   only the latest `docs/index.html` matters.
 - GitHub may delay scheduled runs at busy times. The dashboard warns you when the data is more than 3 hours old.

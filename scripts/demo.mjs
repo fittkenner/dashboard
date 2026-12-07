@@ -80,6 +80,10 @@ trending.niche.push(tv("n5", "Desk under $100 challenge", "Desk Nerd", 40, 95000
 // Phase 6: more curves to compare, where each new video's views came from, competitors' daily history
 const curve = (k, end) => Array.from({ length: 101 }, (_, i) => { const x = i / 100; return [x, +Math.max(0.05, (x < 0.04 ? 1 - x * k : 1 - 0.04 * k - (1 - 0.04 * k - end) * x)).toFixed(3), 0.5]; });
 const vy = videos["yt-main"];
+// The last 12 months (made up): daily views growing over the year, and the year's top videos
+state.ytAnalytics.year = { start: new Date(now - 365 * DAY).toISOString().slice(0, 10),
+  daily: Array.from({ length: 364 }, (_, k) => { const i = 365 - k, v = Math.round(300 + (365 - i) * 6 + rnd() * 900); return [new Date(now - i * DAY).toISOString().slice(0, 10), v, Math.round(v * 0.55), Math.round(v / 160)]; }),
+  videos: vy.map((v, i) => ({ video: v.id, title: v.title, views: v.views * 2, estimatedMinutesWatched: v.views, averageViewDuration: 30, averageViewPercentage: 110 - i * 7, subscribersGained: 90 - i * 8, likes: 0, comments: 0, shares: 0 })) };
 state.ytAnalytics.sources = { [vy[0].id]: [["SHORTS", 52000], ["YT_SEARCH", 3100], ["SUBSCRIBER", 1900], ["YT_CHANNEL", 800], ["EXT_URL", 200]] };
 trending.channels = [{ id: "UCbuildbros0000000000000", title: "Build Bros", subs: 391000, views: 9.1e7, videos: 640 }, { id: "UCwoodlab000000000000000", title: "Wood Lab", subs: 48200, views: 6.2e6, videos: 210 }];
 trending.chHist = Object.fromEntries(trending.channels.map((c, k) => [c.id, Array.from({ length: 35 }, (_, i) => ({ d: new Date(now - (34 - i) * DAY).toISOString().slice(0, 10), subs: Math.round(c.subs - (34 - i) * [900, 60][k]), views: c.views, videos: c.videos - Math.floor((34 - i) / 4) }))]));

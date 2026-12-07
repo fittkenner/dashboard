@@ -694,7 +694,7 @@ ${TITLE_GUIDE}`, { seconds: b.seconds });
       if (p === "/takes" && m === "GET") return json({ stats: await this.get("takes:stats", { reused: 0, reusedChars: 0, made: 0, madeChars: 0 }), count: (await this.get("takes", [])).length });
       // ───────── Reviewing a draft: notes at a time ("at 0:04 this part hides the valve"), the quality findings,
       // the first 3 seconds approved for this version, and "fix with my notes" (Claude redoes the shots, the voice is reused)
-      mm = p.match(/^\/videos\/([\w-]+)\/(notes|qa|hook|fix|cover)(?:\/([\w-]+))?$/);
+      mm = p.match(/^\/videos\/([\w-]+)\/(notes|qa|hook|fix|cover|predict)(?:\/([\w-]+))?$/);
       if (mm && m !== "GET") {
         const key = "video:" + mm[1], v = await this.get(key, null);
         if (!v) return json({ error: "not found" }, 404);
@@ -713,6 +713,15 @@ ${TITLE_GUIDE}`, { seconds: b.seconds });
           x.ok = !!body.ok;
         } else if (kind === "hook") {
           v.hookOk = body.ok ? { version: v.version || 1, t: Date.now() } : null;
+        } else if (kind === "predict" && !sub && m === "POST") {
+          // A guess saved BEFORE posting (views after 7 days on one network), compared later with what really happened
+          const platform = String(body.platform || "").toLowerCase(), views = Math.round(+body.views);
+          if (!["youtube", "tiktok", "instagram", "facebook"].includes(platform)) return json({ error: "pick a network" }, 400);
+          if (!(views > 0) || views > 1e10) return json({ error: "write how many views you expect" }, 400);
+          v.predictions = [...(v.predictions || []).filter(x => x.platform !== platform), { id: uid(), platform, views,
+            baseline: Math.max(0, Math.round(+body.baseline || 0)) || null, why: String(body.why || "").trim().slice(0, 300), t: Date.now(), version: v.version || 1 }].slice(-8);
+        } else if (kind === "predict" && sub && m === "DELETE") {
+          v.predictions = (v.predictions || []).filter(x => x.id !== sub);
         } else if (kind === "cover" && m === "POST") {
           // The thumbnail you approved (its words and color): the delivery package draws it again from the video's first picture
           const text = String(body.text || "").trim().slice(0, 40);

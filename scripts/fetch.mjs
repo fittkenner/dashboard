@@ -11,7 +11,7 @@
 import { writeFileSync } from "node:fs";
 import { collectTrending } from "./trending.mjs";
 import { collectComments, collectIgRivals, computeAlerts, sendAlerts, collectQuestions, morningBrief, collectAudience } from "./extras.mjs";
-import { loadConfig, requirePassword, readPublishedState, LockedError, compactHistory, compactPostHistory, readVault, writeVault, archivePosts, studioToken, readStudio, STATE_FILE } from "./lib.mjs";
+import { loadConfig, requirePassword, readPublishedState, LockedError, compactHistory, compactPostHistory, readVault, writeVault, archivePosts, reelPlays, fbReelPosts, studioToken, readStudio, STATE_FILE } from "./lib.mjs";
 
 const GRAPH = `https://graph.facebook.com/${process.env.GRAPH_API_VERSION || "v24.0"}`;
 const YT = "https://www.googleapis.com/youtube/v3";
@@ -35,7 +35,7 @@ async function youtube(ch) {
   const who = ch.youtubeChannelId ? `id=${encodeURIComponent(ch.youtubeChannelId)}` : `forHandle=${encodeURIComponent(ch.youtubeHandle)}`;
   const c = (await getJSON(`${YT}/channels?part=snippet,statistics,contentDetails&${who}&key=${key}`)).items?.[0];
   if (!c) throw new Error("channel not found: check youtubeHandle in config.json");
-  const list = await getJSON(`${YT}/playlistItems?part=contentDetails&maxResults=25&playlistId=${c.contentDetails.relatedPlaylists.uploads}&key=${key}`);
+  const list = await getJSON(`${YT}/playlistItems?part=contentDetails&maxResults=50&playlistId=${c.contentDetails.relatedPlaylists.uploads}&key=${key}`);
   const ids = list.items.map(i => i.contentDetails.videoId).join(",");
   const vids = ids ? (await getJSON(`${YT}/videos?part=snippet,statistics,contentDetails&id=${ids}&key=${key}`)).items : [];
   return {
@@ -76,6 +76,7 @@ async function ytAnalytics(vault, config, prev, posts) {
   const t = await tokenReq({ refresh_token: vault.yt.refresh, grant_type: "refresh_token" });
   if (!t.access_token) throw new Error("the YouTube Analytics sign-in stopped working: sign in again (connect-youtube.html)");
   const day = d => new Date(d).toISOString().slice(0, 10), start = day(now - 90 * 864e5), end = day(now);
+  const yearStart = day(now - 365 * 864e5);
   const report = async q => {
     const r = await getJSON(`${YTA}?${new URLSearchParams({ ids: "channel==MINE", startDate: start, endDate: end, ...q })}`, { headers: { authorization: `Bearer ${t.access_token}` } });
     const cols = (r.columnHeaders || []).map(c => c.name);
@@ -87,6 +88,14 @@ async function ytAnalytics(vault, config, prev, posts) {
   // engagedViews = views that didn't swipe away right at the start; if YouTube refuses it, the report goes without it
   out.videos = await safe("videos", { dimensions: "video", metrics: "views,engagedViews,estimatedMinutesWatched,averageViewDuration,averageViewPercentage,subscribersGained,subscribersLost,likes,comments,shares", sort: "-views", maxResults: "50" })
     || await safe("videos", { dimensions: "video", metrics: "views,estimatedMinutesWatched,averageViewDuration,averageViewPercentage,subscribersGained,likes,comments,shares", sort: "-views", maxResults: "50" });
+  // The last 12 months: views and subscribers per day, and the 50 videos with the most views in the year
+  // (the 90-day report only knows recent videos; this one gives exact numbers for older ones too)
+  out.year = {
+    start: yearStart,
+    daily: (await safe("year", { dimensions: "day", metrics: "views,estimatedMinutesWatched,subscribersGained,subscribersLost", sort: "day", startDate: yearStart }) || [])
+      .map(r => [r.day, +r.views || 0, +r.estimatedMinutesWatched || 0, (+r.subscribersGained || 0) - (+r.subscribersLost || 0)]),
+    videos: await safe("year videos", { dimensions: "video", metrics: "views,estimatedMinutesWatched,averageViewDuration,averageViewPercentage,subscribersGained,likes,comments,shares", sort: "-views", maxResults: "50", startDate: yearStart }) || []
+  };
   out.traffic = await safe("traffic", { dimensions: "insightTrafficSourceType", metrics: "views,estimatedMinutesWatched", sort: "-views" });
   out.countries = await safe("countries", { dimensions: "country", metrics: "views,subscribersGained", sort: "-views", maxResults: "12" });
   out.audience = await safe("audience", { dimensions: "ageGroup,gender", metrics: "viewerPercentage" });
@@ -94,11 +103,11 @@ async function ytAnalytics(vault, config, prev, posts) {
   out.subscribed = await safe("subscribed", { dimensions: "subscribedStatus", metrics: "views,estimatedMinutesWatched" });
   // Titles for the videos the report names
   const titles = new Map(posts.map(p => [p.id, p.title]));
-  const missing = (out.videos || []).map(v => v.video).filter(v => !titles.has(v)).slice(0, 50);
+  const missing = [...new Set([...(out.videos || []), ...out.year.videos].map(v => v.video))].filter(v => !titles.has(v)).slice(0, 50);
   if (missing.length && process.env.YOUTUBE_API_KEY) {
     try { for (const it of (await getJSON(`${YT}/videos?part=snippet&id=${missing.join(",")}&key=${process.env.YOUTUBE_API_KEY}`)).items || []) titles.set(it.id, it.snippet.title); } catch {}
   }
-  for (const v of out.videos || []) v.title = titles.get(v.video) || v.video;
+  for (const v of [...(out.videos || []), ...out.year.videos]) v.title = titles.get(v.video) || v.video;
   // Retention curve of the 8 newest videos (60 days): share of viewers still watching at each point of the video
   // ([position 0–1, watch ratio, vs. similar videos 0–1 where 0.5 = average]); over 1 means people rewatch that part
   out.retention = {}; out.sources = {};
@@ -180,7 +189,20 @@ async function facebook(ch) {
   const pageId = ch.facebookPageId || VAULT.meta?.pageId;
   if (!pageId) throw new Error("add facebookPageId to this channel in config.json");
   const p = await getJSON(`${GRAPH}/${pageId}?fields=followers_count,fan_count,link&access_token=${token}`);
-  return { url: p.link, snapshot: { t: now, followers: p.followers_count ?? p.fan_count } };
+  // The page's Reels with plays, likes and comments; without permission for them the followers still count
+  let posts;
+  try { posts = await fbReels(pageId, token); }
+  catch (e) { console.warn((process.env.GITHUB_ACTIONS ? "::warning::" : "") + "Facebook Reels: " + (/permission|scope|#10|#200/i.test(e.message) ? "the token needs pages_read_engagement and read_insights to see your reels" : e.message)); }
+  return { url: p.link, snapshot: { t: now, followers: p.followers_count ?? p.fan_count }, ...(posts ? { posts } : {}) };
+}
+async function fbReels(pageId, token) {
+  const fields = "id,description,created_time,permalink_url,length,picture,likes.summary(true).limit(0),comments.summary(true).limit(0)";
+  const r = await getJSON(`${GRAPH}/${pageId}/video_reels?fields=${fields}&limit=25&access_token=${encodeURIComponent(token)}`);
+  const plays = {};
+  await Promise.all((r.data || []).map(async v => {
+    try { plays[v.id] = reelPlays((await getJSON(`${GRAPH}/${v.id}/video_insights?access_token=${encodeURIComponent(token)}`)).data); } catch {}
+  }));
+  return fbReelPosts(r.data || [], plays);
 }
 
 // Instagram Login (no Facebook page needed): IG_ACCESS_TOKEN from the Meta app's "Generate access tokens".

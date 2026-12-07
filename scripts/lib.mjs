@@ -135,3 +135,25 @@ export function archivePosts(state, chId, oldPosts, newPosts, now = Date.now()) 
   }
   state.archive[chId] = [...arc.values()].sort((a, b) => (b.published || 0) - (a.published || 0)).slice(0, 400);
 }
+
+// ───────── Facebook Reels ─────────
+// Plays of one reel from its video_insights (Meta has renamed the metric over time: the first one found wins)
+export function reelPlays(data) {
+  for (const name of ["fb_reels_total_plays", "blue_reels_play_count", "post_video_views"]) {
+    const m = (data || []).find(x => x.name === name), v = m?.values?.[0]?.value ?? m?.total_value?.value;
+    if (typeof v === "number" && Number.isFinite(v)) return v;
+  }
+  return null;
+}
+// The page's reels (/{page}/video_reels) as dashboard posts
+export function fbReelPosts(reels, plays = {}) {
+  return (reels || []).map(r => {
+    const link = String(r.permalink_url || "");
+    return {
+      id: String(r.id), title: String(r.description || "").split("\n")[0].trim().slice(0, 140) || "Reel", published: Date.parse(r.created_time) || null,
+      thumb: r.picture || "", url: link ? (link.startsWith("http") ? link : "https://www.facebook.com" + (link.startsWith("/") ? "" : "/") + link) : `https://www.facebook.com/reel/${r.id}`,
+      views: plays[r.id] ?? null, likes: r.likes?.summary?.total_count ?? null, comments: r.comments?.summary?.total_count ?? null,
+      duration: Number.isFinite(+r.length) && r.length != null ? Math.round(+r.length) : null
+    };
+  });
+}

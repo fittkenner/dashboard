@@ -1845,7 +1845,18 @@
   .vh-rv-sec > small { flex: 1 1 200px; }
   .vh-rv-sec > .row { flex: 1 0 100%; flex-wrap: nowrap; }
   .vh-rv-sec > .row input { flex: 1; min-width: 0; }
-  .vh-rv-row { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; }
+  .vh-card .row .btn { max-width: 100%; white-space: normal; }
+.vh-pred { display: grid; gap: 4px; margin-top: 6px; }
+.vh-pred .good { color: var(--ok, #5ef2b0); } .vh-pred .bad { color: #ffb35e; }
+.vh-pred-form { flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.vh-pred-form input, .vh-pred-form select { min-width: 0; flex: 1 1 140px; }
+.vh-pred-form .note, .vh-pred-form .err { flex-basis: 100%; }
+.vh-pred { display: grid; gap: 4px; margin-top: 6px; }
+.vh-pred .good { color: #5ef2b0; } .vh-pred .bad { color: #ffb35e; }
+.vh-pred-form { flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.vh-pred-form input, .vh-pred-form select { min-width: 0; flex: 1 1 140px; }
+.vh-pred-form .note, .vh-pred-form .err { flex-basis: 100%; }
+.vh-rv-row { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; }
   .vh-rv-row > span { flex: 1 1 180px; min-width: 0; }
   .vh-rv-row.ok { opacity: .55; }
   .vh-at { font: 700 12px/1 var(--mono); padding: 5px 8px; border-radius: 8px; border: 1px solid rgba(255,140,225,.5); background: rgba(255,95,210,.12); color: #ffd0f1; cursor: pointer; }
@@ -3756,6 +3767,8 @@ function drawHubHead() {
   who.append(el("strong", null, `${aiNameText()}'s studio`), el("div", "note", "Claude Opus 5.5 (high) writes every step on your Mac and Fable 5.2 (high) builds the shot plans; 🧊 3D and 👾 Pixel render on your Mac (3D first), with the cloud as Pixel's backup when the Mac is off."));
   const tk = AV.takes;
   if (tk?.reused) who.append(el("div", "note vh-saved", `🎙 ${tk.reused} voice take${tk.reused > 1 ? "s" : ""} reused instead of paying ElevenLabs again${tk.reusedChars ? ` (~${compact(tk.reusedChars)} characters of credits saved)` : ""}`));
+  const ps = predictionSummary(list.flatMap(v => v.status === "done" ? predChecks(v) : []));
+  if (ps) who.append(el("div", "note vh-saved", `🔮 ${ps.n} guess${ps.n > 1 ? "es" : ""} checked: ${ps.text} (${ps.within} of ${ps.n} within ±33%)`));
   const ring = el("span", "vh-ring" + (r3d || gpu?.busy || list.some(v => v.status === "planning") || (HUB.projects || []).some(p => p.working) ? " live" : "")); ring.append(virusAvatar(40));
   $("av-head").replaceChildren(ring, who, pill);
   const mac = $("vh-mac"), test = el("button", "btn grow-0 vh-test", "Test");
@@ -3857,10 +3870,14 @@ function videoCard(v) {
     if (mp3) rev.hidden = true;
     const pkg = el("button", "btn grow-0", "📦 Package");
     pkg.title = "One ZIP with the video, the approved cover, the captions (SRT), the texts for each network and a calendar with the best time to post on each";
+    const pred = el("button", "btn grow-0", "🔮 Predict"); pred.title = "Save your guess of the views BEFORE posting; 7 days after it goes up, it's compared with what really happened";
+    let pbox = predictBox(v, it); const redrawPred = () => { const nb = predictBox(v, it); pbox.replaceWith(nb); pbox = nb; drawHubHead(); };
+    pred.addEventListener("click", () => openPredict(v, it, redrawPred));
     const pkgErr = el("div", "err"); pkgErr.setAttribute("role", "alert");
     pkg.addEventListener("click", () => busy(pkg, pkgErr, () => exportPackage(v)));
     row.append(play, rev, dl, pkg, kitB, more); row2.append(thB, again, copyBtn(`${v.title}\n\n${v.caption || ""}`, "Copy caption"), copyBtn(v.script || "", "Copy script"), del);
-    info.append(row, pkgErr, row2);
+    row2.prepend(pred);
+    info.append(row, pkgErr, row2, pbox);
     const nr = narrationRow(v); if (nr) row2.after(nr), nr.hidden = true, more.addEventListener("click", () => { nr.hidden = row2.hidden; });
   } else if (v.status === "failed") {
     info.append(el("div", "err", "Didn't work: " + (v.error || "unknown error")));
@@ -3898,6 +3915,99 @@ async function playerOf(v, it, mp3) {
     it.append(vid);
   }
   return vid;
+}
+
+// ── Predictions (🔮): a guess saved before posting, checked against the real views 7 days after it went up ──
+// predict:begin
+const PRED_NETS = { youtube: "YouTube", tiktok: "TikTok", instagram: "Instagram", facebook: "Facebook" };
+const PRED_STOP = new Set("the and you your why how what this that for with are was were not but its from have has had can will just they them then than into out about when who which our all any shorts fyp viral".split(" "));
+const predWords = t => new Set((String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").match(/[a-z0-9]{3,}/g) || []).filter(w => !PRED_STOP.has(w)));
+// Share of the shorter title's words found in the other one (titles change a little from network to network);
+// at least 2 words must be shared, so a one-word topic never matches everything
+function titleMatch(a, b) { const x = predWords(a), y = predWords(b); if (!x.size || !y.size) return 0; let n = 0; for (const w of x) if (y.has(w)) n++; return n < 2 ? 0 : n / Math.min(x.size, y.size); }
+// The post this guess was about: published after the guess (or up to 2 days before) with a matching title
+function matchPost(pred, titles, posts) {
+  let best = null, score = 0;
+  for (const p of posts || []) {
+    if (!p.published || p.published < pred.t - 2 * 864e5) continue;
+    const sc = Math.max(0, ...titles.filter(Boolean).map(t => titleMatch(t, p.title)));
+    if (sc > score) { score = sc; best = p; }
+  }
+  return score >= 0.5 ? best : null;
+}
+// Views 7 days after posting: the snapshot closest after that moment (before it, the views so far)
+function viewsAt7(post, now) {
+  const due = post.published + 7 * 864e5;
+  if (now < due) return { views: post.views ?? null, final: false };
+  const snap = (post.hist || []).find(h => h.t >= due && h.views != null);
+  return { views: snap ? snap.views : post.views ?? null, final: true };
+}
+const predMedian = a => { const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length ? (s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2) : null; };
+// What a normal post of yours gets in 7 days (median of the last 10 that are at least a week old)
+function baselineViews(posts, now) {
+  const done = (posts || []).filter(p => p.published && now - p.published >= 7 * 864e5).sort((a, b) => b.published - a.published).slice(0, 10)
+    .map(p => viewsAt7(p, now).views).filter(v => v != null);
+  return done.length >= 3 ? Math.round(predMedian(done)) : null;
+}
+function predictionCheck(pred, post, now) {
+  if (!post) return { state: "waiting" };
+  const { views, final } = viewsAt7(post, now);
+  if (views == null) return { state: "noviews", post };
+  return { state: final ? "done" : "early", post, real: views, ratio: views / pred.views, daysLeft: final ? 0 : Math.ceil((post.published + 7 * 864e5 - now) / 864e5) };
+}
+// How good the guesses are: the median of real ÷ guessed over the finished ones
+function predictionSummary(checks) {
+  const r = checks.filter(c => c.state === "done").map(c => c.ratio);
+  if (!r.length) return null;
+  const m = predMedian(r), within = r.filter(x => x >= 0.75 && x <= 1.33).length;
+  const text = m > 1.25 ? `you usually guess ${m.toFixed(1)}× too low` : m < 0.8 ? `you usually guess ${(1 / m).toFixed(1)}× too high` : "your guesses are usually close";
+  return { n: r.length, ratio: m, within, text };
+}
+const parseViews = x => { const m = /^\s*([\d.,]+)\s*([km])?\s*$/i.exec(String(x || "")); if (!m) return NaN; const n = +m[1].replace(/,/g, ""); return Math.round(n * ({ k: 1e3, m: 1e6 }[(m[2] || "").toLowerCase()] || 1)); };
+// predict:end
+const predChannel = p => (D.channels || []).find(c => c.platform === p);
+const predTitles = (v, p) => [v.title, v.topic, v.kit?.youtube?.title, String(v.kit?.[p]?.caption || "").split("\n")[0], ...(v.kit?.titles || []).map(t => t.title)];
+function predChecks(v, now = Date.now()) {
+  return (v.predictions || []).map(pr => { const ch = predChannel(pr.platform); return { pr, ...predictionCheck(pr, ch ? matchPost(pr, predTitles(v, pr.platform), D.videos?.[ch.id]) : null, now) }; });
+}
+function predictBox(v, it) {
+  const box = el("div", "vh-pred");
+  const draw = () => {
+    box.replaceChildren();
+    for (const c of predChecks(v)) {
+      const r = el("div", "vh-rv-row"), n = PRED_NETS[c.pr.platform];
+      const line = c.state === "done" ? `${n}: guessed ${compact(c.pr.views)} → real ${compact(c.real)} at 7 days (${c.ratio >= 1 ? c.ratio.toFixed(1) + "× more" : (1 / c.ratio).toFixed(1) + "× less"})`
+        : c.state === "early" ? `${n}: guessed ${compact(c.pr.views)} · ${compact(c.real)} so far, ${c.daysLeft} day${c.daysLeft > 1 ? "s" : ""} to go`
+        : c.state === "noviews" ? `${n}: guessed ${compact(c.pr.views)} · posted, but this network doesn't give its views yet`
+        : `${n}: guessed ${compact(c.pr.views)} at 7 days · not posted yet (found by its title once it's up)`;
+      const t = el("span", "grow", "🔮 " + line); if (c.pr.why) t.title = c.pr.why;
+      if (c.state === "done") t.classList.add(c.ratio >= 0.75 && c.ratio <= 1.33 ? "good" : "bad");
+      const x = el("button", "btn ibtn grow-0", "✕"); x.setAttribute("aria-label", "Delete this guess");
+      x.addEventListener("click", () => busy(x, null, async () => { Object.assign(v, (await api(`/videos/${v.id}/predict/${c.pr.id}`, "DELETE")).video); draw(); }));
+      r.append(t, x); box.append(r);
+    }
+  };
+  draw(); return box;
+}
+function openPredict(v, it, after) {
+  it.querySelector(".vh-pred-form")?.remove();
+  const nets = [...new Set((D.channels || []).map(c => c.platform))].filter(p => PRED_NETS[p]);
+  if (!nets.length) nets.push(...Object.keys(PRED_NETS));
+  const f = el("div", "vh-pred-form row"), sel = el("select"), inp = el("input"), why = el("input"), save = el("button", "btn primary grow-0", "Save guess"), err = el("div", "err"), hint = el("div", "note");
+  sel.setAttribute("aria-label", "Network"); for (const p of nets) sel.append(Object.assign(el("option", null, PRED_NETS[p]), { value: p }));
+  inp.type = why.type = "text"; inp.inputMode = "numeric"; inp.placeholder = "Views after 7 days (e.g. 12k)"; inp.setAttribute("aria-label", "Views after 7 days");
+  why.placeholder = "Why? (optional)"; why.maxLength = 300; why.setAttribute("aria-label", "Why");
+  let base = null;
+  const fill = () => { const ch = predChannel(sel.value); base = ch ? baselineViews(D.videos?.[ch.id], Date.now()) : null; hint.textContent = base ? `A normal post of yours there gets about ${compact(base)} in 7 days.` : "Not enough posts there yet to know your normal."; if (base && !inp.dataset.typed) inp.value = compact(base); };
+  inp.addEventListener("input", () => { inp.dataset.typed = "1"; });
+  sel.addEventListener("change", fill); fill();
+  save.addEventListener("click", () => busy(save, err, async () => {
+    const n = parseViews(inp.value); if (!(n > 0)) throw new Error("Write a number of views, like 12000 or 12k");
+    Object.assign(v, (await api(`/videos/${v.id}/predict`, "POST", { platform: sel.value, views: n, baseline: base, why: why.value })).video);
+    f.remove(); after();
+  }));
+  f.append(sel, inp, why, save, hint, err); const pb = it.querySelector(".vh-pred"); if (pb) pb.before(f); else it.append(f);
+  inp.focus();
 }
 
 // ── Delivery package (📦): MP4, approved cover, SRT, texts per network and a calendar, in one ZIP made on this device ──
@@ -5282,7 +5392,7 @@ function statsData(chs, since) {
   return out;
 }
 const ya = () => D.ytAnalytics || null;
-const yaVideo = v => v.channel?.platform === "youtube" && ya()?.connected ? (ya().videos || []).find(x => x.video === v.id) || null : null;
+const yaVideo = v => v.channel?.platform === "youtube" && ya()?.connected ? (ya().videos || []).find(x => x.video === v.id) || (ya().year?.videos || []).find(x => x.video === v.id) || null : null;
 
 function kpi(label, value, sub, title) {
   const k = el("div", "kpi"); k.append(el("small", null, label), el("b", "num", value));
@@ -5563,6 +5673,30 @@ function drawYA(chs) {
   if (vids.length) {
     const ret = vids.filter(v => v.views >= 50).sort((a, b) => b.averageViewPercentage - a.averageViewPercentage).slice(0, 8);
     if (ret.length) card.append(statCard("Best retention", "Average % of the video watched (over 100% means people rewatch: the Shorts algorithm loves that)", hbars(ret.map(v => ({ label: v.title, v: v.averageViewPercentage })), "var(--s1)", x => x.toFixed(0) + "%")));
+  }
+  // The last 12 months: one bar per month, and the year's 50 most-watched videos with exact numbers
+  const Y = A.year;
+  if (Y?.daily?.length) {
+    const months = new Map();
+    for (const [d, v, m, sub] of Y.daily) { const k = d.slice(0, 7), x = months.get(k) || { views: 0, mins: 0, subs: 0 }; x.views += v; x.mins += m; x.subs += sub; months.set(k, x); }
+    // A month the year starts in the middle of would look like a bad month: it's left out
+    if (Y.daily[0][0].slice(8) !== "01") months.delete(Y.daily[0][0].slice(0, 7));
+    const mrows = [...months].map(([k, x]) => ({ t: Date.parse(k + "-15T12:00:00Z"), v: x.views, subs: x.subs }));
+    const mlab = d => new Date(d.t).toLocaleDateString("en-US", { month: "short", year: "2-digit" });
+    const tot = [...months.values()].reduce((a, x) => ({ views: a.views + x.views, mins: a.mins + x.mins, subs: a.subs + x.subs }), { views: 0, mins: 0, subs: 0 });
+    const yk = el("div", "kpis");
+    yk.append(kpi("Views", compact(tot.views), "last 12 months", exactFmt(tot.views)), kpi("Watch time", compact(tot.mins / 60) + " h", "last 12 months"), kpi("Subscribers", signed(tot.subs), "net, last 12 months"));
+    const yc = statCard("The last 12 months", `Exact, from YouTube (${Y.start} → ${A.end})`, yk,
+      barChart(mrows, "var(--s1)", "views", { per: "per month", col: "Views", head: "Month", plain: true, h: 170, tick: mlab, row: mlab, tip: d => `${mlab(d)}: ${exactFmt(d.v)} views · ${signed(d.subs)} subscribers` }));
+    if (Y.videos?.length) {
+      const det = el("details", "arch"), sm = el("summary", null, `The year's ${Y.videos.length} most-watched videos`); det.append(sm);
+      det.addEventListener("toggle", () => {
+        if (!det.open || det.dataset.drawn) return; det.dataset.drawn = "1";
+        det.append(hbars(Y.videos.map(v => ({ label: v.title, v: v.views, sub: `· ${(v.averageViewPercentage || 0).toFixed(0)}% viewed · +${exactFmt(v.subscribersGained || 0)} subs` })), "var(--s1)"));
+      });
+      yc.append(det);
+    }
+    card.append(yc);
   }
   return card;
 }
