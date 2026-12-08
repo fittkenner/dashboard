@@ -68,7 +68,8 @@ if (ttKey && config.siteUrl) {
     .replace("<title>Connected</title>", "<title>Connect TikTok</title>")
     .replace(/<main>[\s\S]*<\/main>/, () => `<main><h1>Connect TikTok</h1><p>Sign in with TikTok and allow access. Try option 1 first; if TikTok says "scope", go back and try the next one. You'll land on a page that says "Almost done": copy its whole address and save it as the <code>TIKTOK_AUTH_CODE</code> secret.</p>${list}</main>`));
 }
-// YouTube Analytics sign-in (Google OAuth, read-only). The client ID is public; it only identifies the app.
+// YouTube sign-in (Google OAuth): Analytics and your videos read-only, plus youtube.force-ssl so the Studio can reply to a
+// comment when you tap Reply. The client ID is public; it only identifies the app.
 const gId = config.googleClientId || process.env.GOOGLE_CLIENT_ID;
 if (config.siteUrl) {
   const tpl = readFileSync(path.join(ROOT, "src", "callback.html"), "utf8");
@@ -76,11 +77,11 @@ if (config.siteUrl) {
   if (gId) {
     const link = "https://accounts.google.com/o/oauth2/v2/auth?" + new URLSearchParams({
       client_id: gId, response_type: "code", access_type: "offline", prompt: "consent", include_granted_scopes: "true",
-      scope: "https://www.googleapis.com/auth/yt-analytics.readonly https://www.googleapis.com/auth/youtube.readonly",
+      scope: "https://www.googleapis.com/auth/yt-analytics.readonly https://www.googleapis.com/auth/youtube.readonly https://www.googleapis.com/auth/youtube.force-ssl",
       redirect_uri: new URL("yt-callback.html", config.siteUrl).href
     });
-    writeFileSync(path.join(SITE, "connect-youtube.html"), tpl.replace("<title>Connected</title>", "<title>Connect YouTube Analytics</title>")
-      .replace(/<main>[\s\S]*<\/main>/, () => `<main><h1>Connect YouTube Analytics</h1><p>Sign in with the Google account that owns the channel and allow read-only access. If Google warns the app isn't verified, tap <strong>Advanced → Go to the app</strong> (it's your own app). You'll land on a page that says "Almost done": copy its whole address and save it as the <code>YOUTUBE_AUTH_CODE</code> secret.</p><p><a href="${link.replace(/&/g, "&amp;")}">Sign in with Google</a></p></main>`));
+    writeFileSync(path.join(SITE, "connect-youtube.html"), tpl.replace("<title>Connected</title>", "<title>Connect YouTube</title>")
+      .replace(/<main>[\s\S]*<\/main>/, () => `<main><h1>Connect YouTube</h1><p>Sign in with the Google account that owns the channel and allow access (read your numbers, and reply to comments only when you tap <strong>Reply</strong> in the dashboard). If Google warns the app isn't verified, tap <strong>Advanced → Go to the app</strong> (it's your own app). You'll land on a page that says "Almost done": copy its whole address and save it as the <code>YOUTUBE_AUTH_CODE</code> secret.</p><p><a href="${link.replace(/&/g, "&amp;")}">Sign in with Google</a></p></main>`));
   }
 }
 // GitHub Pages serves the repo root (index.html there redirects to docs/): public pages that other

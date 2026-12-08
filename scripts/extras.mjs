@@ -17,7 +17,7 @@ async function getJSON(url, init) {
 const clip = (s, n) => { const t = String(s ?? "").replace(/\s+/g, " ").trim(); return t.length > n ? t.slice(0, n - 1) + "…" : t; };
 
 // ───────── Comments ─────────
-export async function collectComments({ config, state, prev, ytKey, graph, metaToken, igToken, fbPageId, now }) {
+export async function collectComments({ config, state, prev, ytKey, graph, metaToken, igToken, fbPageId, ttCall, now }) {
   const old = prev?.comments?.items || [], status = {}, items = [];
   const keep = (ch, postIds) => old.filter(c => c.channel === ch && postIds.has(c.post.id));
   for (const ch of config.channels) {
@@ -61,7 +61,23 @@ export async function collectComments({ config, state, prev, ytKey, graph, metaT
             text: clip(c.text, 600), t: Date.parse(c.timestamp), likes: c.like_count || 0, url: v.url });
         }
         status[ch.id] = "ok";
-      } else if (ch.platform === "tiktok") status[ch.id] = "TikTok doesn't share comments with outside apps";
+      } else if (ch.platform === "tiktok") {
+        // Only through TikTok's official connector (the developer app can't read comments)
+        if (!ttCall) throw new Error("connect TikTok's official connector to see its comments (Studio → Inbox → Connect TikTok)");
+        const handle = (state.channels.find(c => c.id === ch.id)?.url || "").match(/@[\w.]+/)?.[0] || "";
+        for (const v of changed.slice(0, 6)) {
+          const d = await ttCall("account_user_comment_list_get", { video_id: String(v.id), max_count: 30, include_replies: true, sort_field: "create_time", sort_order: "desc", status: "PUBLIC" });
+          refreshed.add(v.id);
+          for (const c of d.comments || []) {
+            if (!c.comment_id || c.owner) continue;
+            const t = /^\d+$/.test(String(c.create_time)) ? Number(c.create_time) * 1000 : Date.parse(String(c.create_time || "").replace(" ", "T") + "Z");
+            items.push({ id: "tt:" + c.comment_id, platform: "tiktok", channel: ch.id, post: { id: String(v.id), title: v.title, url: v.url }, author: clip(c.username || c.display_name || "someone", 60),
+              text: clip(c.text, 600), t: Number.isFinite(t) ? t : now, likes: c.likes || 0, replies: c.replies || 0,
+              url: v.url || (handle ? `https://www.tiktok.com/${handle}/video/${v.id}` : null), answered: (c.reply_list || []).some(x => x.owner) });
+          }
+        }
+        status[ch.id] = "ok";
+      }
     } catch (e) {
       const perm = e.code === 10 || e.code === 200 || /permission|scope|not authorized/i.test(e.message);
       status[ch.id] = perm ? (ch.platform === "instagram" ? "needs the instagram_manage_comments permission" : "needs the pages_read_user_content permission") : e.message.slice(0, 160);

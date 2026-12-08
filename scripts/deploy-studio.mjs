@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync, readdirSync, statSync, existsSync } from "
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
-import { ROOT, studioToken } from "./lib.mjs";
+import { ROOT, studioToken, readVault } from "./lib.mjs";
 
 const gh = !!process.env.GITHUB_ACTIONS, warn = m => console.log((gh ? "::warning::" : "! ") + m);
 // The account ID lives in worker/wrangler.toml (it isn't secret); only the API token is a secret
@@ -25,6 +25,19 @@ const ytKey = process.env.YOUTUBE_API_KEY || "";
 hash.update(createHash("sha256").update("yt:" + ytKey).digest("hex"));   // the YouTube key for "Search all of YouTube" in Tools
 const kickKey = process.env.RENDER_DISPATCH_TOKEN || "";
 hash.update(createHash("sha256").update("kick:" + kickKey).digest("hex"));   // starts the Pixel render on GitHub right away
+// To reply to comments when you tap Reply: YouTube (your Google app + the sign-in kept in the vault, with permission
+// to reply), the Facebook page token (Facebook and Instagram through the page) or the Instagram Login token.
+// They go to the Studio as Cloudflare secrets; they are never part of the page.
+let vault = {};
+try { vault = await readVault(process.env.DASHBOARD_PASSWORD); } catch (e) { warn("Studio: could not open the saved logins (" + e.message + "): replies wait for the next update."); }
+const REPLY = {
+  YT_CLIENT_ID: vault.yt?.refresh ? process.env.GOOGLE_CLIENT_ID || "" : "",
+  YT_CLIENT_SECRET: vault.yt?.refresh ? process.env.GOOGLE_CLIENT_SECRET || "" : "",
+  YT_REFRESH: vault.yt?.refresh || "",
+  META_PAGE_TOKEN: process.env.META_PAGE_TOKEN || vault.meta?.pageToken || "",
+  IG_TOKEN: !vault.meta?.igId && vault.ig?.token ? vault.ig.token : ""
+};
+for (const [k, v] of Object.entries(REPLY)) hash.update(createHash("sha256").update(k + ":" + v).digest("hex"));
 const digest = hash.digest("hex").slice(0, 16);
 const prev = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
 if (prev.url && prev.hash === digest) { console.log(`Studio: up to date (${prev.url})`); process.exit(0); }
@@ -57,6 +70,11 @@ if (ytKey) {
 if (kickKey) {
   const k = run(["secret", "put", "GH_DISPATCH_TOKEN"], kickKey + "\n");
   if (k.status !== 0) warn("Studio: could not save the token that starts Pixel renders right away (they still start on GitHub's schedule).");
+}
+for (const [k, v] of Object.entries(REPLY)) {
+  if (!v) continue;
+  const r = run(["secret", "put", k], v + "\n");
+  if (r.status !== 0) warn(`Studio: could not save ${k} (replying to comments on that network waits for the next update).`);
 }
 writeFileSync(file, JSON.stringify({ url, hash: digest, deployed: new Date().toISOString() }, null, 2) + "\n");
 console.log(`Studio deployed: ${url}`);

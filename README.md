@@ -173,6 +173,31 @@ Each order shows its state: *Waiting for your Mac*, *Claude planning*, *Ready to
 - **🔮 Predict**: save your guess of the views after 7 days *before* posting. Once the post is up (found by its title), the guess is
   compared with the real views, and the hub tells you whether you usually guess high or low.
 
+## Like Atomic Studio's Ultron: replies, TikTok official, Claude in depth, tests
+
+- **Reply to comments from the app** (Studio → Inbox): write your reply (or tap ✨ Suggest reply), then **Post on YouTube /
+  Facebook / Instagram / TikTok**. Nothing is ever posted on its own: only when you tap Post, at most 80 a day, and a comment
+  is answered from here only once (it's marked answered on all your devices). Each network needs permission to reply:
+  - **YouTube**: open `connect-youtube.html` and sign in again: the sign-in now also asks to manage comments
+    (`youtube.force-ssl`). Save the address you land on as `YOUTUBE_AUTH_CODE`, as before.
+  - **Facebook / Instagram**: add `pages_manage_engagement` (Facebook) and `instagram_manage_comments` (Instagram) to your
+    Meta app, then `npm run connect:meta`.
+  - **TikTok**: through TikTok's official connector (next point).
+  The logins reach the Studio as Cloudflare secrets on the next update (never inside the page).
+- **TikTok, official, no developer app** (Studio → Inbox → **Connect TikTok**): the Studio connects to TikTok's own
+  connector for assistants (TikTok Social MCP, TikTok for Business). Sign in to TikTok once and allow access: no developer
+  app, no Sandbox, no review. The daily pass renews itself and access lasts a year. Then the 20-minute update reads your
+  TikTok numbers, posts (with average watch time and full-watch rate) and comments through it (read-only tools only), and
+  replies go through it when you tap Post. The developer app (`TIKTOK_CLIENT_KEY`…) still works as a backup.
+- **🎓 Ask Claude** (Studio → Ask AI): a question answered in depth by Claude with all your numbers, the evidence, what
+  the numbers can't tell and what to do next. Claude runs with your subscription on your Mac, or in the cloud (GitHub
+  Actions) when the `CLAUDE_CODE_OAUTH_TOKEN` secret is set, so the Mac can be off. Usually a few minutes; your phone gets
+  an alert when it's ready. 12 a day.
+- **What to repeat** (Studio → Plan): log what you **tried** in a post (measured at 24 hours against the median at 24 hours
+  of your other posts on that network: a fair comparison, whatever their age) or what you **changed** in a live post
+  (title, thumbnail…; measured by its views per hour in the 24 h before against the 24 h after). Alfred and Claude see
+  these results when they answer.
+
 ## Checks before publishing
 
 `npm test` runs the tests (`tests/*.test.mjs`); `npm run verify` checks a built page. The workflow runs both and stops before

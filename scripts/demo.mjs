@@ -71,8 +71,10 @@ state.comments = { updated: now - 17 * 6e4, items: [
   cm("fb:c2", "facebook", "facebook", { id: "fbp1", title: "New desk build is live!", url: "https://www.facebook.com" }, "Carlos Méndez", "¿Dónde compraste las patas de metal?", 3.5, 2),
   cm("yt:c3", "youtube", "yt-main", yt2, "techwithtom", "You should do a video on cable trays next", 7, 31),
   cm("yt:c4", "youtube", "yt-main", yt0, "Jess", "This is the content I subscribed for. Love it!", 20, 5),
-  cm("yt:c5", "youtube", "yt-main", yt2, "DIYdad", "Tried this, the glue never dried. What did I do wrong?", 30, 3)
-].sort((a, b) => b.t - a.t), status: { "yt-main": "ok", facebook: "ok", insta: "needs the instagram_manage_comments permission", tiktok: "TikTok doesn't share comments with outside apps" } };
+  cm("yt:c5", "youtube", "yt-main", yt2, "DIYdad", "Tried this, the glue never dried. What did I do wrong?", 30, 3),
+  // TikTok's comments come through TikTok's official connector
+  cm("tt:c6", "tiktok", "tiktok", videos["tiktok"][0], "desk.goblin", "wait you made that in ONE day??", 5, 44)
+].sort((a, b) => b.t - a.t), status: { "yt-main": "ok", facebook: "ok", insta: "needs the instagram_manage_comments permission", tiktok: "ok" } };
 state.settings.igCompetitors = ["buildbros", "setupdaily"];
 // Phase 5: two keyword-search hits from a channel not watched yet, and one retention curve
 trending.niche.push(tv("n5", "Desk under $100 challenge", "Desk Nerd", 40, 95000, 8.3, true, { channelId: "UCdesknerd00000000000000", scoreKind: "subs", source: "search", keyword: "desk setup" }),

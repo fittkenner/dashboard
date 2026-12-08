@@ -11,6 +11,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { PIXELFX_CATALOG } from "./pixelfx-catalog.js";
 import { hubRoutes, hubTaskDone, hubJobDone } from "./hub9.js";
+import { engageRoutes, ttBack, deepDone } from "./engage.js";
 
 const json = (data, status = 200, headers = {}) => new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json", ...headers } });
 const uid = () => crypto.randomUUID().slice(0, 8);
@@ -66,6 +67,8 @@ export default {
       out.headers.set("cache-control", "private, max-age=3600");
       return out;
     }
+    // TikTok's page sends the browser back here after you allow access (no token: a one-use state protects it)
+    if (url.pathname === "/tiktok/back" && req.method === "GET") return env.STORE.get(env.STORE.idFromName("main")).fetch(req);
     const auth = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
     if (!(await sameToken(auth, env.STUDIO_TOKEN))) return json({ error: "unauthorized" }, 401, h);
     const stub = env.STORE.get(env.STORE.idFromName("main"));
@@ -431,6 +434,7 @@ export class Store extends DurableObject {
   // Claude's tasks the cloud may do: everything for a Pixel video (script, pixelfx program, thumbnails, kit). 3D plans,
   // Gemini's reviews and the project notebook stay on your Mac.
   async cloudFit(t) {
+    if (t?.kind === "deep") return true;   // a question in depth needs only Claude
     if (!t?.videoId || !["make", "script", "thumbs", "kit"].includes(t.kind)) return false;
     const v = await this.get("video:" + t.videoId, null);
     return !!v && lookOf(v.look) === "pixel";
@@ -490,6 +494,7 @@ export class Store extends DurableObject {
   }
   // Checks Claude's answer and puts it where it belongs; returns an error message when it's unusable
   async finishTask(t, j, raw, program = null) {
+    if (t.kind === "deep") return deepDone(this, t, raw);
     if (t.kind === "notebook") {
       const text = String(raw || "").trim();
       if (text.length < 20) return "the notebook came back empty";
@@ -740,6 +745,9 @@ At most 40 bullets and about 4,000 characters. Reply with the notebook only, in 
     try {
       // The Video Hub in 9 stages (worker/src/hub9.js)
       if (p.startsWith("/hub/")) { const r = await hubRoutes(this, p, m, body, HUBX); if (r) return r; }
+      // Replies to comments, TikTok's official connector and questions in depth (worker/src/engage.js)
+      if (p === "/tiktok/back" && m === "GET") return ttBack(this, req);
+      if (/^\/(replies|tiktok|deep)(\/|$)/.test(p)) { const r = await engageRoutes(this, req, p, m, body, HUBX); if (r) return r; }
       // Chat (the conversation is shared between your devices)
       if (p === "/chat" && m === "GET") return json({ messages: await this.get("chat", []) });
       if (p === "/chat" && m === "DELETE") { await this.put("chat", []); return json({ ok: true }); }
@@ -1915,7 +1923,10 @@ const DOCS = {
   picks: d => ({ done: (Array.isArray(d.done) ? d.done : []).map(x => clip(x, 120)).filter(Boolean).slice(-1000) }),
   retnotes: d => ({ items: rows(d.items, 300, x => x?.video && String(x.text || "").trim() ? { video: clip(x.video, 40), at: Math.max(0, Math.min(1, +x.at || 0)), text: clip(x.text, 300).trim(), t: +x.t || Date.now() } : null) }),
   changes: d => ({ items: rows(d.items, 600, x => x?.key && String(x.tag || "").trim() ? { id: clip(x.id, 12) || uid(), key: clip(x.key, 80), title: clip(x.title, 140), network: clip(x.network, 20),
-    tag: clip(x.tag, 60).trim(), note: clip(x.note, 300), t: +x.t || Date.now() } : null) })
+    tag: clip(x.tag, 60).trim(), note: clip(x.note, 300), t: +x.t || Date.now(),
+    // "test": tried in this post from the start (measured at 24 h against your typical post); "title" / "thumb" / "other": changed on a
+    // post that was already live at t (measured 24 h before against 24 h after), with what it was and what it is now
+    kind: ["test", "title", "thumb", "other"].includes(x.kind) ? x.kind : "test", before: clip(x.before, 200), after: clip(x.after, 200) } : null) })
 };
 
 // What people type in YouTube search (the public autocomplete, no key needed)

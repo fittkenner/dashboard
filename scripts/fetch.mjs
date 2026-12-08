@@ -68,7 +68,7 @@ async function ytAnalytics(vault, config, prev, posts) {
   if (code && vault.yt?.code !== code) {
     const t = await tokenReq({ code, grant_type: "authorization_code", redirect_uri: new URL("yt-callback.html", config.siteUrl).href });
     if (!t.refresh_token) throw new Error("Google didn't accept the sign-in code (it may have expired): sign in again and update YOUTUBE_AUTH_CODE");
-    vault.yt = { code, refresh: t.refresh_token };
+    vault.yt = { code, refresh: t.refresh_token, scope: String(t.scope || "") };   // the scope says whether the Studio may reply to comments
   }
   if (!vault.yt?.refresh) return { connected: false };
   // Analytics data lags 1-2 days: once every 6 hours is plenty
@@ -129,7 +129,7 @@ async function ytAnalytics(vault, config, prev, posts) {
 const ttToken = body => getJSON(`${TT}/oauth/token/`, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(body) });
 async function tiktok(ch, vault, config) {
   const { TIKTOK_CLIENT_KEY: key, TIKTOK_CLIENT_SECRET: secret, TIKTOK_REFRESH_TOKEN: seed, TIKTOK_AUTH_CODE: codeIn } = process.env;
-  if (!key || !secret) throw new Error("not connected yet: add the TIKTOK_CLIENT_KEY and TIKTOK_CLIENT_SECRET secrets");
+  if (!key || !secret) throw new Error("not connected yet: in the dashboard open Studio → Inbox (or Settings) and tap Connect TikTok");
   let code = (codeIn || "").trim();
   if (/^https?:/.test(code)) code = new URL(code).searchParams.get("code") || "";
   if (code && vault.tiktok?.code !== code) {
@@ -261,7 +261,68 @@ function igResult(u, media, views = {}) {
   };
 }
 
-const SOURCES = { youtube, tiktok, facebook, instagram };
+// ───────── TikTok through TikTok's official connector (TikTok Social MCP), kept by the Studio ─────────
+// No developer app and no Sandbox: you allow it once in the dashboard (Settings → TikTok → Connect) and the Studio keeps
+// the pass (it renews itself; the long one lasts a year). Here we only ask the Studio for READ-ONLY tools.
+// When it's connected it wins over the developer app (TIKTOK_CLIENT_KEY…), which stays as the backup.
+let ttMcp = null;   // null = not asked yet, false = not connected
+async function ttCall(tool, args) {
+  const st = readStudio();
+  if (!st?.url) throw new Error("the Studio isn't set up");
+  const r = await fetch(st.url.replace(/\/$/, "") + "/tiktok/call", { method: "POST", signal: AbortSignal.timeout(60000),
+    headers: { authorization: "Bearer " + studioToken(password), "content-type": "application/json" }, body: JSON.stringify({ tool, args }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || j.error && typeof j.error === "string") throw new Error(j.error || "the Studio answered " + r.status);
+  const d = j.data && typeof j.data === "object" ? j.data : {};
+  if (j.error) throw new Error("TikTok said: " + String(typeof j.data === "string" ? j.data : d.message || JSON.stringify(d)).slice(0, 160));
+  if (d.code != null && d.code !== 0) throw new Error("TikTok said: " + String(d.message || d.code).slice(0, 160));
+  return d.data || d;
+}
+async function ttOfficial() {
+  if (ttMcp !== null) return ttMcp;
+  const st = readStudio();
+  if (!st?.url) return (ttMcp = false);
+  try {
+    const r = await fetch(st.url.replace(/\/$/, "") + "/tiktok/status", { headers: { authorization: "Bearer " + studioToken(password) }, signal: AbortSignal.timeout(20000) });
+    ttMcp = r.ok && (await r.json()).connected === true;
+  } catch { ttMcp = false; }
+  return ttMcp;
+}
+const pct = x => x == null || !Number.isFinite(+x) ? null : Math.round(1000 * +x) / 10;
+async function tiktokOfficial() {
+  const day = ms => new Date(ms).toISOString().slice(0, 10);
+  const u = await ttCall("account_user_get", { start_date: day(now - 7 * 864e5), end_date: day(now - 864e5),
+    fields: ["username", "display_name", "followers_count", "total_likes", "videos_count", "video_views", "profile_views"] });
+  const fields = ["item_id", "caption", "create_time", "thumbnail_url", "share_url", "video_duration", "video_views", "likes", "comments", "shares", "favorites",
+    "average_time_watched", "full_video_watched_rate", "new_followers"];
+  const posts = [];
+  let cursor = null;
+  for (let page = 0; page < 3; page++) {
+    const P = await ttCall("account_user_post_list_get", { max_count: 20, fields, ...(cursor ? { cursor } : {}) });
+    for (const v of P.videos || []) posts.push({
+      id: String(v.item_id), title: firstLine(String(v.caption || "").replace(/\s*#\S+/g, "")) || "TikTok video", published: Number(v.create_time) * 1000,
+      thumb: v.thumbnail_url || null, url: v.share_url ? String(v.share_url).split("?")[0] : null,
+      views: v.video_views ?? null, likes: v.likes ?? null, comments: v.comments ?? null, shares: v.shares ?? null,
+      avgWatch: v.average_time_watched ?? null, fullRate: pct(v.full_video_watched_rate), seconds: v.video_duration ?? null, newFollowers: v.new_followers ?? null
+    });
+    if (!P.has_more || !P.cursor || posts.length >= 40) break;
+    cursor = P.cursor;
+  }
+  return {
+    url: u.username ? `https://www.tiktok.com/@${u.username}` : null,
+    snapshot: { t: now, followers: u.followers_count ?? null, likes: u.total_likes ?? null, posts: u.videos_count ?? null },
+    posts: posts.filter(p => p.published).sort((a, b) => b.published - a.published),
+    via: "official"
+  };
+}
+async function tiktokAny(ch, vault, config) {
+  if (await ttOfficial()) {
+    try { return await tiktokOfficial(); }
+    catch (e) { if (!process.env.TIKTOK_CLIENT_KEY) throw new Error("TikTok's official connector: " + e.message); console.warn("TikTok's official connector failed (" + e.message + "): using the developer app"); }
+  }
+  return tiktok(ch, vault, config);
+}
+const SOURCES = { youtube, tiktok: tiktokAny, facebook, instagram };
 
 // ───────── Run ─────────
 const config = loadConfig();
@@ -340,7 +401,7 @@ state.settings = { region: settings.region || "US", keywords: settings.keywords 
 // Comments inbox, Instagram rivals and phone alerts (scripts/extras.mjs); none of them can stop the update
 const warnX = (what, e) => console.warn((process.env.GITHUB_ACTIONS ? "::warning::" : "") + what + ": " + e.message);
 const igToken = () => VAULT.meta?.igId && metaToken() ? { base: GRAPH, token: metaToken() } : VAULT.ig?.token ? { base: "https://graph.instagram.com", token: VAULT.ig.token } : null;
-try { state.comments = await collectComments({ config, state, prev, ytKey: process.env.YOUTUBE_API_KEY, graph: GRAPH, metaToken, igToken, fbPageId: VAULT.meta?.pageId, now }); }
+try { state.comments = await collectComments({ config, state, prev, ytKey: process.env.YOUTUBE_API_KEY, graph: GRAPH, metaToken, igToken, fbPageId: VAULT.meta?.pageId, ttCall: await ttOfficial() ? ttCall : null, now }); }
 catch (e) { warnX("Comments", e); state.comments = prev?.comments || null; }
 try { state.igRivals = await collectIgRivals({ names: settings.igCompetitors || [], prev: prev?.igRivals, graph: GRAPH, metaToken, igId: VAULT.meta?.igId, now }); }
 catch (e) { warnX("Instagram rivals", e); state.igRivals = prev?.igRivals || null; }
@@ -359,7 +420,7 @@ if (studio?.url) {
 // Channels removed from config.json drop out of the dashboard
 for (const k of Object.keys(state.history)) if (!config.channels.some(c => c.id === k)) { delete state.history[k]; delete state.videos[k]; delete state.archive[k]; }
 // Warn a month before the TikTok login runs out
-if (vault.tiktok?.refreshExpires && vault.tiktok.refreshExpires - now < 30 * 864e5)
+if (!ttMcp && vault.tiktok?.refreshExpires && vault.tiktok.refreshExpires - now < 30 * 864e5)
   state.errors.push({ channel: config.channels.find(c => c.platform === "tiktok")?.id, message: `the TikTok login expires ${new Date(vault.tiktok.refreshExpires).toDateString()}: run npm run connect:tiktok again`, t: now });
 
 writeFileSync(STATE_FILE, JSON.stringify(state));

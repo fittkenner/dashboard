@@ -2309,10 +2309,11 @@
       <div class="subtabs seg" id="studio-tabs" role="group" aria-label="Studio"></div>
 
       <div id="st-chat" class="card">
+        <div id="deep-box"></div>
         <div class="chat" id="chat-log" aria-live="polite"></div>
         <form class="form" id="chat-form">
           <textarea id="chat-input" rows="2" placeholder="Ask anything: what should my next video be? why did my last TikTok do well?" aria-label="Message"></textarea>
-          <div class="row"><div class="note" id="chat-note">Quick questions get a quick answer; why / what should I do / plans get thought through.</div><button class="btn" type="button" id="chat-clear">Clear chat</button><button class="btn" type="button" id="chat-deep" title="Answer this one thinking it through (DeepSeek, up to 2 min)">🧠 Think it through</button><button class="btn primary" type="submit" id="chat-send">Send</button></div>
+          <div class="row"><div class="note" id="chat-note">Quick questions get a quick answer; why / what should I do / plans get thought through.</div><button class="btn" type="button" id="chat-clear">Clear chat</button><button class="btn" type="button" id="chat-deep" title="Answer this one thinking it through (DeepSeek, up to 2 min)">🧠 Think it through</button><button class="btn" type="button" id="chat-claude" title="Claude answers in depth with all your numbers (your Claude subscription, on your Mac or in the cloud); your phone gets an alert">🎓 Ask Claude</button><button class="btn primary" type="submit" id="chat-send">Send</button></div>
           <div class="err" id="chat-err" role="alert"></div>
         </form>
         <div id="learned"></div>
@@ -3557,6 +3558,9 @@ function aiContext() {
   if (posts.length) lines.push("Latest posts:", ...posts.map(v => `- [${plat(v.channel.platform).label}] "${v.title}" · ${ago(v.published)} · ${v.views != null ? exactFmt(v.views) + " views" : exactFmt(v.likes || 0) + " likes"}${v.ratio != null ? ` · ${v.ratio.toFixed(1)}× the channel's typical post` : ""}`));
   const hot = (D.trending?.niche || []).slice(0, 6);
   if (hot.length) lines.push("Taking off in my niche right now:", ...hot.map(v => `- "${v.title}" (${v.channel}) · ${compact(v.views)} views in ${ago(v.published).replace(" ago", "")}${v.score ? ` · ${v.score}× ${v.scoreKind === "normal" ? "their normal" : "their subscribers"}` : ""}`));
+  // What you tested and changed (What to repeat), so the AI can cite it; observations, not proof
+  const ch = P2.docs?.changes?.items || [];
+  if (ch.length) lines.push("What I tested or changed (observations, not proof; few posts = keep testing):", ...ch.slice(0, 12).map(x => `- [${plat(x.network).label}] ${x.kind && x.kind !== "test" ? `${x.kind} changed ${new Date(x.t).toISOString().slice(0, 10)}${x.after ? ` to "${x.after}"` : ""}` : `tried "${x.tag}"`} on "${x.title}"`));
   return lines.join("\n") || "No numbers yet.";
 }
 // Minimal, safe Markdown (headings, lists, bold, italics, code) built as DOM nodes
@@ -3644,13 +3648,50 @@ function drawChat(messages) {
     }
     const q = messages[i - 1];
     if (m.mode !== "deep" && q?.role === "user") { const d = el("button", "msg-act more", "🧠 Think it through"); d.addEventListener("click", () => sendChat(q.content, "deep")); foot.append(d); }
+    if (q?.role === "user" && last) { const c = el("button", "msg-act more", "🎓 Ask Claude"); c.title = "Claude answers in depth with all your numbers"; c.addEventListener("click", () => askClaude(q.content, c)); foot.append(c); }
     b.append(foot);
     const r = el("div", "msg-row"); r.append(virusAvatar(28), b); log.append(r);
   });
   if (CHAT.used != null) $("chat-note").textContent = `${CHAT.used} of ${CHAT.cap} questions today · quick answers in seconds, thought-through ones in up to 2 min`;
   log.scrollTop = log.scrollHeight;
 }
-async function loadChat() { try { drawChat((await api("/chat")).messages); } catch (e) { $("chat-err").textContent = e.message; } }
+// Questions in depth (like Atomic Studio's «a fondo»): Claude, with your Claude subscription on your Mac or in the
+// cloud, answers with all your numbers; it can take a few minutes, and your phone gets an alert when it's ready
+const DEEP = { list: null, timer: 0 };
+function drawDeep() {
+  const box = $("deep-box"), list = DEEP.list || [];
+  box.replaceChildren();
+  if (!list.length) return;
+  const card = el("div", "p3-list");
+  for (const d of list.slice(0, 6)) {
+    const row = el("div", "p3-cm"), top = el("div", "p3-cmh");
+    const state = { waiting: "⏳ waiting for Claude", working: "✍️ Claude is answering", ready: "🎓 Claude answered", failed: "⚠️ couldn't answer" }[d.status] || d.status;
+    top.append(el("b", null, "🎓 " + d.q.slice(0, 140) + (d.q.length > 140 ? "…" : "")), el("span", "note", `${state} · ${ago(d.answered || d.t)}`));
+    row.append(top);
+    if (d.status === "ready") { const a = el("div", "msg assistant"); a.append(md(d.answer || "")); row.append(a); }
+    if (d.status === "waiting") row.append(el("div", "note", "Claude answers on your Mac when the helper is on, or in the cloud (GitHub) if the CLAUDE_CODE_OAUTH_TOKEN secret is set. Usually a few minutes."));
+    if (d.status === "failed" && d.error) row.append(el("div", "note", d.error));
+    const acts = el("div", "p2-acts"), x = el("button", "btn grow-0", d.status === "ready" ? "Done" : "Remove");
+    x.addEventListener("click", () => busy(x, $("chat-err"), async () => { DEEP.list = (await api(`/deep/${d.id}/dismiss`, "POST", {})).questions; drawDeep(); }));
+    if (d.status === "failed") { const again = el("button", "btn grow-0", "Ask again"); again.addEventListener("click", () => askClaude(d.q, again)); acts.append(again); }
+    acts.append(x); row.append(acts); card.append(row);
+  }
+  box.append(card);
+  // While Claude works, check every 30 seconds (only with the page open)
+  clearTimeout(DEEP.timer);
+  if (list.some(d => d.status === "waiting" || d.status === "working")) DEEP.timer = setTimeout(() => { if (!document.hidden && ST.tab === "chat") loadDeep(); else DEEP.timer = setTimeout(loadDeep, 60e3); }, 30e3);
+}
+async function loadDeep() { try { DEEP.list = (await api("/deep")).questions; drawDeep(); } catch {} }
+function askClaude(text, btn) {
+  text = String(text || "").trim();
+  if (!text) { $("chat-err").textContent = "Write the question first."; return; }
+  return busy(btn || $("chat-claude"), $("chat-err"), async () => {
+    DEEP.list = (await api("/deep", "POST", { question: text, context: aiContext() })).questions;
+    if ($("chat-input").value.trim() === text) $("chat-input").value = "";
+    drawDeep();
+  });
+}
+async function loadChat() { loadDeep(); try { drawChat((await api("/chat")).messages); } catch (e) { $("chat-err").textContent = e.message; } }
 function sendChat(text, mode = "auto") {
   if (!text) return;
   const log = $("chat-log"), mine = el("div", "msg user", text), wait = el("div", "msg-row");
@@ -3663,6 +3704,7 @@ function sendChat(text, mode = "auto") {
   });
 }
 $("chat-form").addEventListener("submit", e => { e.preventDefault(); sendChat($("chat-input").value.trim()); });
+$("chat-claude").addEventListener("click", () => askClaude($("chat-input").value));
 $("chat-deep").addEventListener("click", () => sendChat($("chat-input").value.trim(), "deep"));
 $("chat-input").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !matchMedia("(pointer: coarse)").matches) { e.preventDefault(); $("chat-form").requestSubmit(); } });
 $("chat-clear").addEventListener("click", () => { if (confirm("Clear the whole conversation?")) api("/chat", "DELETE").then(() => drawChat([])).catch(e => { $("chat-err").textContent = e.message; }); });
@@ -4171,39 +4213,105 @@ function planForm(items) {
   if (others.length) { const o = el("div", "chips"); o.append(el("span", "note", "Also that day:")); for (const x of others) { const c = el("button", "chip", x.title); c.addEventListener("click", () => { P2.cal.edit = { ...x }; drawPlan(); }); o.append(c); } f.append(o); }
   return f;
 }
-// What to repeat: changes you tried, and how those posts did against the rest (views vs. the channel's typical post)
+// What to repeat (like Atomic Studio's «Qué repetir en cada red» and its 24-hour tests). Two kinds of notes:
+//  · a test: something you tried in a post from the start. Fair comparison: its views 24 h after posting against the
+//    median at 24 h of your other posts on that network (Instagram: likes)
+//  · a change to a live post (title, thumbnail…): its views per hour in the 24 h before against the 24 h after
+const HR = 36e5;
+function histOf(v) { return (v.hist || []).filter(p => p.t && (p.views ?? p.likes) != null).sort((a, b) => a.t - b.t); }
+const metricOf = p => p.views ?? p.likes;
+// The value at time t, read between the two snapshots around it; null when there's no snapshot within 6 h on each side
+function valueNear(h, t) {
+  let a = null, b = null;
+  for (const p of h) { if (p.t <= t) a = p; else { b = p; break; } }
+  if (a && b && t - a.t <= 6 * HR && b.t - t <= 6 * HR) return metricOf(a) + (metricOf(b) - metricOf(a)) * (t - a.t) / Math.max(1, b.t - a.t);
+  if (a && t - a.t <= HR) return metricOf(a);
+  if (b && b.t - t <= HR) return metricOf(b);
+  return null;
+}
+function at24(v) {
+  if (!v.published || Date.now() - v.published < 24 * HR) return null;
+  const h = histOf(v);
+  // Tracked from its first hours: a snapshot near posting time isn't needed (it starts at 0)
+  return valueNear([{ t: v.published, views: 0, likes: 0 }, ...h.filter(p => p.t > v.published)], v.published + 24 * HR);
+}
+function changeEffect(v, t) {
+  const h = histOf(v), now0 = valueNear(h, t), before = valueNear(h, t - 24 * HR), after = valueNear(h, t + 24 * HR);
+  if (Date.now() - t < 24 * HR) return { wait: true, hours: Math.ceil(24 - (Date.now() - t) / HR) };
+  if (now0 == null || before == null || after == null) return null;
+  const b = (now0 - before) / 24, a = (after - now0) / 24;
+  return { before: b, after: a, change: b > 0 ? a / b - 1 : null };
+}
 function repeatCard(list) {
   const card = el("div", "card form"), err = el("div", "err"), rows = videoRows().sort((a, b) => b.published - a.published);
   const byKey = new Map(rows.map(v => [v.channel.id + ":" + v.id, v]));
+  const tests = list.filter(x => (x.kind || "test") === "test"), changes = list.filter(x => x.kind && x.kind !== "test");
   const post = select(rows.slice(0, 40).map(v => [v.channel.id + ":" + v.id, `[${plat(v.channel.platform).label}] ${v.title}`]), null, "Post");
-  const tags = [...new Set(list.map(x => x.tag))], dl = el("datalist"); dl.id = "p2-tags"; for (const t of tags) { const o = el("option"); o.value = t; dl.append(o); }
-  const tag = field("input", { type: "text", placeholder: "What changed: e.g. question hook, 3D look, posted 6 pm", ariaLabel: "What changed" }); tag.setAttribute("list", "p2-tags");
+  const kind = select([["test", "I tried this in the post from the start"], ["title", "I changed the title of a live post"], ["thumb", "I changed the thumbnail of a live post"], ["other", "I changed something else in a live post"]], "test", "What kind");
+  const tags = [...new Set(tests.map(x => x.tag))], dl = el("datalist"); dl.id = "p2-tags"; for (const t of tags) { const o = el("option"); o.value = t; dl.append(o); }
+  const tag = field("input", { type: "text", placeholder: "What you tried: e.g. question hook, 3D look, posted 6 pm", ariaLabel: "What changed" }); tag.setAttribute("list", "p2-tags");
+  const before = field("input", { type: "text", placeholder: "What it was (optional)", ariaLabel: "What it was" }), after = field("input", { type: "text", placeholder: "What it is now", ariaLabel: "What it is now" });
+  const when = field("input", { type: "datetime-local", ariaLabel: "When you changed it" });
+  const pad = n => String(n).padStart(2, "0"), d0 = new Date(); when.value = `${d0.getFullYear()}-${pad(d0.getMonth() + 1)}-${pad(d0.getDate())}T${pad(d0.getHours())}:${pad(d0.getMinutes())}`;
   const note = field("input", { type: "text", placeholder: "Note (optional)", ariaLabel: "Note" }), go = el("button", "btn primary", "Add");
-  const r1 = el("div", "row"), r2 = el("div", "row"); r1.append(post); r2.append(tag, note, go);
-  card.append(el("strong", null, "What to repeat"), el("div", "note", "Write down what you changed in a post. Once a change has posts, you see how they did against your other posts, per network."), r1, r2, dl, err);
+  const r1 = el("div", "row"), r2 = el("div", "row"), r3 = el("div", "row"); r1.append(post, kind); r2.append(tag, note, go); r3.append(before, after, when);
+  const showKind = () => { const t = kind.value === "test"; tag.hidden = !t; r3.hidden = t; if (post.value && byKey.get(post.value) && !t && !before.value) before.value = kind.value === "title" ? byKey.get(post.value).title : ""; };
+  kind.addEventListener("change", showKind); post.addEventListener("change", () => { before.value = ""; showKind(); }); showKind();
+  card.append(el("strong", null, "What to repeat"), el("div", "note", "Write down what you tried in a post, or what you changed in a live one (title, thumbnail). After 24 hours you see whether it helped: a test against your typical post at 24 h, a change by its views per hour before and after."), r1, r3, r2, dl, err);
   go.addEventListener("click", () => busy(go, err, async () => {
-    const v = byKey.get(post.value); if (!v || !tag.value.trim()) { err.textContent = "Pick a post and write what changed."; return; }
-    await saveDoc("changes", { items: [{ id: p2id(), key: post.value, title: v.title, network: v.channel.platform, tag: tag.value.trim(), note: note.value.trim(), t: Date.now() }, ...list] }); drawPlan();
+    const v = byKey.get(post.value), k = kind.value;
+    if (!v) { err.textContent = "Pick a post."; return; }
+    if (k === "test" && !tag.value.trim()) { err.textContent = "Write what you tried."; return; }
+    const t = k === "test" ? Date.now() : Date.parse(when.value);
+    if (k !== "test" && (!Number.isFinite(t) || t > Date.now() + 10 * 60e3 || t < v.published)) { err.textContent = "The time of the change must be after the post went up and not in the future."; return; }
+    const label = { title: "New title", thumb: "New thumbnail", other: "Changed" }[k];
+    await saveDoc("changes", { items: [{ id: p2id(), key: post.value, title: v.title, network: v.channel.platform, kind: k, tag: k === "test" ? tag.value.trim() : label, before: k === "test" ? "" : before.value.trim(), after: k === "test" ? "" : after.value.trim(), note: note.value.trim(), t }, ...list] }); drawPlan();
   }));
   if (!rows.length) post.disabled = go.disabled = true;
-  // Results per change and network
+  const del = x => { const b = el("button", "p2-x", "×"); b.setAttribute("aria-label", "Remove " + x.title); b.addEventListener("click", () => busy(b, err, async () => { await saveDoc("changes", { items: list.filter(y => y.id !== x.id) }); drawPlan(); })); return b; };
   const med = a => { const s = a.filter(x => x != null).sort((x, y) => x - y); return s.length ? (s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2) : null; };
+  const unit = net => net === "instagram" ? "likes" : "views";
+  // Tests: at 24 h against the rest, per network
   for (const t of tags) {
-    const box = el("div", "p2-tag"), these = list.filter(x => x.tag === t);
+    const box = el("div", "p2-tag"), these = tests.filter(x => x.tag === t);
     box.append(el("strong", null, t));
     for (const net of [...new Set(these.map(x => x.network))]) {
       const keys = new Set(these.filter(x => x.network === net).map(x => x.key));
-      const withT = rows.filter(v => v.channel.platform === net && keys.has(v.channel.id + ":" + v.id)).map(v => v.ratio), without = rows.filter(v => v.channel.platform === net && !keys.has(v.channel.id + ":" + v.id)).map(v => v.ratio);
-      const a = med(withT), b = med(without), n = withT.filter(x => x != null).length;
-      const verdict = a == null || b == null || n < 2 ? ["Keep testing", ""] : a >= b * 1.2 ? ["Repeat it", " ok"] : a <= b * 0.8 ? ["Drop it", ""] : ["No clear difference", ""];
-      const r = el("div", "row"); r.append(el("span", "tag", plat(net).label), el("span", "num", a != null ? `${a.toFixed(1)}× with it` : "no numbers yet"), el("span", "note num", b != null ? `${b.toFixed(1)}× without · ${n} post${n === 1 ? "" : "s"}` : `${n} post${n === 1 ? "" : "s"}`), el("span", "tag" + verdict[1], verdict[0]));
+      const mine = rows.filter(v => v.channel.platform === net && keys.has(v.channel.id + ":" + v.id)).map(at24), rest = rows.filter(v => v.channel.platform === net && !keys.has(v.channel.id + ":" + v.id)).map(at24);
+      const a = med(mine), b = med(rest), n = mine.filter(x => x != null).length, nb = rest.filter(x => x != null).length;
+      const x = a != null && b ? a / b : null;
+      const verdict = x == null || n < 2 || nb < 3 ? ["Keep testing", ""] : x >= 1.2 ? ["Repeat it", " ok"] : x <= 0.8 ? ["Drop it", ""] : ["No clear difference", ""];
+      const r = el("div", "row");
+      r.append(el("span", "tag", plat(net).label), el("span", "num", a != null ? `${compact(Math.round(a))} ${unit(net)} at 24 h` : "waiting for 24 h"),
+        el("span", "note num", b != null ? `your typical post: ${compact(Math.round(b))}${x != null ? ` · ${x.toFixed(1)}×` : ""} · ${n} post${n === 1 ? "" : "s"}` : `${n} post${n === 1 ? "" : "s"}`), el("span", "tag" + verdict[1], verdict[0]));
       box.append(r);
     }
     const log = el("div", "p2-lessons");
-    for (const x of these) { const r = el("div", "p2-lesson"), del = el("button", "p2-x", "×"); del.setAttribute("aria-label", "Remove " + x.title);
-      del.addEventListener("click", () => busy(del, err, async () => { await saveDoc("changes", { items: list.filter(y => y.id !== x.id) }); drawPlan(); }));
-      r.append(el("span", "note", plat(x.network).label), el("span", null, x.title + (x.note ? " — " + x.note : "") + (byKey.has(x.key) ? "" : " (post no longer listed)")), del); log.append(r); }
+    for (const x of these) { const r = el("div", "p2-lesson"); r.append(el("span", "note", plat(x.network).label), el("span", null, x.title + (x.note ? " — " + x.note : "") + (byKey.has(x.key) ? "" : " (post no longer listed)")), del(x)); log.append(r); }
     box.append(log); card.append(box);
+  }
+  // Changes to live posts: views per hour, 24 h before and 24 h after
+  if (changes.length) {
+    const box = el("div", "p2-tag"); box.append(el("strong", null, "Changes to live posts"));
+    const won = [];
+    for (const x of changes) {
+      const v = byKey.get(x.key), e = v ? changeEffect(v, x.t) : null, r = el("div", "p2-lesson"), info = el("span");
+      info.append(el("b", null, `${{ title: "Title", thumb: "Thumbnail", other: "Change" }[x.kind] || "Change"} · ${x.title}`), el("br"),
+        el("span", "note", (x.before || x.after ? `${x.before ? "“" + x.before + "” → " : ""}${x.after ? "“" + x.after + "”" : "(new)"} · ` : "") + new Date(x.t).toLocaleString() + (x.note ? " · " + x.note : "")));
+      let res;
+      if (!v) res = el("span", "note", "post no longer listed");
+      else if (!e) res = el("span", "note", "not enough snapshots around the change");
+      else if (e.wait) res = el("span", "note", `result in ${e.hours} h`);
+      else {
+        const pct = e.change == null ? null : Math.round(e.change * 100);
+        res = el("span", "tag" + (pct != null && pct >= 20 ? " ok" : ""), pct == null ? `${compact(Math.round(e.after))}/h after` : `${pct >= 0 ? "+" : ""}${pct}% per hour`);
+        res.title = `${compact(Math.round(e.before))} ${unit(x.network)}/h in the 24 h before → ${compact(Math.round(e.after))}/h in the 24 h after. Posts slow down as they age, so a change that holds the same speed already helped.`;
+        if (pct != null) won.push(pct);
+      }
+      r.append(el("span", "note", plat(x.network).label), info, res, del(x)); box.append(r);
+    }
+    if (won.length >= 2) box.append(el("div", "note", `Median after a change: ${median(won) >= 0 ? "+" : ""}${Math.round(median(won))}% views per hour (${won.length} changes). Posts usually slow down by themselves, so anything near 0% or above is a win.`));
+    card.append(box);
   }
   return card;
 }
@@ -6076,7 +6184,33 @@ function drawTrending() {
 
 // ───────── Inbox: the newest comments from every network in one place ─────────
 // GitHub collects them at each update (encrypted with the rest of the page). "Answered" is saved in the Studio, for all your devices.
-const IN = { net: "all", showDone: false, replies: {}, limit: 40, q: false, only: null };
+const IN = { net: "all", showDone: false, replies: {}, limit: 40, q: false, only: null, can: null, tt: null };
+// Which networks can take a reply from here (the Studio has their logins) and whether TikTok's official connector is on
+async function loadReplyStatus(force) {
+  if (IN.can && !force) return;
+  try { const [r, t] = await Promise.all([api("/replies/status"), api("/tiktok/status")]); IN.can = r.can || {}; IN.used = r.used; IN.cap = r.cap; IN.posted = r.replies || []; IN.tt = t; }
+  catch { IN.can = IN.can || {}; }
+}
+// TikTok's official connector (TikTok Social MCP): no developer app; you allow it once on TikTok's page
+function tiktokCard() {
+  if (!D.channels.some(c => c.platform === "tiktok") || !IN.tt) return null;
+  const card = el("div", "card form"), err = el("div", "err"), acts = el("div", "p2-acts");
+  if (IN.tt.connected) {
+    const until = IN.tt.until ? new Date(IN.tt.until).toLocaleDateString() : "a year from when you connected";
+    card.append(el("strong", null, "TikTok ✓ connected (official)"), el("div", "note", `Numbers, comments and replies through TikTok's own connector. Access lasts until ${until}; it renews itself every day.`));
+    const off = el("button", "btn grow-0", "Disconnect");
+    off.addEventListener("click", () => busy(off, err, async () => { if (!confirm("Disconnect TikTok? Numbers and replies stop until you connect again.")) return; await api("/tiktok/disconnect", "POST", {}); await loadReplyStatus(true); drawInbox(); }));
+    acts.append(off);
+  } else {
+    card.append(el("strong", null, "Connect TikTok (official, no developer app)"), el("div", "note", "Tap Connect, sign in to TikTok and allow access. Then your TikTok numbers, comments and replies work from here. You don't need a TikTok developer app or Sandbox."));
+    const go = el("button", "btn primary grow-0", "Connect TikTok"), check = el("button", "btn grow-0", "I allowed it");
+    go.addEventListener("click", () => busy(go, err, async () => { const w = window.open("about:blank", "_blank"); const r = await api("/tiktok/link", "POST", {}); if (w) w.location = r.url; else location.href = r.url; }));
+    check.addEventListener("click", () => busy(check, err, async () => { await loadReplyStatus(true); drawInbox(); if (!IN.tt?.connected) err.textContent = "Not connected yet: finish on TikTok's page, then tap this again."; }));
+    acts.append(go, check);
+  }
+  card.append(acts, err);
+  return card;
+}
 const PERM_HELP = {
   instagram_manage_comments: "Add the instagram_manage_comments permission to your Meta app, then connect Meta again (npm run connect:meta).",
   pages_read_user_content: "Add the pages_read_user_content permission to your Meta app, then connect Meta again (npm run connect:meta)."
@@ -6086,11 +6220,14 @@ async function drawInbox() {
   err.setAttribute("role", "alert");
   let doc = { done: [] };
   try { doc = (await loadDoc("inbox")) || doc; } catch (e) { err.textContent = e.message; }
-  const done = new Set(doc.done || []);
+  await loadReplyStatus();
+  const done = new Set([...(doc.done || []), ...(c?.items || []).filter(x => x.answered).map(x => x.id)]);
   const card = el("div", "card form"), head = el("div", "p3-cmh");
   const all = (c?.items || []).filter(x => !x.mine), open = all.filter(x => !done.has(x.id));
   head.append(el("strong", null, "Comments"), el("span", "tag", open.length ? `${open.length} to answer` : "all answered ✓"));
   card.append(head, el("div", "note", c ? `The newest comments on your latest posts · updated ${ago(c.updated)}` : "Comments arrive with the next update (about every 20 minutes)."));
+  const canNets = Object.entries(IN.can || {}).filter(([, v]) => v).map(([k]) => plat(k).label);
+  card.append(el("div", "note", canNets.length ? `Reply from here on ${canNets.join(", ")} · ${IN.used || 0} of ${IN.cap || 80} today. A reply is only posted when you tap Post.` : "To post replies from here, connect each network with permission to reply (see the README: YouTube sign-in, Meta permissions, TikTok's official connector)."));
   // Networks that can't be read yet, and why
   const notes = el("div", "p3-status");
   for (const ch of D.channels) {
@@ -6102,7 +6239,7 @@ async function drawInbox() {
   }
   if (notes.childElementCount) card.append(notes);
   // Filters
-  const nets = [...new Set(D.channels.map(ch => ch.platform))].filter(p => p !== "tiktok");
+  const nets = [...new Set(D.channels.map(ch => ch.platform))].filter(p => p !== "tiktok" || IN.tt?.connected || (c?.items || []).some(x => x.platform === "tiktok"));
   const filters = el("div", "p3-filters"), sg = el("div", "seg");
   for (const [k, label] of [["all", "All"], ...nets.map(p => [p, plat(p).label])]) {
     const n = (k === "all" ? open : open.filter(x => x.platform === k)).length, b = el("button", null, n ? `${label} · ${n}` : label);
@@ -6125,7 +6262,7 @@ async function drawInbox() {
   if (!rows.length) list.append(el("div", "note", c ? (all.length ? "Nothing left to answer here. 🎉" : "No comments on your latest posts yet.") : ""));
   if (rows.length > IN.limit) { const more = el("button", "btn grow-0", `Show ${Math.min(40, rows.length - IN.limit)} more`); more.addEventListener("click", () => { IN.limit += 40; drawInbox(); }); list.append(more); }
   card.append(list, err);
-  box.replaceChildren(...[questionsCard(), card].filter(Boolean));
+  box.replaceChildren(...[tiktokCard(), questionsCard(), card].filter(Boolean));
 }
 function commentRow(x, done, err) {
   const isDone = done.has(x.id), r = el("div", "p3-cm" + (isDone ? " done" : "")), top = el("div", "p3-cmh"), dot = el("i");
@@ -6134,16 +6271,30 @@ function commentRow(x, done, err) {
   const on = el("div", "note");
   on.append("on ", Object.assign(el("a", null, x.post?.title || "your post"), { href: x.post?.url || x.url, target: "_blank", rel: "noopener noreferrer" }));
   r.append(top, el("p", "p3-cmt", x.text), on);
-  const got = IN.replies[x.id];
-  if (got) {
+  const got = IN.replies[x.id], posted = (IN.posted || []).find(p => p.id === x.id);
+  if (posted) {
+    const pb = el("div", "p3-reply"); pb.append(el("span", "p2-h", `You replied from here · ${ago(posted.t)}`), el("p", "p3-cmt", posted.text)); r.append(pb);
+  } else if (got) {
     const rb = el("div", "p3-reply"), ta = el("textarea"), hr = el("div", "p3-cmh");
-    ta.rows = 2; ta.value = got.reply; ta.setAttribute("aria-label", "Suggested reply to " + x.author);
+    ta.rows = 2; ta.value = got.reply; ta.maxLength = 1000; ta.setAttribute("aria-label", "Reply to " + x.author);
     ta.addEventListener("input", () => { got.reply = ta.value; });
-    hr.append(el("span", "p2-h", aiNameText() + " suggests"));
+    hr.append(el("span", "p2-h", got.own ? "Your reply" : aiNameText() + " suggests"));
     if (got.kind && got.kind !== "other") hr.append(el("span", "tag", got.kind));
+    if (got.kind === "spam") hr.append(el("span", "note", "Looks like spam: better not to answer."));
     const copy = el("button", "btn grow-0", "Copy");
     copy.addEventListener("click", () => navigator.clipboard.writeText(ta.value).then(() => { copy.textContent = "Copied ✓"; setTimeout(() => { copy.textContent = "Copy"; }, 1500); }));
-    const acts = el("div", "p2-acts"); acts.append(copy, el("span", "note", "Paste it where you reply."));
+    const acts = el("div", "p2-acts");
+    if (IN.can?.[x.platform] && !isDone) {
+      // Posted only on this tap, never on its own
+      const post = el("button", "btn primary grow-0", "Post on " + plat(x.platform).label);
+      post.addEventListener("click", () => busy(post, err, async () => {
+        const text = ta.value.trim(); if (!text) { err.textContent = "Write the reply first."; return; }
+        const res = await api("/replies/publish", "POST", { id: x.id, platform: x.platform, postId: x.post?.id || "", text, author: x.author, post: x.post?.title || "" });
+        IN.used = res.used; IN.posted = [res.reply, ...(IN.posted || [])]; delete IN.replies[x.id]; delete P2.docs.inbox;
+        drawInbox();
+      }));
+      acts.append(post, copy);
+    } else acts.append(copy, el("span", "note", "Paste it where you reply."));
     rb.append(hr, ta, acts); r.append(rb);
   }
   const acts = el("div", "p2-acts");
@@ -6152,14 +6303,17 @@ function commentRow(x, done, err) {
     IN.replies[x.id] = await api("/tools/reply", "POST", { comment: x.text, author: x.author, post: x.post?.title || "", platform: plat(x.platform).label });
     drawInbox();
   }));
-  const go = el("button", "btn grow-0", "Open to reply ↗");
+  const own = el("button", "btn grow-0", "✍️ Reply");
+  own.addEventListener("click", () => { IN.replies[x.id] = { reply: "", kind: "other", own: true }; drawInbox(); });
+  const go = el("button", "btn grow-0", "Open ↗");
   go.addEventListener("click", () => window.open(x.url, "_blank", "noopener"));
   const mark = el("button", "btn grow-0", isDone ? "Not answered" : "✓ Answered");
   mark.addEventListener("click", () => busy(mark, err, async () => {
     await saveDoc("inbox", { done: isDone ? [...done].filter(id => id !== x.id) : [...done, x.id] });
     drawInbox();
   }));
-  acts.append(sug, go, mark); r.append(acts);
+  if (posted) acts.append(go, mark); else acts.append(sug, ...(got || isDone ? [] : [own]), go, mark);
+  r.append(acts);
   return r;
 }
 

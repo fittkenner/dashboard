@@ -36,15 +36,6 @@ jobs:
           node-version: 22
       - name: Run the tests (a change that breaks something is never published)
         run: npm test
-      - name: Deploy the Studio backend (when it changed)
-        run: node scripts/deploy-studio.mjs
-        env:
-          DASHBOARD_PASSWORD: ${{ secrets.DASHBOARD_PASSWORD }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
-          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
-          RENDER_DISPATCH_TOKEN: ${{ secrets.RENDER_DISPATCH_TOKEN }}
       - name: Fetch the latest numbers
         run: npm run fetch
         env:
@@ -65,6 +56,18 @@ jobs:
           MANUAL_STATS: ${{ inputs.manual }}
           OLD_DASHBOARD_PASSWORD: ${{ secrets.OLD_DASHBOARD_PASSWORD }}
           ALLOW_FRESH_HISTORY: ${{ inputs.fresh && 'yes' || '' }}
+      - name: Deploy the Studio backend (when it or a login changed)
+        run: node scripts/deploy-studio.mjs
+        env:
+          DASHBOARD_PASSWORD: ${{ secrets.DASHBOARD_PASSWORD }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+          RENDER_DISPATCH_TOKEN: ${{ secrets.RENDER_DISPATCH_TOKEN }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          META_PAGE_TOKEN: ${{ secrets.META_PAGE_TOKEN }}
       - name: Encrypt and build the page
         run: npm run build
         env:
