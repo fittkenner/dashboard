@@ -12,6 +12,7 @@ import { DurableObject } from "cloudflare:workers";
 import { PIXELFX_CATALOG } from "./pixelfx-catalog.js";
 import { hubRoutes, hubTaskDone, hubJobDone } from "./hub9.js";
 import { engageRoutes, ttBack, deepDone } from "./engage.js";
+import { connectRoutes, connectBack, publishAlarm } from "./connect.js";
 
 const json = (data, status = 200, headers = {}) => new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json", ...headers } });
 const uid = () => crypto.randomUUID().slice(0, 8);
@@ -69,6 +70,8 @@ export default {
     }
     // TikTok's page sends the browser back here after you allow access (no token: a one-use state protects it)
     if (url.pathname === "/tiktok/back" && req.method === "GET") return env.STORE.get(env.STORE.idFromName("main")).fetch(req);
+    // The same for Google (YouTube) and Facebook (Facebook + Instagram)
+    if (/^\/connect\/(google|meta)\/back$/.test(url.pathname) && req.method === "GET") return env.STORE.get(env.STORE.idFromName("main")).fetch(req);
     const auth = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
     if (!(await sameToken(auth, env.STUDIO_TOKEN))) return json({ error: "unauthorized" }, 401, h);
     const stub = env.STORE.get(env.STORE.idFromName("main"));
@@ -732,6 +735,8 @@ At most 40 bullets and about 4,000 characters. Reply with the notebook only, in 
     return sent;
   }
 
+  // Publishing from the Video Hub runs in turns: the alarm comes back until every network is live (worker/src/connect.js)
+  async alarm() { await publishAlarm(this, HUBX); }
   async fetch(req) {
     const res = await this.handle(req);
     // Something you did in the app (not the runners' own calls): if it left Pixel work waiting, GitHub starts on it now
@@ -748,6 +753,9 @@ At most 40 bullets and about 4,000 characters. Reply with the notebook only, in 
       // Replies to comments, TikTok's official connector and questions in depth (worker/src/engage.js)
       if (p === "/tiktok/back" && m === "GET") return ttBack(this, req);
       if (/^\/(replies|tiktok|deep)(\/|$)/.test(p)) { const r = await engageRoutes(this, req, p, m, body, HUBX); if (r) return r; }
+      // Connect buttons for YouTube / Facebook / Instagram, and publishing from the Video Hub (worker/src/connect.js)
+      if (/^\/connect\/(google|meta)\/back$/.test(p) && m === "GET") return connectBack(this, req);
+      if (/^\/(connect|publish)(\/|$)/.test(p)) { const r = await connectRoutes(this, req, p, m, body, HUBX); if (r) return r; }
       // Chat (the conversation is shared between your devices)
       if (p === "/chat" && m === "GET") return json({ messages: await this.get("chat", []) });
       if (p === "/chat" && m === "DELETE") { await this.put("chat", []); return json({ ok: true }); }
@@ -2072,7 +2080,7 @@ async function webPush(sub, payload, vapid, contact) {
 }
 
 // What the 9-stage Video Hub (hub9.js) uses from here
-const HUBX = { json, uid, clampSec, lookOf, cleanScene, kitPrompt, scriptPrompt, CLAUDE_INTRO,
+const HUBX = { json, uid, clampSec, lookOf, cleanScene, kitPrompt, scriptPrompt, CLAUDE_INTRO, ask, parseJSON, signMedia, SYSTEM,
   get SCRIPT_REPLY() { return `
 
 Reply with ONE JSON object only, in English:

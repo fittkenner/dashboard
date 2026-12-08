@@ -61,19 +61,20 @@ function isoSecs(d) { const m = /PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/.exec(d || 
 const YTA = "https://youtubeanalytics.googleapis.com/v2/reports";
 async function ytAnalytics(vault, config, prev, posts) {
   const { GOOGLE_CLIENT_ID: id, GOOGLE_CLIENT_SECRET: secret, YOUTUBE_AUTH_CODE: codeIn } = process.env;
-  if (!id || !secret) return null;
+  if ((!id || !secret) && !STUDIO_YT) return null;
   let code = (codeIn || "").trim();
   if (/^https?:/.test(code)) code = new URL(code).searchParams.get("code") || "";
   const tokenReq = body => getJSON("https://oauth2.googleapis.com/token", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ client_id: id, client_secret: secret, ...body }) });
-  if (code && vault.yt?.code !== code) {
+  if (code && id && secret && vault.yt?.code !== code) {
     const t = await tokenReq({ code, grant_type: "authorization_code", redirect_uri: new URL("yt-callback.html", config.siteUrl).href });
     if (!t.refresh_token) throw new Error("Google didn't accept the sign-in code (it may have expired): sign in again and update YOUTUBE_AUTH_CODE");
     vault.yt = { code, refresh: t.refresh_token, scope: String(t.scope || "") };   // the scope says whether the Studio may reply to comments
   }
-  if (!vault.yt?.refresh) return { connected: false };
+  if (!vault.yt?.refresh && !STUDIO_YT) return { connected: false };
   // Analytics data lags 1-2 days: once every 6 hours is plenty
   if (prev?.connected && prev.fetchedAt && now - prev.fetchedAt < 6 * 36e5 - 6e5) return prev;
-  const t = await tokenReq({ refresh_token: vault.yt.refresh, grant_type: "refresh_token" });
+  // Connected with the Connect YouTube button: the Studio hands over an access that lasts an hour
+  const t = STUDIO_YT ? { access_token: STUDIO_YT } : await tokenReq({ refresh_token: vault.yt.refresh, grant_type: "refresh_token" });
   if (!t.access_token) throw new Error("the YouTube Analytics sign-in stopped working: sign in again (connect-youtube.html)");
   const day = d => new Date(d).toISOString().slice(0, 10), start = day(now - 90 * 864e5), end = day(now);
   const yearStart = day(now - 365 * 864e5);
@@ -180,13 +181,16 @@ async function connectMeta(vault, config) {
   } catch (e) { metaError = e.message.includes("expired") || e.message.includes("Session") ? "the META_USER_TOKEN expired before it was used (they last about an hour): generate a new one" : e.message; }
 }
 let metaError = null, VAULT = {};
-const metaToken = () => process.env.META_PAGE_TOKEN || VAULT.meta?.pageToken;
-const needMeta = () => { if (metaError) throw new Error(metaError); throw new Error("not connected yet: add the META_APP_ID, META_APP_SECRET and META_USER_TOKEN secrets"); };
+// Connected with the Connect buttons in the dashboard: the Studio keeps those logins and they win (they're the newest)
+let STUDIO_META = null, STUDIO_YT = null;
+const META = () => STUDIO_META || VAULT.meta;
+const metaToken = () => STUDIO_META?.pageToken || process.env.META_PAGE_TOKEN || VAULT.meta?.pageToken;
+const needMeta = () => { if (metaError) throw new Error(metaError); throw new Error("not connected yet: tap Connect Facebook in the dashboard (Comments → Connections)"); };
 
 async function facebook(ch) {
   const token = metaToken();
   if (!token) needMeta();
-  const pageId = ch.facebookPageId || VAULT.meta?.pageId;
+  const pageId = ch.facebookPageId || META()?.pageId;
   if (!pageId) throw new Error("add facebookPageId to this channel in config.json");
   const p = await getJSON(`${GRAPH}/${pageId}?fields=followers_count,fan_count,link&access_token=${token}`);
   // The page's Reels with plays, likes and comments; without permission for them the followers still count
@@ -223,13 +227,13 @@ async function instagramDirect(seed) {
 }
 
 async function instagram(ch) {
-  if (process.env.IG_ACCESS_TOKEN && !VAULT.meta?.igId) {
+  if (process.env.IG_ACCESS_TOKEN && !META()?.igId) {
     const { u, media } = await instagramDirect(process.env.IG_ACCESS_TOKEN.trim());
     return igResult(u, media, await igViews("https://graph.instagram.com", VAULT.ig.token, media));
   }
   const token = metaToken();
   if (!token) { if (!process.env.IG_ACCESS_TOKEN) throw new Error("not connected yet: add the IG_ACCESS_TOKEN secret"); needMeta(); }
-  const igId = ch.instagramUserId || VAULT.meta?.igId;
+  const igId = ch.instagramUserId || META()?.igId;
   if (!igId) throw new Error("no Instagram Business/Creator account is linked to your Facebook page");
   const u = await getJSON(`${GRAPH}/${igId}?fields=username,followers_count,media_count&access_token=${token}`);
   const media = await getJSON(`${GRAPH}/${igId}/media?fields=id,caption,media_type,media_url,thumbnail_url,permalink,timestamp,like_count,comments_count&limit=20&access_token=${token}`);
@@ -344,6 +348,18 @@ if (studio?.url) {
     else console.warn("Could not read settings from Studio: " + r.status);
   } catch (e) { console.warn("Could not reach Studio: " + e.message); }
 }
+// The logins made with the Connect buttons (YouTube, Facebook + Instagram), kept by the Studio
+if (studio?.url) {
+  try {
+    const r = await fetch(studio.url.replace(/\/$/, "") + "/connect/creds", { headers: { authorization: "Bearer " + studioToken(password) }, signal: AbortSignal.timeout(20000) });
+    if (r.ok) {
+      const j = await r.json();
+      if (j.meta?.pageToken) { STUDIO_META = j.meta; console.log(`✓ Facebook connected in the Studio: page "${j.meta.pageName}"${j.meta.igUser ? ", Instagram @" + j.meta.igUser : ""}`); }
+      if (j.youtube?.access) { STUDIO_YT = j.youtube.access; console.log("✓ YouTube connected in the Studio"); }
+      if (j.youtubeError) console.warn((process.env.GITHUB_ACTIONS ? "::warning::" : "") + "YouTube: " + j.youtubeError);
+    }
+  } catch (e) { console.warn("Could not read the Studio's logins: " + e.message); }
+}
 if (settings.timezone) config.timezone = settings.timezone;
 if (settings.youtubeHandle) for (const c of config.channels) if (c.platform === "youtube" && !c.youtubeChannelId) c.youtubeHandle = settings.youtubeHandle;
 
@@ -400,12 +416,12 @@ state.settings = { region: settings.region || "US", keywords: settings.keywords 
 
 // Comments inbox, Instagram rivals and phone alerts (scripts/extras.mjs); none of them can stop the update
 const warnX = (what, e) => console.warn((process.env.GITHUB_ACTIONS ? "::warning::" : "") + what + ": " + e.message);
-const igToken = () => VAULT.meta?.igId && metaToken() ? { base: GRAPH, token: metaToken() } : VAULT.ig?.token ? { base: "https://graph.instagram.com", token: VAULT.ig.token } : null;
-try { state.comments = await collectComments({ config, state, prev, ytKey: process.env.YOUTUBE_API_KEY, graph: GRAPH, metaToken, igToken, fbPageId: VAULT.meta?.pageId, ttCall: await ttOfficial() ? ttCall : null, now }); }
+const igToken = () => META()?.igId && metaToken() ? { base: GRAPH, token: metaToken() } : VAULT.ig?.token ? { base: "https://graph.instagram.com", token: VAULT.ig.token } : null;
+try { state.comments = await collectComments({ config, state, prev, ytKey: process.env.YOUTUBE_API_KEY, graph: GRAPH, metaToken, igToken, fbPageId: META()?.pageId, ttCall: await ttOfficial() ? ttCall : null, now }); }
 catch (e) { warnX("Comments", e); state.comments = prev?.comments || null; }
-try { state.igRivals = await collectIgRivals({ names: settings.igCompetitors || [], prev: prev?.igRivals, graph: GRAPH, metaToken, igId: VAULT.meta?.igId, now }); }
+try { state.igRivals = await collectIgRivals({ names: settings.igCompetitors || [], prev: prev?.igRivals, graph: GRAPH, metaToken, igId: META()?.igId, now }); }
 catch (e) { warnX("Instagram rivals", e); state.igRivals = prev?.igRivals || null; }
-try { state.audience = await collectAudience({ prev: prev?.audience, igToken, igId: VAULT.meta?.igId, graph: GRAPH, metaToken, fbPageId: VAULT.meta?.pageId, now }); }
+try { state.audience = await collectAudience({ prev: prev?.audience, igToken, igId: META()?.igId, graph: GRAPH, metaToken, fbPageId: META()?.pageId, now }); }
 catch (e) { warnX("Audience", e); state.audience = prev?.audience || null; }
 if (studio?.url) {
   const token = studioToken(password), events = computeAlerts({ prev, state, config, now });
@@ -413,6 +429,17 @@ if (studio?.url) {
   catch (e) { warnX("Repeated questions", e); state.questions = prev?.questions || null; }
   try { const b = await morningBrief({ state, settings, timezone: config.timezone, studioUrl: studio.url, token, now }); if (b) events.push(b); }
   catch (e) { warnX("Morning brief", e); }
+  // Automatic replies (only if you turned them on in Comments): the Studio answers praise and the questions it's sure about
+  try {
+    const fresh = (state.comments?.items || []).filter(c => !c.mine && !c.answered && now - c.t < 2 * 864e5)
+      .map(c => ({ id: c.id, platform: c.platform, postId: c.post?.id, text: c.text, author: c.author, post: c.post?.title, t: c.t }));
+    if (fresh.length) {
+      const r = await fetch(studio.url.replace(/\/$/, "") + "/replies/auto/run", { method: "POST", headers: { authorization: "Bearer " + token, "content-type": "application/json" }, body: JSON.stringify({ comments: fresh }), signal: AbortSignal.timeout(120000) });
+      const j = r.ok ? await r.json() : null;
+      if (j?.replied) console.log(`Auto-replies posted: ${j.replied}`);
+      if (j?.failed) warnX("Auto-replies", new Error(j.failed));
+    }
+  } catch (e) { warnX("Auto-replies", e); }
   try { const r = await sendAlerts({ studioUrl: studio.url, token, events }); if (r?.sent) console.log(`Phone alerts sent: ${r.sent}`); }
   catch (e) { warnX("Phone alerts", e); }
 }

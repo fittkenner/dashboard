@@ -18,7 +18,8 @@ export async function loadStore(env = {}) {
     get: async k => Array.isArray(k) ? new Map(k.filter(x => mem.has(x)).map(x => [x, structuredClone(mem.get(x))])) : structuredClone(mem.get(k)),
     put: async (k, v) => { if (typeof k === "object") for (const [a, b] of Object.entries(k)) mem.set(a, structuredClone(b)); else mem.set(k, structuredClone(v)); },
     delete: async k => (Array.isArray(k) ? k : [k]).forEach(x => mem.delete(x)),
-    list: async ({ prefix = "" } = {}) => new Map([...mem].filter(([k]) => k.startsWith(prefix)))
+    list: async ({ prefix = "" } = {}) => new Map([...mem].filter(([k]) => k.startsWith(prefix))),
+    alarm: null, setAlarm: async t => { storage.alarm = +t; }, getAlarm: async () => storage.alarm
   };
   const store = new Store({ storage }, { AI: { run: async () => ({ choices: [{ message: { content: "ok" } }] }) }, ...env });
   const call = async (p, method = "GET", body, raw) => {

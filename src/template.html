@@ -2234,6 +2234,23 @@
   #sheet-view { display: grid; gap: 14px; }
   #sheet-view[hidden] { display: none; }
 
+  /* Connections, automatic replies and publishing from the Video Hub */
+  .cx-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 10px 0; border-top: 1px solid var(--line); }
+  .cx-info { display: flex; flex-direction: column; gap: 2px; flex: 1 1 220px; min-width: 0; }
+  .cx-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--text-2); opacity: .45; flex: none; }
+  .cx-dot.ok { background: var(--up); opacity: 1; }
+  .cx-setup { margin: 4px 0 8px; padding: 8px 12px; border: 1px dashed var(--line); border-radius: 10px; }
+  .cx-setup summary { cursor: pointer; font-weight: 600; }
+  .cx-setup .note { margin: 6px 0; }
+  .cx-uri { font-family: var(--mono); font-size: 12px; word-break: break-all; padding: 6px 8px; background: var(--sunken); border-radius: 6px; flex: 1 1 220px; }
+  .cx-nets { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+  .cx-nets .chip input { margin: 0 4px 0 0; }
+  html body .form .cx-cap { width: 72px !important; min-width: 0; display: inline-block; margin: 0 6px; padding: 4px 8px; }
+  .cx-capl { display: inline-flex !important; align-items: center; flex-wrap: nowrap; }
+  .hv-pub { margin: 14px 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; }
+  .hv-pub-st { margin: 4px 0; }
+  .hv-pub-st.done b { color: var(--up); }
+  .hv-pub-st.failed { color: var(--down); }
   /* ═════════ PHONE, COMPACT (8-dic-2026) ═════════
      On a phone everything was too big: 30 px titles, 20 px of padding in every card, 46 px buttons, a 60 px top bar and
      a 64 px tab bar. Here it's all about 15-25% smaller, so more fits on one screen; taps stay at least 30 px tall. */
@@ -5060,15 +5077,90 @@ function hvResultLine(v) {
   for (const r of res) { const c = el("span", "hv-res-n" + (r.ratio >= 1.5 ? " hot" : r.ratio != null && r.ratio < 0.6 ? " cold" : "")); c.append(el("b", null, plat(r.channel.platform).label), el("span", null, compact(r.views ?? r.likes ?? 0)), r.ratio != null ? el("span", null, `×${r.ratio.toFixed(1)} normal`) : ""); line.append(c); }
   return line;
 }
+// Publish from here: YouTube, Instagram and Facebook through the Studio (only when you tap Publish), TikTok through your
+// phone's share sheet (TikTok doesn't let apps post for you without its review). The Studio follows each one until it's live.
+const PUB = { timer: null };
+const PUB_NETS = [["youtube", "YouTube Short"], ["instagram", "Instagram Reel"], ["facebook", "Facebook Reel"]];
+const PUB_WORD = { queued: "waiting its turn", working: "uploading", waiting: "processing there", done: "✓", failed: "✗" };
+function hvPubBox(v) {
+  const box = el("div", "hv-pub"), err = el("div", "err"); err.setAttribute("role", "alert");
+  box.append(el("h3", null, "Publish from here"), el("div", "note", "Loading…"));
+  const load = async () => {
+    const [cx, pub] = await Promise.all([loadConnect(true), api("/publish/" + v.id).then(r => r.publish).catch(() => null)]);
+    if (!box.isConnected && box.dataset.drawn) return;
+    fill(cx, pub);
+  };
+  const fill = (cx, pub) => {
+    box.dataset.drawn = "1";
+    clearTimeout(PUB.timer);
+    const can = { youtube: !!(cx?.google?.connected && cx.google.canUpload && !cx.google.broken), instagram: !!cx?.meta?.ig, facebook: !!cx?.meta?.page };
+    const nets = pub?.nets || {}, running = Object.values(nets).some(n => ["queued", "working", "waiting"].includes(n.status));
+    const kids = [el("h3", null, "Publish from here")];
+    // How each network is going
+    for (const [k, label] of PUB_NETS) {
+      const n = nets[k]; if (!n) continue;
+      const line = el("div", "hv-pub-st " + n.status);
+      line.append(el("b", null, label + ": "), ...(n.status === "done" ? ["✓ ", n.step] : n.status === "failed" ? ["✗ ", n.error || "didn't publish"] : [`${n.step || PUB_WORD[n.status]}${n.pct != null && n.status === "working" ? ` · ${n.pct} %` : ""}`]));
+      if (n.link) { const a = Object.assign(el("a", "link", " Open ↗"), { href: n.link, target: "_blank", rel: "noopener" }); line.append(a); }
+      kids.push(line);
+    }
+    HV.pubLinks = { ...(HV.pubLinks || {}), [v.id]: Object.values(nets).map(n => n.link).filter(Boolean) };
+    // Where to publish
+    const free = PUB_NETS.filter(([k]) => !nets[k] || nets[k].status === "failed");
+    if (free.length) {
+      const pick = el("div", "cx-nets"), boxes = {};
+      for (const [k, label] of free) {
+        const lab = el("label", "chip"), c = Object.assign(el("input"), { type: "checkbox", checked: can[k], disabled: !can[k] || running });
+        lab.append(c, " " + label + (can[k] ? "" : " (connect it in Comments)"));
+        boxes[k] = c; pick.append(lab);
+      }
+      const priv = el("select"); priv.setAttribute("aria-label", "Who can see it on YouTube");
+      for (const [val, t] of [["public", "YouTube: public"], ["unlisted", "YouTube: unlisted"], ["private", "YouTube: private"]]) { const o = el("option", null, t); o.value = val; priv.append(o); }
+      const go = el("button", "btn primary grow-0", "Publish now");
+      go.disabled = running || !free.some(([k]) => can[k]);
+      go.addEventListener("click", () => busy(go, err, async () => {
+        const chosen = free.map(([k]) => k).filter(k => boxes[k].checked);
+        if (!chosen.length) throw new Error("choose where to publish");
+        const names = chosen.map(k => plat(k).label).join(", ");
+        if (!confirm(`Publish “${v.text?.ytTitle || v.title || v.topic}” now on ${names}?${chosen.includes("youtube") ? ` (YouTube: ${priv.value})` : ""}\n\nIt goes live as soon as each network finishes processing it.`)) return;
+        const r = await api("/publish/" + v.id, "POST", { nets: chosen, privacy: priv.value });
+        fill(cx, r.publish);
+      }));
+      const row = el("div", "row"); row.append(go);
+      if (can.youtube && free.some(([k]) => k === "youtube")) row.append(priv);
+      kids.push(pick, row);
+      if (!can.youtube || !can.instagram || !can.facebook) kids.push(el("div", "note", "Connect YouTube, Facebook and Instagram once in Studio → Comments → Connections."));
+    }
+    // TikTok: your phone's share sheet (or download + copy the caption on a computer)
+    const tt = el("button", "btn grow-0", "Share to TikTok");
+    tt.addEventListener("click", () => busy(tt, err, async () => {
+      const caption = v.text?.tiktok || v.text?.meta || v.title || "";
+      await navigator.clipboard.writeText(caption).catch(() => {});
+      const bytes = await bytesOf(`/videos/${v.id}/final`), file = new File([bytes], (v.title || "video").replace(/[^\w\- ]+/g, "").slice(0, 50) + ".mp4", { type: "video/mp4" });
+      if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file], text: caption }); } catch (e) { if (e.name !== "AbortError") throw e; } }
+      else {
+        const a = el("a"); a.href = URL.createObjectURL(file); a.download = file.name; document.body.append(a); a.click(); a.remove();
+        window.open("https://www.tiktok.com/tiktokstudio/upload", "_blank", "noopener");
+      }
+      tt.textContent = "Caption copied ✓";
+    }));
+    kids.push(el("div", "note", "TikTok: on your phone, Share to TikTok opens TikTok with the video (the caption is copied: paste it there). On a computer it downloads the video and opens TikTok's upload page."), tt, err);
+    box.replaceChildren(...kids);
+    if (running) PUB.timer = setTimeout(() => { if (box.isConnected) load().catch(() => {}); }, 8000);
+  };
+  load().catch(e => { box.replaceChildren(el("h3", null, "Publish from here"), el("div", "err", e.message)); });
+  return box;
+}
 function hvPublish(v, p, err) {
   const done = v.stage === "done", th = v.thumbs || {}, d = v.dates || {};
   if (done) {
     p.append(el("h3", null, "Published"), el("div", "note", `Marked published ${ago(v.published?.t)}`), hvResultLine(v));
     for (const l of v.published?.links || []) { const a = Object.assign(el("a", "link"), { href: l, target: "_blank", rel: "noopener" }); a.textContent = l; p.append(a); }
-  } else p.append(el("h3", null, "Publish"), el("div", "note", "The app doesn't post for you: post it on each network, then tap “I published it”."));
+  } else p.append(el("h3", null, "Publish"), el("div", "note", "Publish it on YouTube, Instagram and Facebook from here (only when you tap Publish now), share it to TikTok, then tap “I published it”."));
   const list = el("ul", "hv-check");
   for (const [okk, t] of [[!!v.final?.parts, "Final video at 1440×2560"], [!!th.choice?.id, th.choice?.id ? `Thumbnail ${th.choice?.id}` : "Thumbnail chosen"], [!!v.textOk, "Texts approved"], [Object.values(d).some(Boolean), "Dates set"]]) list.append(el("li", okk ? "ok" : "", t));
   p.append(list);
+  if (v.final?.parts) p.append(hvPubBox(v));
   if (!done) {
     const seg = el("div", "seg hv-when"); seg.setAttribute("role", "group"); seg.setAttribute("aria-label", "When to post");
     for (const [k, t] of [["now", "Post now"], ["schedule", "Schedule"]]) { const b = el("button", null, t); b.setAttribute("aria-pressed", String((v.publish?.when || "now") === k)); b.addEventListener("click", () => hvAct(b, err, "", { publish: { when: k } }, "PUT")); seg.append(b); }
@@ -5092,7 +5184,7 @@ function hvPublish(v, p, err) {
   if (!done) {
     const links = Object.assign(el("textarea"), { rows: 2, placeholder: "Links to the posts (optional, one per line)" });
     p.append(hvField("Links", links));
-    HV.nextPath = "/published"; HV.nextBody = () => ({ links: links.value.split(/\s+/).filter(x => /^https?:\/\//.test(x)) });
+    HV.nextPath = "/published"; HV.nextBody = () => ({ links: [...new Set([...links.value.split(/\s+/).filter(x => /^https?:\/\//.test(x)), ...(HV.pubLinks?.[v.id] || v.pubLinks || [])])] });
   }
 }
 // «Just published»: the videos of the last 3 weeks and how each one is doing on every network
@@ -6258,6 +6350,128 @@ function tiktokCard() {
   card.append(acts, err);
   return card;
 }
+// ───────── Connections: YouTube (Google) and Facebook + Instagram (Facebook Login), like TikTok ─────────
+// You tap Connect, allow access on Google's or Facebook's own page, and the Studio keeps the access (never this page).
+const CX = { st: null, open: null };
+async function loadConnect(force) {
+  if (CX.st && !force) return CX.st;
+  try { CX.st = await api("/connect/status"); } catch { CX.st = CX.st || null; }
+  return CX.st;
+}
+const CX_SETUP = {
+  google: ["Make your Google app (one time, about 10 minutes):",
+    "1. Open console.cloud.google.com → create a project (any name).",
+    "2. APIs & Services → Library: turn on “YouTube Data API v3” and “YouTube Analytics API”.",
+    "3. OAuth consent screen: External, your app name and email. Then Audience → Publish app (if it stays in Testing, Google asks you to connect again every 7 days).",
+    "4. Credentials → Create credentials → OAuth client ID → Web application. Under “Authorized redirect URIs” paste the address below.",
+    "5. Copy the Client ID and Client secret into GitHub → your dashboard repo → Settings → Secrets and variables → Actions, as GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET.",
+    "6. Wait for the next update (about 20 minutes), then tap Connect YouTube."],
+  meta: ["Use your Meta app (one time, about 5 minutes):",
+    "1. Open developers.facebook.com/apps → your app (or create one: type Business).",
+    "2. Add the product “Facebook Login for Business” (or “Facebook Login”) → Settings → “Valid OAuth Redirect URIs”: paste the address below and save.",
+    "3. App settings → Basic: copy the App ID and App secret into GitHub → your dashboard repo → Settings → Secrets and variables → Actions, as META_APP_ID and META_APP_SECRET.",
+    "4. Your Instagram must be a Business or Creator account linked to your Facebook page.",
+    "5. Wait for the next update (about 20 minutes), then tap Connect Facebook. On Facebook's page choose your page and your Instagram, and allow everything it asks."]
+};
+function cxSetup(net, back) {
+  const d = el("details", "cx-setup"), s = el("summary", null, "How to set it up");
+  d.append(s, ...CX_SETUP[net].map(t => el("div", "note", t)));
+  const row = el("div", "row"), code = el("code", "cx-uri", back);
+  row.append(code, copyBtn(back, "Copy address"));
+  d.append(row);
+  return d;
+}
+function connectCard() {
+  const st = CX.st; if (!st) return null;
+  const card = el("div", "card form"), err = el("div", "err");
+  card.append(el("strong", null, "Connections"), el("div", "note", "Connect each network once. Then the dashboard reads its numbers and comments, replies when you tap Post (or by itself, if you turn on automatic replies) and publishes the videos of the Video Hub when you tap Publish."));
+  const redo = async () => { await loadConnect(true); await loadReplyStatus(true); drawInbox(); };
+  const go = (net, btn) => busy(btn, err, async () => {
+    const w = window.open("about:blank", "_blank");
+    try { const r = await api(`/connect/${net}/link`, "POST", {}); if (w) w.location = r.url; else location.href = r.url; }
+    catch (e) { if (w) w.close(); throw e; }
+  });
+  for (const [net, label, icon] of [["google", "YouTube", "youtube"], ["meta", "Facebook + Instagram", "facebook"]]) {
+    const s = st[net], row = el("div", "cx-row"), info = el("div", "cx-info"), acts = el("div", "p2-acts");
+    const dot = el("i", "cx-dot" + (s.connected && !s.broken ? " ok" : ""));
+    info.append(el("b", null, label));
+    if (s.connected && !s.broken) {
+      const bits = net === "google" ? [s.channel ? `“${s.channel.title}”` : "connected", s.canUpload ? "can publish" : "can't publish yet (connect again)", s.canReply ? "can reply" : ""]
+        : [s.page ? `page “${s.page.name}”` : "", s.ig ? `Instagram @${s.ig.username}` : "no Instagram linked to this page"];
+      info.append(el("span", "note", "✓ " + bits.filter(Boolean).join(" · ")));
+      if (net === "meta" && (s.pages || []).length > 1) {
+        const sel = el("select"); sel.setAttribute("aria-label", "Which Facebook page");
+        for (const p of s.pages) { const o = el("option", null, p.name + (p.ig ? ` (@${p.ig})` : "")); o.value = p.id; o.selected = p.id === s.page?.id; sel.append(o); }
+        sel.addEventListener("change", () => busy(sel, err, async () => { CX.st = await api("/connect/meta/page", "POST", { id: sel.value }); await loadReplyStatus(true); drawInbox(); }));
+        acts.append(sel);
+      }
+      const again = el("button", "btn grow-0", "Connect again"); again.addEventListener("click", () => go(net, again));
+      const off = el("button", "btn grow-0", "Disconnect");
+      off.addEventListener("click", () => busy(off, err, async () => { if (!confirm(`Disconnect ${label}? Numbers, replies and publishing through it stop until you connect again.`)) return; await api(`/connect/${net}/disconnect`, "POST", {}); await redo(); }));
+      acts.append(again, off);
+    } else {
+      info.append(el("span", "note", s.broken ? "The access stopped working: connect again." : s.ready ? "Not connected" : "Needs your " + (net === "google" ? "Google" : "Meta") + " app first (one time)"));
+      const b = el("button", "btn grow-0" + (s.ready ? " primary" : ""), net === "google" ? "Connect YouTube" : "Connect Facebook");
+      b.addEventListener("click", () => go(net, b));
+      const check = el("button", "btn grow-0", "I allowed it");
+      check.addEventListener("click", () => busy(check, err, async () => { await redo(); if (!CX.st?.[net]?.connected) err.textContent = "Not connected yet: finish on the other page, then tap this again."; }));
+      acts.append(b, check);
+    }
+    row.append(dot, info, acts);
+    card.append(row);
+    if (!s.ready || (!s.connected && CX.open === net)) card.append(cxSetup(net, s.back));
+  }
+  card.append(err);
+  return card;
+}
+
+// ───────── Automatic replies: Alfred answers praise and the questions it's sure about ─────────
+const AUTO = { st: null };
+async function loadAuto(force) {
+  if (AUTO.st && !force) return AUTO.st;
+  try { AUTO.st = await api("/replies/auto"); } catch { AUTO.st = AUTO.st || null; }
+  return AUTO.st;
+}
+function autoCard() {
+  const st = AUTO.st; if (!st) return null;
+  const card = el("div", "card form"), err = el("div", "err"), nets = [...new Set(D.channels.map(c => c.platform))];
+  const on = nets.filter(n => st.cfg.on[n] && st.can[n]);
+  const head = el("div", "p3-cmh");
+  head.append(el("strong", null, "Automatic replies"), el("span", "tag", on.length ? `on · ${st.used || 0} of ${st.cfg.cap} today` : "off"));
+  card.append(head, el("div", "note", "After every update (about every 20 minutes) Alfred answers by himself, in your voice: thanks for praise, and questions only when the post itself has the answer. Never criticism, insults, spam, or anything he'd have to guess; never comments older than 2 days. Everything else waits for you here."));
+  const save = async body => { const r = await api("/replies/auto", "PUT", body); AUTO.st = { ...AUTO.st, cfg: r.cfg }; drawInbox(); };
+  const row = el("div", "cx-nets");
+  for (const n of nets) {
+    const lab = el("label", "chip" + (st.cfg.on[n] && st.can[n] ? " on" : "")), box = Object.assign(el("input"), { type: "checkbox", checked: !!(st.cfg.on[n] && st.can[n]), disabled: !st.can[n] });
+    lab.append(box, " " + plat(n).label + (st.can[n] ? "" : " (connect first)"));
+    box.addEventListener("change", () => busy(box, err, () => save({ on: { [n]: box.checked } })));
+    row.append(lab);
+  }
+  card.append(row);
+  const opts = el("div", "row"), q = Object.assign(el("input"), { type: "checkbox", checked: st.cfg.questions !== false, id: "auto-q" }), ql = el("label", "note grow-0");
+  ql.htmlFor = "auto-q"; ql.append(q, " Also answer questions (only when he's sure)");
+  q.addEventListener("change", () => busy(q, err, () => save({ questions: q.checked })));
+  const cap = Object.assign(el("input"), { type: "number", min: 1, max: 60, value: st.cfg.cap, className: "cx-cap" }), cl = el("label", "note grow-0 cx-capl");
+  cl.append("At most ", cap, " a day");
+  cap.addEventListener("change", () => busy(cap, err, () => save({ cap: +cap.value })));
+  opts.append(ql, cl);
+  card.append(opts);
+  if (st.log?.length) {
+    const d = el("details"), list = el("div", "p3-list");
+    d.append(el("summary", null, `What he answered (${st.log.length})`));
+    for (const x of st.log.slice(0, 15)) {
+      const r = el("div", "p3-cm done"), top = el("div", "p3-cmh");
+      top.append(el("b", null, x.author || "Someone"), el("span", "note", `${plat(x.platform).label} · ${ago(x.t)} · ${x.auto === "question" ? "question" : "praise"}`));
+      r.append(top);
+      if (x.comment) r.append(el("p", "p3-cmt", x.comment));
+      r.append(el("div", "note", "↳ " + x.text));
+      list.append(r);
+    }
+    d.append(list); card.append(d);
+  }
+  card.append(err);
+  return card;
+}
 const PERM_HELP = {
   instagram_manage_comments: "Add the instagram_manage_comments permission to your Meta app, then connect Meta again (npm run connect:meta).",
   pages_read_user_content: "Add the pages_read_user_content permission to your Meta app, then connect Meta again (npm run connect:meta)."
@@ -6267,7 +6481,7 @@ async function drawInbox() {
   err.setAttribute("role", "alert");
   let doc = { done: [] };
   try { doc = (await loadDoc("inbox")) || doc; } catch (e) { err.textContent = e.message; }
-  await loadReplyStatus();
+  await Promise.all([loadReplyStatus(), loadConnect(), loadAuto()]);
   const done = new Set([...(doc.done || []), ...(c?.items || []).filter(x => x.answered).map(x => x.id)]);
   const card = el("div", "card form"), head = el("div", "p3-cmh");
   const all = (c?.items || []).filter(x => !x.mine), open = all.filter(x => !done.has(x.id));
@@ -6309,7 +6523,7 @@ async function drawInbox() {
   if (!rows.length) list.append(el("div", "note", c ? (all.length ? "Nothing left to answer here. 🎉" : "No comments on your latest posts yet.") : ""));
   if (rows.length > IN.limit) { const more = el("button", "btn grow-0", `Show ${Math.min(40, rows.length - IN.limit)} more`); more.addEventListener("click", () => { IN.limit += 40; drawInbox(); }); list.append(more); }
   card.append(list, err);
-  box.replaceChildren(...[tiktokCard(), questionsCard(), card].filter(Boolean));
+  box.replaceChildren(...[connectCard(), tiktokCard(), autoCard(), questionsCard(), card].filter(Boolean));
 }
 function commentRow(x, done, err) {
   const isDone = done.has(x.id), r = el("div", "p3-cm" + (isDone ? " done" : "")), top = el("div", "p3-cmh"), dot = el("i");

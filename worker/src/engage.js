@@ -26,6 +26,8 @@ const REPLY_CAP = 80, REPLY_MAX = 1000, DEEP_CAP = 12, DEEP_KEEP = 25;
 const NETS = ["youtube", "facebook", "instagram", "tiktok"];
 const GRAPH = "https://graph.facebook.com/v24.0";
 
+import { googleAccess, metaPage } from "./connect.js";
+
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 const clip = (s, n) => String(s ?? "").slice(0, n);
 const b64url = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -143,13 +145,15 @@ async function ttReply(S, commentId, videoId, text) {
 
 // ───────── Replying to comments ─────────
 async function ytAccess(S, env) {
-  if (!env.YT_CLIENT_ID || !env.YT_CLIENT_SECRET || !env.YT_REFRESH) throw new Error("YouTube can't reply yet: open connect-youtube.html and sign in again (it now asks for permission to reply)");
+  const here = await googleAccess(S, env);   // connected with the Connect YouTube button
+  if (here) return here;
+  if (!env.YT_CLIENT_ID || !env.YT_CLIENT_SECRET || !env.YT_REFRESH) throw new Error("YouTube can't reply yet: tap Connect YouTube (in Comments → Connections)");
   const c = await S.get("yt:access", null);
   if (c && c.exp > Date.now() && c.for === env.YT_REFRESH.slice(-12)) return c.token;
   const r = await fetch("https://oauth2.googleapis.com/token", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ client_id: env.YT_CLIENT_ID, client_secret: env.YT_CLIENT_SECRET, refresh_token: env.YT_REFRESH, grant_type: "refresh_token" }) });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok || !j.access_token) throw new Error(j.error === "invalid_grant" ? "YouTube's sign-in expired: open connect-youtube.html and sign in again" : "Google answered: " + clip(j.error || r.status, 80));
+  if (!r.ok || !j.access_token) throw new Error(j.error === "invalid_grant" ? "YouTube's sign-in expired: tap Connect YouTube again" : "Google answered: " + clip(j.error || r.status, 80));
   await S.put("yt:access", { token: j.access_token, exp: Date.now() + ((j.expires_in || 3600) - 300) * 1000, for: env.YT_REFRESH.slice(-12) });
   return j.access_token;
 }
@@ -160,21 +164,29 @@ async function metaPost(path, token, message, net) {
   if (!r.ok || j.error) {
     const code = Number(j.error?.code);
     // Missing permission: Meta's codes 10 and 200-299 (100 is "that comment doesn't exist")
-    if (code === 10 || (code >= 200 && code < 300)) throw new Error(net === "facebook" ? "Facebook needs one more permission to reply: pages_manage_engagement (add it to your Meta app, then npm run connect:meta)" : "Instagram needs one more permission to reply: instagram_manage_comments (add it to your Meta app, then npm run connect:meta)");
+    if (code === 10 || (code >= 200 && code < 300)) throw new Error(net === "facebook" ? "Facebook needs one more permission to reply: pages_manage_engagement (add it to your Meta app, then tap Connect Facebook again)" : "Instagram needs one more permission to reply: instagram_manage_comments (add it to your Meta app, then tap Connect Facebook again)");
     throw new Error("Meta answered: " + clip(j.error?.message || r.status, 160) + (code ? ` (code ${code})` : ""));
   }
   return j.id || null;
 }
-function canReply(env, tt) {
-  return { youtube: !!(env.YT_CLIENT_ID && env.YT_CLIENT_SECRET && env.YT_REFRESH), facebook: !!env.META_PAGE_TOKEN, instagram: !!(env.IG_TOKEN || env.META_PAGE_TOKEN), tiktok: !!tt };
+async function canReply(S, env) {
+  const g = await S.get("gg:token", null), p = await metaPage(S), tt = await S.get("tt:token", null);
+  const ggOk = !!(g?.refresh && !g.broken && String(g.scope).includes("youtube.force-ssl") && env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
+  return { youtube: ggOk || !!(env.YT_CLIENT_ID && env.YT_CLIENT_SECRET && env.YT_REFRESH), facebook: !!(p || env.META_PAGE_TOKEN), instagram: !!(p?.ig || env.IG_TOKEN || env.META_PAGE_TOKEN), tiktok: !!tt };
 }
 async function publishReply(S, env, body) {
+  try { return json({ ok: true, ...(await postReply(S, env, body)) }); }
+  catch (e) { return json({ error: String(e.message || e).slice(0, 260) }, e.status || 502); }
+}
+// Posts one reply; throws with .status (400 / 409 / 429 / 502). Auto-replies come through here too.
+async function postReply(S, env, body) {
+  const fail = (m, status) => { throw Object.assign(new Error(m), { status }); };
   const net = clip(body.platform, 20), id = clip(body.id, 140), text = clip(body.text, REPLY_MAX).trim();
   const raw = id.replace(/^(yt|fb|ig|tt):/, ""), postId = clip(body.postId, 80);
-  if (!NETS.includes(net) || !/^[\w.:-]{3,140}$/.test(id) || !/^[\w.-]+$/.test(raw)) return json({ error: "which comment?" }, 400);
-  if (!text) return json({ error: "write the reply first" }, 400);
+  if (!NETS.includes(net) || !/^[\w.:-]{3,140}$/.test(id) || !/^[\w.-]+$/.test(raw)) fail("which comment?", 400);
+  if (!text) fail("write the reply first", 400);
   const replies = await S.get("replies", []);
-  if (replies.some(x => x.id === id)) return json({ error: "this comment was already answered from here" }, 409);
+  if (replies.some(x => x.id === id)) fail("this comment was already answered from here", 409);
   await S.cap("publish", REPLY_CAP);
   let replyId = null;
   try {
@@ -183,26 +195,83 @@ async function publishReply(S, env, body) {
       const r = await fetch("https://www.googleapis.com/youtube/v3/comments?part=snippet", { method: "POST",
         headers: { authorization: "Bearer " + access, "content-type": "application/json" }, body: JSON.stringify({ snippet: { parentId: raw, textOriginal: text } }) });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(r.status === 403 && /scope|insufficient/i.test(JSON.stringify(j)) ? "YouTube needs permission to reply: open connect-youtube.html and sign in again" : "YouTube answered: " + clip(j.error?.message || r.status, 160));
+      if (!r.ok) throw new Error(r.status === 403 && /scope|insufficient/i.test(JSON.stringify(j)) ? "YouTube needs permission to reply: tap Connect YouTube again" : "YouTube answered: " + clip(j.error?.message || r.status, 160));
       replyId = j.id || null;
     } else if (net === "tiktok") {
       if (!/^\d{5,30}$/.test(postId)) throw new Error("which TikTok video is this comment on?");
       replyId = await ttReply(S, raw, postId, text);
-    } else if (net === "facebook") {
-      if (!env.META_PAGE_TOKEN) throw new Error("Facebook isn't connected to the Studio yet (it gets the page token on the next update)");
-      replyId = await metaPost(raw + "/comments", { value: env.META_PAGE_TOKEN }, text, net);
     } else {
-      const token = env.IG_TOKEN ? { value: env.IG_TOKEN, ig: true } : env.META_PAGE_TOKEN ? { value: env.META_PAGE_TOKEN } : null;
-      if (!token) throw new Error("Instagram isn't connected to the Studio yet (it gets the token on the next update)");
-      replyId = await metaPost(raw + "/replies", token, text, net);
+      const p = await metaPage(S);
+      if (net === "facebook") {
+        const token = p?.token || env.META_PAGE_TOKEN;
+        if (!token) throw new Error("Facebook isn't connected yet: tap Connect Facebook");
+        replyId = await metaPost(raw + "/comments", { value: token }, text, net);
+      } else {
+        const token = p?.ig ? { value: p.token } : env.IG_TOKEN ? { value: env.IG_TOKEN, ig: true } : env.META_PAGE_TOKEN ? { value: env.META_PAGE_TOKEN } : null;
+        if (!token) throw new Error("Instagram isn't connected yet: tap Connect Facebook (with your Instagram linked to the page)");
+        replyId = await metaPost(raw + "/replies", token, text, net);
+      }
     }
-  } catch (e) { return json({ error: String(e.message || e).slice(0, 260) }, 502); }
-  const row = { id, platform: net, text, t: Date.now(), replyId: replyId ? clip(replyId, 120) : null, author: clip(body.author, 60), post: clip(body.post, 120) };
-  await S.put("replies", [row, ...replies].slice(0, 400));
+  } catch (e) { fail(String(e.message || e).slice(0, 260), 502); }
+  const row = { id, platform: net, text, t: Date.now(), replyId: replyId ? clip(replyId, 120) : null, author: clip(body.author, 60), post: clip(body.post, 120), comment: clip(body.comment, 300), ...(body.auto ? { auto: body.auto } : {}) };
+  await S.put("replies", [row, ...(await S.get("replies", []))].slice(0, 400));
   // Answered on every device (the inbox's own list)
   const inbox = await S.get("doc:inbox", null) || { done: [] };
   if (!inbox.done.includes(id)) await S.put("doc:inbox", { ...inbox, done: [...inbox.done, id].slice(-3000) });
-  return json({ ok: true, reply: row, used: await S.get(`cap:publish:${new Date().toISOString().slice(0, 10)}`, 0), cap: REPLY_CAP });
+  return { reply: row, used: await S.get(`cap:publish:${new Date().toISOString().slice(0, 10)}`, 0), cap: REPLY_CAP };
+}
+
+// ───────── Automatic replies: praise and questions (Alfred writes, the Studio posts) ─────────
+// You turn it on per network. After every 20-minute update, GitHub sends the new comments here; Alfred sorts each one
+// (praise, question, criticism, spam, insult, other) and answers ONLY praise, and questions it is sure about from the
+// post itself. Never: criticism, insults, spam, anything it would have to guess, comments older than 2 days, your own,
+// or ones already answered. At most `cap` a day (default 20), and every one is listed in the inbox.
+const AUTO_DEFAULT = { on: { youtube: false, facebook: false, instagram: false, tiktok: false }, cap: 20, questions: true };
+const AUTO_MAX_RUN = 8, AUTO_AGE = 2 * 864e5;
+async function autoCfg(S) { const c = await S.get("auto:cfg", null); return { ...AUTO_DEFAULT, ...(c || {}), on: { ...AUTO_DEFAULT.on, ...(c?.on || {}) } }; }
+const hasLink = t => /https?:\/\/|www\.|\.com\b|@\w{3,}/i.test(t);
+async function autoRun(S, env, X, list) {
+  const cfg = await autoCfg(S), can = await canReply(S, env);
+  if (!NETS.some(n => cfg.on[n] && can[n])) return { replied: 0, off: true };
+  const day = new Date().toISOString().slice(0, 10), usedKey = `cap:auto:${day}`;
+  let used = await S.get(usedKey, 0);
+  const seen = new Set(await S.get("auto:seen", [])), answered = new Set((await S.get("replies", [])).map(r => r.id)), done = new Set((await S.get("doc:inbox", null))?.done || []);
+  const now = Date.now(), todo = (Array.isArray(list) ? list : []).slice(0, 300).map(c => ({ id: clip(c.id, 140), platform: clip(c.platform, 20), postId: clip(c.postId, 80), text: clip(c.text, 600).trim(),
+    author: clip(c.author, 60), post: clip(c.post, 200), t: +c.t || 0, mine: !!c.mine, answered: !!c.answered }))
+    .filter(c => cfg.on[c.platform] && can[c.platform] && !c.mine && !c.answered && c.text && now - c.t < AUTO_AGE && c.t <= now + 6e5 && !seen.has(c.id) && !answered.has(c.id) && !done.has(c.id))
+    .sort((a, b) => a.t - b.t).slice(0, AUTO_MAX_RUN);
+  const out = { replied: 0, skipped: 0, posted: [] };
+  const lessons = await S.lessonsText().catch(() => "");
+  for (const c of todo) {
+    if (used >= cfg.cap) { out.capped = true; break; }
+    let r;
+    try {
+      const a = await X.ask(env, [
+        { role: "system", content: X.SYSTEM + lessons },
+        { role: "user", content: `A viewer commented on my ${c.platform} post "${c.post}".
+${c.author || "Someone"} wrote: """${c.text}"""
+Decide if I can answer it AUTOMATICALLY, without checking with me. Sort it first:
+- praise: they liked it, thanked me, or are cheering (emojis count)
+- question: they ask something
+- criticism, spam, insult, other: anything else (a correction, a complaint, self-promotion, a link, politics, a request, a joke I might misread)
+For a question, "sure" is true ONLY if the post's title or what you know about the channel clearly answers it; if you'd have to guess a fact, a number, a date, a plan or a promise, "sure" is false.
+If it's praise, or a question you're sure about, write my reply: 1 short sentence (2 at most), warm and natural, in the language of the comment, in the channel's voice. No links, no hashtags, no promises about future videos, no "follow me", no invented facts. Don't start with their name.
+Answer ONLY with JSON: {"kind":"praise|question|criticism|spam|insult|other","sure":true|false,"reply":"..."}` }
+      ], { temperature: 0.4, maxTokens: 300 });
+      r = X.parseJSON(a.text) || {};
+    } catch (e) { out.error = clip(e.message, 160); break; }   // the AI is busy: these comments wait for the next update
+    seen.add(c.id);
+    const kind = String(r.kind || "other").toLowerCase(), reply = clip(r.reply, 400).trim().replace(/^["“]|["”]$/g, "");
+    const ok = (kind === "praise" || (kind === "question" && cfg.questions && r.sure === true)) && reply.length >= 2 && !hasLink(reply);
+    if (!ok) { out.skipped++; continue; }
+    try {
+      const res = await postReply(S, env, { id: c.id, platform: c.platform, postId: c.postId, text: reply, author: c.author, post: c.post, comment: c.text, auto: kind });
+      used++; await S.put(usedKey, used); out.replied++; out.posted.push(res.reply);
+    } catch (e) { if (e.status === 429) { out.capped = true; break; } out.failed = clip(e.message, 160); }
+  }
+  await S.put("auto:seen", [...seen].slice(-3000));
+  if (out.replied) await S.pushAll({ title: `🤖 Alfred replied to ${out.replied} comment${out.replied > 1 ? "s" : ""}`, body: out.posted.slice(0, 2).map(x => `${x.author}: “${clip(x.text, 60)}”`).join(" · "), url: "./#studio", tag: "auto-replies" }).catch(() => 0);
+  return { ...out, used, cap: cfg.cap };
 }
 
 // ───────── Questions in depth (Claude) ─────────
@@ -248,10 +317,21 @@ export async function deepDone(S, t, raw) {
 export async function engageRoutes(S, req, p, m, body, X) {
   const env = S.env || {};
   if (p === "/replies/status" && m === "GET") {
-    const tt = await S.get("tt:token", null);
-    return json({ can: canReply(env, tt), used: await S.get(`cap:publish:${new Date().toISOString().slice(0, 10)}`, 0), cap: REPLY_CAP, replies: (await S.get("replies", [])).slice(0, 60) });
+    return json({ can: await canReply(S, env), used: await S.get(`cap:publish:${new Date().toISOString().slice(0, 10)}`, 0), cap: REPLY_CAP, replies: (await S.get("replies", [])).slice(0, 60) });
   }
   if (p === "/replies/publish" && m === "POST") return publishReply(S, env, body);
+  if (p === "/replies/auto" && m === "GET") {
+    const cfg = await autoCfg(S);
+    return json({ cfg, can: await canReply(S, env), used: await S.get(`cap:auto:${new Date().toISOString().slice(0, 10)}`, 0), log: (await S.get("replies", [])).filter(r => r.auto).slice(0, 30) });
+  }
+  if (p === "/replies/auto" && m === "PUT") {
+    const cfg = await autoCfg(S), on = { ...cfg.on };
+    if (body.on && typeof body.on === "object") for (const n of NETS) if (n in body.on) on[n] = !!body.on[n];
+    const next = { on, cap: body.cap != null ? Math.max(1, Math.min(60, Math.round(+body.cap) || 20)) : cfg.cap, questions: body.questions != null ? !!body.questions : cfg.questions };
+    await S.put("auto:cfg", next);
+    return json({ cfg: next });
+  }
+  if (p === "/replies/auto/run" && m === "POST") return json(await autoRun(S, env, X, body.comments));
 
   if (p === "/tiktok/status" && m === "GET") {
     const t = await S.get("tt:token", null);
