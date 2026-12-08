@@ -18,6 +18,7 @@ tag = "v1"
 new_sqlite_classes = ["Store"]
 
 [vars]
+DASHBOARD_SETTINGS_URL = "https://fittkenner.github.io/dashboard/docs/#settings"
 ALLOWED_ORIGIN = "https://fittkenner.github.io"
 # Tried in order; the first one that answers wins (some large models need the paid plan)
 # Voice and pictures for AI videos (made by the cloud runner, .github/workflows/render.yml)

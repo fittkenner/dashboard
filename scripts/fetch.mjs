@@ -3,7 +3,7 @@
 // with DASHBOARD_PASSWORD, so nothing readable is ever committed to the repository.
 //
 // Sources (secrets come from environment variables / GitHub Actions secrets)
-//   youtube    YOUTUBE_API_KEY                         channel: "youtubeHandle" or "youtubeChannelId"
+//   youtube    Dashboard OAuth, or YOUTUBE_API_KEY for a configured public channel
 //   tiktok     TIKTOK_CLIENT_KEY, TIKTOK_CLIENT_SECRET + TIKTOK_REFRESH_TOKEN or TIKTOK_AUTH_CODE   (see README)
 //   facebook   META_PAGE_TOKEN, or META_APP_ID + META_APP_SECRET + META_USER_TOKEN                (see README)
 //   instagram  same token as facebook; IDs are found automatically
@@ -11,10 +11,10 @@
 import { writeFileSync } from "node:fs";
 import { collectTrending } from "./trending.mjs";
 import { collectComments, collectIgRivals, computeAlerts, sendAlerts, collectQuestions, morningBrief, collectAudience } from "./extras.mjs";
-import { loadConfig, requirePassword, readPublishedState, LockedError, compactHistory, compactPostHistory, readVault, writeVault, archivePosts, reelPlays, fbReelPosts, studioToken, readStudio, STATE_FILE } from "./lib.mjs";
+import { loadConfig, requirePassword, readPublishedState, LockedError, compactHistory, compactPostHistory, readVault, collectorToken, writeVault, archivePosts, reelPlays, fbReelPosts, studioToken, readStudio, STATE_FILE } from "./lib.mjs";
 
 const GRAPH = `https://graph.facebook.com/${process.env.GRAPH_API_VERSION || "v24.0"}`;
-const YT = "https://www.googleapis.com/youtube/v3";
+import { youtubeData } from "../worker/src/youtube.js";
 const TT = "https://open.tiktokapis.com/v2";
 const now = Date.now();
 const firstLine = (s, n = 90) => { const t = (s || "").split("\n")[0].trim(); return t.length > n ? t.slice(0, n - 1) + "…" : t; };
@@ -27,17 +27,19 @@ async function getJSON(url, init) {
   return body;
 }
 
-// ───────── YouTube (public numbers, API key) ─────────
-async function youtube(ch) {
-  const key = process.env.YOUTUBE_API_KEY;
-  if (!key) throw new Error("not connected yet: add the YOUTUBE_API_KEY secret");
-  if (!ch.youtubeChannelId && !ch.youtubeHandle) throw new Error("add your channel handle (youtubeHandle) to config.json");
-  const who = ch.youtubeChannelId ? `id=${encodeURIComponent(ch.youtubeChannelId)}` : `forHandle=${encodeURIComponent(ch.youtubeHandle)}`;
-  const c = (await getJSON(`${YT}/channels?part=snippet,statistics,contentDetails&${who}&key=${key}`)).items?.[0];
-  if (!c) throw new Error("channel not found: check youtubeHandle in config.json");
-  const list = await getJSON(`${YT}/playlistItems?part=contentDetails&maxResults=50&playlistId=${c.contentDetails.relatedPlaylists.uploads}&key=${key}`);
+// Use the authorized channel for the primary slot. Explicit IDs and additional tracked channels keep their targets.
+async function youtube(ch, vault, config) {
+  const auth = { access: STUDIO_YT, key: process.env.YOUTUBE_API_KEY };
+  const primary = config.channels.find(c => c.platform === "youtube");
+  const who = ch.youtubeChannelId ? "id=" + encodeURIComponent(ch.youtubeChannelId)
+    : STUDIO_YT && ch.id === primary?.id ? "mine=true"
+    : ch.youtubeHandle ? "forHandle=" + encodeURIComponent(ch.youtubeHandle) : null;
+  if (!who) throw new Error("Connect YouTube in Settings or set the handle of the channel to track.");
+  const c = (await youtubeData("channels?part=snippet,statistics,contentDetails&" + who, auth)).items?.[0];
+  if (!c) throw new Error("YouTube could not find this channel.");
+  const list = await youtubeData("playlistItems?part=contentDetails&maxResults=50&playlistId=" + encodeURIComponent(c.contentDetails.relatedPlaylists.uploads), auth);
   const ids = list.items.map(i => i.contentDetails.videoId).join(",");
-  const vids = ids ? (await getJSON(`${YT}/videos?part=snippet,statistics,contentDetails&id=${ids}&key=${key}`)).items : [];
+  const vids = ids ? (await youtubeData("videos?part=snippet,statistics,contentDetails&id=" + ids, auth)).items : [];
   return {
     url: `https://www.youtube.com/channel/${c.id}`,
     snapshot: { t: now, followers: +c.statistics.subscriberCount || 0, views: +c.statistics.viewCount || 0, posts: +c.statistics.videoCount || 0 },
@@ -57,7 +59,7 @@ function isoSecs(d) { const m = /PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/.exec(d || 
 // ───────── YouTube Analytics (OAuth, read-only) ─────────
 // Exact numbers the public API doesn't have: subscribers gained per video, watch time, retention, traffic sources,
 // countries, age/gender, devices. Needs GOOGLE_CLIENT_ID + GOOGLE_CLIENT_SECRET, then one sign-in:
-// open connect-youtube.html, allow, and save the address you land on as the YOUTUBE_AUTH_CODE secret.
+// connect in dashboard Settings. Existing installations can also use YOUTUBE_AUTH_CODE.
 const YTA = "https://youtubeanalytics.googleapis.com/v2/reports";
 async function ytAnalytics(vault, config, prev, posts) {
   const { GOOGLE_CLIENT_ID: id, GOOGLE_CLIENT_SECRET: secret, YOUTUBE_AUTH_CODE: codeIn } = process.env;
@@ -65,7 +67,7 @@ async function ytAnalytics(vault, config, prev, posts) {
   let code = (codeIn || "").trim();
   if (/^https?:/.test(code)) code = new URL(code).searchParams.get("code") || "";
   const tokenReq = body => getJSON("https://oauth2.googleapis.com/token", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ client_id: id, client_secret: secret, ...body }) });
-  if (code && id && secret && vault.yt?.code !== code) {
+  if (!STUDIO_YT && code && id && secret && vault.yt?.code !== code) {
     const t = await tokenReq({ code, grant_type: "authorization_code", redirect_uri: new URL("yt-callback.html", config.siteUrl).href });
     if (!t.refresh_token) throw new Error("Google didn't accept the sign-in code (it may have expired): sign in again and update YOUTUBE_AUTH_CODE");
     vault.yt = { code, refresh: t.refresh_token, scope: String(t.scope || "") };   // the scope says whether the Studio may reply to comments
@@ -75,7 +77,7 @@ async function ytAnalytics(vault, config, prev, posts) {
   if (prev?.connected && prev.fetchedAt && now - prev.fetchedAt < 6 * 36e5 - 6e5) return prev;
   // Connected with the Connect YouTube button: the Studio hands over an access that lasts an hour
   const t = STUDIO_YT ? { access_token: STUDIO_YT } : await tokenReq({ refresh_token: vault.yt.refresh, grant_type: "refresh_token" });
-  if (!t.access_token) throw new Error("the YouTube Analytics sign-in stopped working: sign in again (connect-youtube.html)");
+  if (!t.access_token) throw new Error("the YouTube Analytics sign-in stopped working: connect again in Settings → Connections");
   const day = d => new Date(d).toISOString().slice(0, 10), start = day(now - 90 * 864e5), end = day(now);
   const yearStart = day(now - 365 * 864e5);
   const report = async q => {
@@ -105,8 +107,8 @@ async function ytAnalytics(vault, config, prev, posts) {
   // Titles for the videos the report names
   const titles = new Map(posts.map(p => [p.id, p.title]));
   const missing = [...new Set([...(out.videos || []), ...out.year.videos].map(v => v.video))].filter(v => !titles.has(v)).slice(0, 50);
-  if (missing.length && process.env.YOUTUBE_API_KEY) {
-    try { for (const it of (await getJSON(`${YT}/videos?part=snippet&id=${missing.join(",")}&key=${process.env.YOUTUBE_API_KEY}`)).items || []) titles.set(it.id, it.snippet.title); } catch {}
+  if (missing.length) {
+    try { for (const it of (await youtubeData("videos?part=snippet&id=" + missing.join(","), { access: t.access_token })).items || []) titles.set(it.id, it.snippet.title); } catch {}
   }
   for (const v of [...(out.videos || []), ...out.year.videos]) v.title = titles.get(v.video) || v.video;
   // Retention curve of the 8 newest videos (60 days): share of viewers still watching at each point of the video
@@ -182,15 +184,15 @@ async function connectMeta(vault, config) {
 }
 let metaError = null, VAULT = {};
 // Connected with the Connect buttons in the dashboard: the Studio keeps those logins and they win (they're the newest)
-let STUDIO_META = null, STUDIO_YT = null;
+let STUDIO_META = null, STUDIO_YT = null, STUDIO_IG = null, studioIgError = null;
 const META = () => STUDIO_META || VAULT.meta;
 const metaToken = () => STUDIO_META?.pageToken || process.env.META_PAGE_TOKEN || VAULT.meta?.pageToken;
-const needMeta = () => { if (metaError) throw new Error(metaError); throw new Error("not connected yet: tap Connect Facebook in the dashboard (Comments → Connections)"); };
+const needMeta = () => { if (metaError) throw new Error(metaError); throw new Error("not connected yet: tap Connect Facebook in the dashboard (Settings → Connections)"); };
 
 async function facebook(ch) {
   const token = metaToken();
   if (!token) needMeta();
-  const pageId = ch.facebookPageId || META()?.pageId;
+  const pageId = STUDIO_META?.pageId || ch.facebookPageId || META()?.pageId;
   if (!pageId) throw new Error("add facebookPageId to this channel in config.json");
   const p = await getJSON(`${GRAPH}/${pageId}?fields=followers_count,fan_count,link&access_token=${token}`);
   // The page's Reels with plays, likes and comments; without permission for them the followers still count
@@ -220,20 +222,28 @@ async function instagramDirect(seed) {
       if (r.access_token) VAULT.ig = { ...VAULT.ig, token: r.access_token, refreshed: now, expires: now + (r.expires_in || 5184000) * 1000 };
     } catch (e) { if (!VAULT.ig.refreshed) VAULT.ig.refreshed = now - 6 * 864e5; }   // brand-new tokens can't be refreshed for 24 h: try again tomorrow
   }
-  const t = encodeURIComponent(VAULT.ig.token);
+  return instagramProfile(VAULT.ig.token);
+}
+async function instagramProfile(access) {
+  const IG = "https://graph.instagram.com", t = encodeURIComponent(access);
   const u = await getJSON(`${IG}/me?fields=user_id,username,followers_count,media_count&access_token=${t}`);
   const media = await getJSON(`${IG}/me/media?fields=id,caption,media_type,media_url,thumbnail_url,permalink,timestamp,like_count,comments_count&limit=20&access_token=${t}`);
   return { u, media };
 }
 
 async function instagram(ch) {
+  if (studioIgError) throw new Error(studioIgError);
+  if (STUDIO_IG) {
+    const { u, media } = await instagramProfile(STUDIO_IG.access);
+    return igResult(u, media, await igViews("https://graph.instagram.com", STUDIO_IG.access, media));
+  }
   if (process.env.IG_ACCESS_TOKEN && !META()?.igId) {
     const { u, media } = await instagramDirect(process.env.IG_ACCESS_TOKEN.trim());
     return igResult(u, media, await igViews("https://graph.instagram.com", VAULT.ig.token, media));
   }
   const token = metaToken();
-  if (!token) { if (!process.env.IG_ACCESS_TOKEN) throw new Error("not connected yet: add the IG_ACCESS_TOKEN secret"); needMeta(); }
-  const igId = ch.instagramUserId || META()?.igId;
+  if (!token) { if (!process.env.IG_ACCESS_TOKEN) throw new Error("Connect Instagram in Settings → Connections."); needMeta(); }
+  const igId = STUDIO_META?.igId || ch.instagramUserId || META()?.igId;
   if (!igId) throw new Error("no Instagram Business/Creator account is linked to your Facebook page");
   const u = await getJSON(`${GRAPH}/${igId}?fields=username,followers_count,media_count&access_token=${token}`);
   const media = await getJSON(`${GRAPH}/${igId}/media?fields=id,caption,media_type,media_url,thumbnail_url,permalink,timestamp,like_count,comments_count&limit=20&access_token=${token}`);
@@ -351,9 +361,10 @@ if (studio?.url) {
 // The logins made with the Connect buttons (YouTube, Facebook + Instagram), kept by the Studio
 if (studio?.url) {
   try {
-    const r = await fetch(studio.url.replace(/\/$/, "") + "/connect/creds", { headers: { authorization: "Bearer " + studioToken(password) }, signal: AbortSignal.timeout(20000) });
+    const r = await fetch(studio.url.replace(/\/$/, "") + "/connect/creds", { headers: { authorization: "Bearer " + collectorToken(password) }, signal: AbortSignal.timeout(20000) });
     if (r.ok) {
       const j = await r.json();
+      STUDIO_IG = j.instagram || null; studioIgError = j.instagramError || null;
       if (j.meta?.pageToken) { STUDIO_META = j.meta; console.log(`✓ Facebook connected in the Studio: page "${j.meta.pageName}"${j.meta.igUser ? ", Instagram @" + j.meta.igUser : ""}`); }
       if (j.youtube?.access) { STUDIO_YT = j.youtube.access; console.log("✓ YouTube connected in the Studio"); }
       if (j.youtubeError) console.warn((process.env.GITHUB_ACTIONS ? "::warning::" : "") + "YouTube: " + j.youtubeError);
@@ -404,10 +415,10 @@ try {
   const ytCh = config.channels.find(c => c.platform === "youtube");
   state.ytAnalytics = await ytAnalytics(vault, config, prev?.ytAnalytics, ytCh ? state.videos[ytCh.id] || [] : []);
 } catch (e) { console.warn((process.env.GITHUB_ACTIONS ? "::warning::" : "") + "YouTube Analytics: " + e.message); state.ytAnalytics = prev?.ytAnalytics || { connected: false, error: e.message }; }
-// Trending (needs only the YouTube key)
-if (process.env.YOUTUBE_API_KEY) {
+// Trending uses the same sign-in as channel statistics.
+if (STUDIO_YT || process.env.YOUTUBE_API_KEY) {
   try {
-    const { trending, warnings } = await collectTrending({ key: process.env.YOUTUBE_API_KEY, settings, prev: prev?.trending, now });
+    const { trending, warnings } = await collectTrending({ access: STUDIO_YT, key: process.env.YOUTUBE_API_KEY, settings, prev: prev?.trending, now });
     state.trending = trending;
     for (const w of warnings) { console.warn((process.env.GITHUB_ACTIONS ? "::warning::" : "") + "Trending: " + w); state.errors.push({ channel: "trending", message: w, t: now }); }
   } catch (e) { console.warn("Trending failed: " + e.message); state.trending = prev?.trending || null; }
@@ -416,8 +427,8 @@ state.settings = { region: settings.region || "US", keywords: settings.keywords 
 
 // Comments inbox, Instagram rivals and phone alerts (scripts/extras.mjs); none of them can stop the update
 const warnX = (what, e) => console.warn((process.env.GITHUB_ACTIONS ? "::warning::" : "") + what + ": " + e.message);
-const igToken = () => META()?.igId && metaToken() ? { base: GRAPH, token: metaToken() } : VAULT.ig?.token ? { base: "https://graph.instagram.com", token: VAULT.ig.token } : null;
-try { state.comments = await collectComments({ config, state, prev, ytKey: process.env.YOUTUBE_API_KEY, graph: GRAPH, metaToken, igToken, fbPageId: META()?.pageId, ttCall: await ttOfficial() ? ttCall : null, now }); }
+const igToken = () => studioIgError ? null : STUDIO_IG ? { base: "https://graph.instagram.com", token: STUDIO_IG.access } : META()?.igId && metaToken() ? { base: GRAPH, token: metaToken() } : VAULT.ig?.token ? { base: "https://graph.instagram.com", token: VAULT.ig.token } : null;
+try { state.comments = await collectComments({ config, state, prev, ytAccess: STUDIO_YT, ytKey: process.env.YOUTUBE_API_KEY, graph: GRAPH, metaToken, igToken, fbPageId: META()?.pageId, ttCall: await ttOfficial() ? ttCall : null, now }); }
 catch (e) { warnX("Comments", e); state.comments = prev?.comments || null; }
 try { state.igRivals = await collectIgRivals({ names: settings.igCompetitors || [], prev: prev?.igRivals, graph: GRAPH, metaToken, igId: META()?.igId, now }); }
 catch (e) { warnX("Instagram rivals", e); state.igRivals = prev?.igRivals || null; }

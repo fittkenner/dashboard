@@ -2586,8 +2586,9 @@
     <h2 class="view-title">Settings</h2>
     <p class="view-sub">Your channels, your niche, the rivals you watch and your AI.</p>
     <div class="card studio-off needs-studio" hidden></div>
+    <div id="settings-connections" class="has-studio" aria-live="polite"></div>
     <div class="card form has-studio">
-      <label class="field">Your YouTube channel<input type="text" id="se-handle" placeholder="@yourhandle"><span class="note">Used for your stats (needs the YOUTUBE_API_KEY secret).</span></label>
+      <label class="field">Your YouTube channel<input type="text" id="se-handle" placeholder="@yourhandle"><span class="note">Optional when you sign in with Google.</span></label>
       <label class="field">Country for YouTube Trending<input type="text" id="se-region" placeholder="US" maxlength="2"><span class="note">Two letters: US, MX, ES, AR, CO…</span></label>
       <label class="field">Your niche: up to 3 searches<input type="text" id="se-keywords" placeholder="desk setup, diy furniture, woodworking"><span class="note">Comma separated. Each search runs every 3 hours.</span></label>
       <label class="field">Spanish inspiration: up to 3 searches<input type="text" id="se-es" placeholder="datos curiosos, qué pasaría si, cómo funciona"><span class="note">Spanish Shorts doing well for these searches show up in Trending → 🇪🇸 Spanish inspo, so you can make an original English version. Every 6 hours.</span></label>
@@ -5062,7 +5063,7 @@ function hvPubBox(v) {
   const fill = (cx, pub) => {
     box.dataset.drawn = "1";
     clearTimeout(PUB.timer);
-    const can = { youtube: !!(cx?.google?.connected && cx.google.canUpload && !cx.google.broken), instagram: !!cx?.meta?.ig, facebook: !!cx?.meta?.page };
+    const can = { youtube: !!(cx?.google?.connected && cx.google.canUpload && !cx.google.broken), instagram: cx?.instagram?.connected ? cx.instagram.canPublish && !cx.instagram.broken : !!cx?.meta?.ig, facebook: !!cx?.meta?.page };
     const nets = pub?.nets || {}, running = Object.values(nets).some(n => ["queued", "working", "waiting"].includes(n.status));
     const kids = [el("h3", null, "Publish from here")];
     // How each network is going
@@ -5098,7 +5099,7 @@ function hvPubBox(v) {
       const row = el("div", "row"); row.append(go);
       if (can.youtube && free.some(([k]) => k === "youtube")) row.append(priv);
       kids.push(pick, row);
-      if (!can.youtube || !can.instagram || !can.facebook) kids.push(el("div", "note", "Connect YouTube, Facebook and Instagram once in Studio → Comments → Connections."));
+      if (!can.youtube || !can.instagram || !can.facebook) kids.push(el("div", "note", "Connect your accounts in Settings → Connections."));
     }
     // TikTok: your phone's share sheet (or download + copy the caption on a computer)
     const tt = el("button", "btn grow-0", "Share to TikTok");
@@ -6257,7 +6258,7 @@ function drawTrending() {
   drawPicks(t);
   if (TR.source === "ig") return drawIgRivals();
   $("tr-note").textContent = t ? `Measured every hour · updated ${ago(t.updated)}` : "";
-  if (!t) { setup.hidden = false; setup.replaceChildren(el("strong", null, "Trending needs your YouTube key."), el("p", "note", "Save the YOUTUBE_API_KEY secret in GitHub; it is the same key your YouTube stats use.")); return; }
+  if (!t) { setup.hidden = false; setup.replaceChildren(el("strong", null, "YouTube trends"), el("p", "note", "Connect YouTube to load trends on the next update."), connectionsLink()); return; }
   const rows = trSort((TR.source === "niche" ? t.niche : TR.source === "spanish" ? (t.spanish || []) : t.popular).filter(v => TR.format === "all" || (TR.format === "short") === v.short));
   setup.hidden = !((TR.source === "niche" && !t.niche.length) || (TR.source === "spanish" && !(t.spanish || []).length));
   if (TR.source === "spanish" && !setup.hidden) { setup.replaceChildren(el("strong", null, "Spanish inspiration arrives with the next update."), el("p", "note", "It searches Spanish Shorts from the last 14 days (\u201cdatos curiosos\u201d, \u201cqué pasaría si\u201d, \u201ccómo funciona\u201d by default; change them in Settings) every 6 hours.")); }
@@ -6321,77 +6322,86 @@ function tiktokCard() {
 }
 // ───────── Connections: YouTube (Google) and Facebook + Instagram (Facebook Login), like TikTok ─────────
 // You tap Connect, allow access on Google's or Facebook's own page, and the Studio keeps the access (never this page).
-const CX = { st: null, open: null };
+const CX = { st: null };
+function connectionsLink() { return Object.assign(el("a", "btn primary", "Manage connections"), { href: "#settings" }); }
 async function loadConnect(force) {
   if (CX.st && !force) return CX.st;
-  try { CX.st = await api("/connect/status"); } catch { CX.st = CX.st || null; }
+  try { CX.st = await api("/connect/status"); } catch { CX.st = null; }
   return CX.st;
 }
 const CX_SETUP = {
-  google: ["Make your Google app (one time, about 10 minutes):",
-    "1. Open console.cloud.google.com → create a project (any name).",
-    "2. APIs & Services → Library: turn on “YouTube Data API v3” and “YouTube Analytics API”.",
-    "3. OAuth consent screen: External, your app name and email. Then Audience → Publish app (if it stays in Testing, Google asks you to connect again every 7 days).",
-    "4. Credentials → Create credentials → OAuth client ID → Web application. Under “Authorized redirect URIs” paste the address below.",
-    "5. Copy the Client ID and Client secret into GitHub → your dashboard repo → Settings → Secrets and variables → Actions, as GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET.",
-    "6. Wait for the next update (about 20 minutes), then tap Connect YouTube."],
-  meta: ["Use your Meta app (one time, about 5 minutes):",
-    "1. Open developers.facebook.com/apps → your app (or create one: type Business).",
-    "2. Add the product “Facebook Login for Business” (or “Facebook Login”) → Settings → “Valid OAuth Redirect URIs”: paste the address below and save.",
-    "3. App settings → Basic: copy the App ID and App secret into GitHub → your dashboard repo → Settings → Secrets and variables → Actions, as META_APP_ID and META_APP_SECRET.",
-    "4. Your Instagram must be a Business or Creator account linked to your Facebook page.",
-    "5. Wait for the next update (about 20 minutes), then tap Connect Facebook. On Facebook's page choose your page and your Instagram, and allow everything it asks."]
+  google: ["Google Cloud", "https://console.cloud.google.com/auth/clients", "Enable YouTube Data API v3 and YouTube Analytics API. Create a Web application OAuth client and register this redirect URI.", "GOOGLE_CLIENT_ID · GOOGLE_CLIENT_SECRET"],
+  meta: ["Meta for Developers", "https://developers.facebook.com/apps/", "Set up Facebook Login and register this redirect URI. For Facebook Login for Business, save the configuration ID as META_LOGIN_CONFIG_ID on the Worker.", "META_APP_ID · META_APP_SECRET"],
+  instagram: ["Meta for Developers", "https://developers.facebook.com/apps/", "Open Instagram → API setup with Instagram login. Configure business login, add your professional account and register this redirect URI.", "INSTAGRAM_APP_ID · INSTAGRAM_APP_SECRET"]
 };
 function cxSetup(net, back) {
-  const d = el("details", "cx-setup"), s = el("summary", null, "How to set it up");
-  d.append(s, ...CX_SETUP[net].map(t => el("div", "note", t)));
-  const row = el("div", "row"), code = el("code", "cx-uri", back);
-  row.append(code, copyBtn(back, "Copy address"));
-  d.append(row);
+  const [label, href, instruction, names] = CX_SETUP[net];
+  const d = el("details", "cx-setup");
+  d.append(el("summary", null, "Set up this provider"), Object.assign(el("a", "btn", label), { href, target: "_blank", rel: "noopener noreferrer" }),
+    el("p", "note", instruction));
+  const row = el("div", "row");
+  row.append(el("code", "cx-uri", back), copyBtn(back, "Copy address"));
+  d.append(row, el("p", "note", "Save the app ID and secret in the Studio Worker under Settings → Variables and Secrets."), el("code", "cx-uri", names));
   return d;
 }
-function connectCard() {
-  const st = CX.st; if (!st) return null;
-  const card = el("div", "card form"), err = el("div", "err");
-  card.append(el("strong", null, "Connections"), el("div", "note", "Connect each network once. Then the dashboard reads its numbers and comments, replies when you tap Post (or by itself, if you turn on automatic replies) and publishes the videos of the Video Hub when you tap Publish."));
-  const redo = async () => { await loadConnect(true); await loadReplyStatus(true); drawInbox(); };
-  const go = (net, btn) => busy(btn, err, async () => {
-    const w = window.open("about:blank", "_blank");
-    try { const r = await api(`/connect/${net}/link`, "POST", {}); if (w) w.location = r.url; else location.href = r.url; }
-    catch (e) { if (w) w.close(); throw e; }
-  });
-  for (const [net, label, icon] of [["google", "YouTube", "youtube"], ["meta", "Facebook + Instagram", "facebook"]]) {
-    const s = st[net], row = el("div", "cx-row"), info = el("div", "cx-info"), acts = el("div", "p2-acts");
-    const dot = el("i", "cx-dot" + (s.connected && !s.broken ? " ok" : ""));
-    info.append(el("b", null, label));
-    if (s.connected && !s.broken) {
-      const bits = net === "google" ? [s.channel ? `“${s.channel.title}”` : "connected", s.canUpload ? "can publish" : "can't publish yet (connect again)", s.canReply ? "can reply" : ""]
-        : [s.page ? `page “${s.page.name}”` : "", s.ig ? `Instagram @${s.ig.username}` : "no Instagram linked to this page"];
-      info.append(el("span", "note", "✓ " + bits.filter(Boolean).join(" · ")));
-      if (net === "meta" && (s.pages || []).length > 1) {
-        const sel = el("select"); sel.setAttribute("aria-label", "Which Facebook page");
-        for (const p of s.pages) { const o = el("option", null, p.name + (p.ig ? ` (@${p.ig})` : "")); o.value = p.id; o.selected = p.id === s.page?.id; sel.append(o); }
-        sel.addEventListener("change", () => busy(sel, err, async () => { CX.st = await api("/connect/meta/page", "POST", { id: sel.value }); await loadReplyStatus(true); drawInbox(); }));
-        acts.append(sel);
-      }
-      const again = el("button", "btn grow-0", "Connect again"); again.addEventListener("click", () => go(net, again));
-      const off = el("button", "btn grow-0", "Disconnect");
-      off.addEventListener("click", () => busy(off, err, async () => { if (!confirm(`Disconnect ${label}? Numbers, replies and publishing through it stop until you connect again.`)) return; await api(`/connect/${net}/disconnect`, "POST", {}); await redo(); }));
-      acts.append(again, off);
-    } else {
-      info.append(el("span", "note", s.broken ? "The access stopped working: connect again." : s.ready ? "Not connected" : "Needs your " + (net === "google" ? "Google" : "Meta") + " app first (one time)"));
-      const b = el("button", "btn grow-0" + (s.ready ? " primary" : ""), net === "google" ? "Connect YouTube" : "Connect Facebook");
-      b.addEventListener("click", () => go(net, b));
-      const check = el("button", "btn grow-0", "I allowed it");
-      check.addEventListener("click", () => busy(check, err, async () => { await redo(); if (!CX.st?.[net]?.connected) err.textContent = "Not connected yet: finish on the other page, then tap this again."; }));
-      acts.append(b, check);
-    }
-    row.append(dot, info, acts);
-    card.append(row);
-    if (!s.ready || (!s.connected && CX.open === net)) card.append(cxSetup(net, s.back));
+async function drawSettingsConnections() {
+  const box = $("settings-connections");
+  if (!box.hasChildNodes()) box.append(el("div", "card note", "Checking connections…"));
+  await loadConnect(true);
+  box.replaceChildren(connectCard(drawSettingsConnections));
+}
+function connectCard(redraw = drawInbox) {
+  const st = CX.st, card = el("div", "card form"), err = el("div", "err");
+  err.setAttribute("role", "alert");
+  card.append(el("strong", null, "Connections"));
+  if (!st) {
+    const retry = el("button", "btn", "Try again");
+    retry.onclick = async () => { await loadConnect(true); redraw(); };
+    card.append(el("p", "note", "The connection service could not be reached."), retry);
+    return card;
   }
-  card.append(err);
-  return card;
+  card.append(el("div", "note", "Choose a network and approve access on its sign-in page. Your numbers update about every 20 minutes."));
+  const refresh = async () => { await loadConnect(true); await loadReplyStatus(true); await redraw(); };
+  for (const [net, label] of [["google", "YouTube"], ["meta", "Facebook"], ["instagram", "Instagram"]]) {
+    const s = st[net], row = el("div", "cx-row"), info = el("div", "cx-info"), acts = el("div", "p2-acts");
+    info.append(el("b", null, label));
+    const healthy = s?.connected && !s.broken, linked = net === "instagram" && !s?.connected && (s?.linked || st.meta?.ig?.username);
+    const dot = el("i", "cx-dot" + (healthy || linked ? " ok" : ""));
+    row.append(dot, info, acts); card.append(row);
+    if (!s) { info.append(el("span", "note", "Waiting for the connection service update.")); continue; }
+    let detail = s.ready ? "Not connected" : "App setup required";
+    if (healthy) detail = (s.channel?.title || s.page?.name || (s.username && "@" + s.username) || "Connected");
+    if (linked) detail = "@" + linked + " · " + plat("facebook").label;
+    if (s.broken) detail = "Access expired. Sign in again.";
+    info.append(el("span", "note", detail));
+    if (s.ready) {
+      const b = el("button", "btn grow-0" + (healthy ? "" : " primary"), healthy ? "Connect again" : "Connect " + label);
+      b.onclick = () => busy(b, err, async () => { const result = await api("/connect/" + net + "/link", "POST", {}); location.assign(result.url); });
+      acts.append(b);
+    } else {
+      if (net === "instagram" && st.meta?.ready && !linked) {
+        const via = el("button", "btn", "Connect through Facebook");
+        via.onclick = () => busy(via, err, async () => { const result = await api("/connect/meta/link", "POST", {}); location.assign(result.url); });
+        acts.append(via);
+      }
+      card.append(cxSetup(net, s.back));
+    }
+    if (net === "meta" && (s.pages || []).length > 1) {
+      const sel = el("select"); sel.setAttribute("aria-label", "Which Facebook page");
+      for (const p of s.pages) { const o = el("option", null, p.name + (p.ig ? " (@" + p.ig + ")" : "")); o.value = p.id; o.selected = p.id === s.page?.id; sel.append(o); }
+      sel.onchange = () => busy(sel, err, async () => { await api("/connect/meta/page", "POST", { id: sel.value }); await refresh(); });
+      acts.append(sel);
+    }
+    if (s.connected) {
+      const off = el("button", "btn grow-0", "Disconnect");
+      off.onclick = () => busy(off, err, async () => {
+        if (!confirm("Disconnect " + label + "?")) return;
+        await api("/connect/" + net + "/disconnect", "POST", {}); await refresh();
+      });
+      acts.append(off);
+    }
+  }
+  card.append(err); return card;
 }
 
 // ───────── Automatic replies: Alfred answers praise and the questions it's sure about ─────────
@@ -7276,6 +7286,7 @@ function audienceCard() {
 // ───────── Settings ─────────
 const ZONES = ["America/Los_Angeles", "America/Denver", "America/Phoenix", "America/Chicago", "America/New_York", "America/Mexico_City", "America/Tijuana", "America/Bogota", "America/Lima", "America/Argentina/Buenos_Aires", "America/Santiago", "Europe/Madrid", "Europe/London", "UTC"];
 async function drawSettings() {
+  drawSettingsConnections();
   const tz = $("se-tz");
   if (!tz.options.length) for (const z of ZONES) tz.append(Object.assign(el("option", null, z.replace(/_/g, " ")), { value: z }));
   let s = D.settings || {};
@@ -7706,21 +7717,7 @@ function drawYA(chs) {
   const A = ya(), card = el("div", "card st-card");
   card.append(el("h3", "st-h", "YouTube deep stats"));
   if (!A?.connected) {
-    const steps = A ? [
-      ["Last step", "Open the sign-in page below, pick the Rat Society channel and press Allow."],
-      ["Save it", "You land on a page with a long address: copy it and save it as the GitHub secret YOUTUBE_AUTH_CODE. The next update (≤ 20 min) fills this in."]
-    ] : [
-      ["1 · Google Cloud", "console.cloud.google.com → new project → APIs & Services → Library → enable “YouTube Analytics API” and “YouTube Data API v3”."],
-      ["2 · Consent screen", "OAuth consent screen → External → add your Google account as a test user, then press “Publish app” so the sign-in doesn't expire after 7 days."],
-      ["3 · OAuth client", `Credentials → Create credentials → OAuth client ID → Web application. Authorized redirect URI: ${new URL("yt-callback.html", location.href).href}`],
-      ["4 · Secrets", "Save the Client ID and Client secret in GitHub → Settings → Secrets → Actions as GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET."],
-      ["5 · Sign in", "After the next update, this card shows the sign-in link."]
-    ];
-    card.append(el("div", "note", "Exact subscribers per video, watch time, retention, traffic sources, countries, age and devices. Read-only: the dashboard can't change anything on your channel."));
-    const ol = el("div", "ya-steps");
-    for (const [h, d] of steps) { const r = el("div", "ya-step"); r.append(el("b", null, h), el("div", "note", d)); ol.append(r); }
-    card.append(ol);
-    if (A) card.append(Object.assign(el("a", "btn primary", "🔗 Connect YouTube Analytics"), { href: "connect-youtube.html", target: "_blank", rel: "noopener" }));
+    card.append(el("div", "note", "Connect your channel to see watch time, retention and traffic sources on the next update."), connectionsLink());
     if (A?.error) card.append(el("div", "err", A.error));
     return card;
   }

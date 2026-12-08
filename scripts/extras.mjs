@@ -1,11 +1,11 @@
 // Extras for each update (all read-only, with the permissions the dashboard already has):
-//   comments    the newest comments on your posts (YouTube with the API key, Facebook with the page token;
+//   comments    the newest comments on your posts (YouTube with OAuth or an API key, Facebook with the page token;
 //               Instagram once the token has instagram_manage_comments). They live only in the encrypted page.
 //   igRivals    Instagram creators you follow (Settings → Instagram rivals), through Instagram's business discovery
 //   audience    who follows you on Instagram and Facebook, and when they are online (insights, every 6 hours)
 //   alerts      what is worth a phone alert (a post taking off, a round number, a goal, new comments); the Studio
 //               pushes each one once, to the devices where alerts were turned on
-const YT = "https://www.googleapis.com/youtube/v3";
+import { youtubeData } from "../worker/src/youtube.js";
 
 async function getJSON(url, init) {
   const r = await fetch(url, init);
@@ -17,7 +17,7 @@ async function getJSON(url, init) {
 const clip = (s, n) => { const t = String(s ?? "").replace(/\s+/g, " ").trim(); return t.length > n ? t.slice(0, n - 1) + "…" : t; };
 
 // ───────── Comments ─────────
-export async function collectComments({ config, state, prev, ytKey, graph, metaToken, igToken, fbPageId, ttCall, now }) {
+export async function collectComments({ config, state, prev, ytKey, ytAccess, graph, metaToken, igToken, fbPageId, ttCall, now }) {
   const old = prev?.comments?.items || [], status = {}, items = [];
   const keep = (ch, postIds) => old.filter(c => c.channel === ch && postIds.has(c.post.id));
   for (const ch of config.channels) {
@@ -28,9 +28,9 @@ export async function collectComments({ config, state, prev, ytKey, graph, metaT
     const ids = new Set(posts.map(v => v.id)), refreshed = new Set();
     try {
       if (ch.platform === "youtube") {
-        if (!ytKey) throw new Error("needs YOUTUBE_API_KEY");
+        if (!ytKey && !ytAccess) throw new Error("Connect YouTube in Settings → Connections.");
         for (const v of changed.slice(0, 6)) {
-          const r = await getJSON(`${YT}/commentThreads?part=snippet&videoId=${v.id}&maxResults=20&order=time&textFormat=plainText&key=${ytKey}`);
+          const r = await youtubeData(`commentThreads?part=snippet&videoId=${v.id}&maxResults=20&order=time&textFormat=plainText`, { access: ytAccess, key: ytKey });
           refreshed.add(v.id);
           for (const th of r.items || []) {
             const c = th.snippet.topLevelComment.snippet;

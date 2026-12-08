@@ -12,7 +12,8 @@ import { DurableObject } from "cloudflare:workers";
 import { PIXELFX_CATALOG } from "./pixelfx-catalog.js";
 import { hubRoutes, hubTaskDone, hubJobDone } from "./hub9.js";
 import { engageRoutes, ttBack, deepDone } from "./engage.js";
-import { connectRoutes, connectBack, publishAlarm } from "./connect.js";
+import { youtubeData } from "./youtube.js";
+import { googleAccess, oauthReady, connectRoutes, connectBack, publishAlarm } from "./connect.js";
 
 const json = (data, status = 200, headers = {}) => new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json", ...headers } });
 const uid = () => crypto.randomUUID().slice(0, 8);
@@ -54,7 +55,7 @@ export default {
     const h = cors(env, req);
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: h });
     const url = new URL(req.url);
-    if (url.pathname === "/health") return json({ ok: true, service: "studio" }, 200, h);
+    if (url.pathname === "/health") return json({ ok: true, service: "studio", oauth: oauthReady(env) }, 200, h);
     // Signed links that expire (made by POST /videos/:id/link): the player streams the video straight from here,
     // jumping to any second without downloading the whole file first. Nothing else is reachable without the token.
     const media = url.pathname.match(/^\/media\/([\w-]+)\/(\d+)\/([a-f0-9]{32})\/(file|thumb|srt|final|fthumb|voice|prev)$/);
@@ -71,9 +72,10 @@ export default {
     // TikTok's page sends the browser back here after you allow access (no token: a one-use state protects it)
     if (url.pathname === "/tiktok/back" && req.method === "GET") return env.STORE.get(env.STORE.idFromName("main")).fetch(req);
     // The same for Google (YouTube) and Facebook (Facebook + Instagram)
-    if (/^\/connect\/(google|meta)\/back$/.test(url.pathname) && req.method === "GET") return env.STORE.get(env.STORE.idFromName("main")).fetch(req);
+    if (/^\/connect\/(google|meta|instagram)\/back$/.test(url.pathname) && req.method === "GET") return env.STORE.get(env.STORE.idFromName("main")).fetch(req);
     const auth = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
-    if (!(await sameToken(auth, env.STUDIO_TOKEN))) return json({ error: "unauthorized" }, 401, h);
+    const credential = url.pathname.replace(/\/+$/, "") === "/connect/creds" ? env.COLLECTOR_TOKEN : env.STUDIO_TOKEN;
+    if (!(await sameToken(auth, credential))) return json({ error: "unauthorized" }, 401, h);
     const stub = env.STORE.get(env.STORE.idFromName("main"));
     const res = await stub.fetch(req);
     const out = new Response(res.body, res);
@@ -754,7 +756,7 @@ At most 40 bullets and about 4,000 characters. Reply with the notebook only, in 
       if (p === "/tiktok/back" && m === "GET") return ttBack(this, req);
       if (/^\/(replies|tiktok|deep)(\/|$)/.test(p)) { const r = await engageRoutes(this, req, p, m, body, HUBX); if (r) return r; }
       // Connect buttons for YouTube / Facebook / Instagram, and publishing from the Video Hub (worker/src/connect.js)
-      if (/^\/connect\/(google|meta)\/back$/.test(p) && m === "GET") return connectBack(this, req);
+      if (/^\/connect\/(google|meta|instagram)\/back$/.test(p) && m === "GET") return connectBack(this, req);
       if (/^\/(connect|publish)(\/|$)/.test(p)) { const r = await connectRoutes(this, req, p, m, body, HUBX); if (r) return r; }
       // Chat (the conversation is shared between your devices)
       if (p === "/chat" && m === "GET") return json({ messages: await this.get("chat", []) });
@@ -1595,14 +1597,15 @@ Give one entry per title, in the same order.` }
         const phrases = [...new Set((Array.isArray(body.phrases) ? body.phrases : []).map(x => clip(x, 60).trim().toLowerCase()).filter(x => x.length >= 3))].slice(0, 3);
         if (!phrases.length) return json({ error: "write at least one word or phrase (3 letters or more)" }, 400);
         for (const _ of phrases) await this.cap("demand", 15);
-        return json({ lang, results: await demand(this.env.YOUTUBE_API_KEY, phrases, lang) });
+        return json({ lang, results: await demand(await youtubeAuth(this), phrases, lang) });
       }
       if (p === "/tools/youtube" && m === "POST") {
         const q = clip(body.q, 150).trim();
         if (!q) return json({ error: "write what to look for" }, 400);
-        if (!this.env.YOUTUBE_API_KEY) return json({ error: "Searching all of YouTube needs the YOUTUBE_API_KEY secret in the Studio. GitHub adds it by itself on the next update." }, 400);
+        const auth = await youtubeAuth(this);
+        if (!auth) return json({ error: "Connect YouTube in Settings → Connections." }, 400);
         await this.cap("youtube", 20);
-        return json({ results: await ytSearch(this.env.YOUTUBE_API_KEY, q) });
+        return json({ results: await ytSearch(auth, q) });
       }
       if (p === "/tools/thumb" && m === "POST") {
         const img = String(body.image || "").match(/^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/);
@@ -1958,7 +1961,13 @@ async function suggestIn(q, lang) {
   const j = JSON.parse(new TextDecoder(cs).decode(await r.arrayBuffer()));
   return (Array.isArray(j?.[1]) ? j[1] : []).slice(0, 10).map(x => String(x).slice(0, 120));
 }
-async function demand(key, phrases, lang) {
+async function youtubeAuth(store) {
+  const key = store.env.YOUTUBE_API_KEY;
+  if (key) return { key };
+  const access = await googleAccess(store, store.env);
+  return access ? { access } : null;
+}
+async function demand(auth, phrases, lang) {
   const median = a => { const x = a.slice().sort((p, q) => p - q), n = x.length; return n ? (n % 2 ? x[(n - 1) / 2] : (x[n / 2 - 1] + x[n / 2]) / 2) : 0; };
   const out = [];
   for (const f of phrases) {
@@ -1974,16 +1983,14 @@ async function demand(key, phrases, lang) {
         r.searched = Math.round(100 - 70 * (f.length > 3 ? (b - 3) / (f.length - 3) : 0));
       } else r.searched = 0;
     } catch { r.suggest = null; }
-    if (!key) r.error = "The Shorts half needs the YOUTUBE_API_KEY secret in the Studio. GitHub adds it by itself on the next update.";
+    if (!auth) r.error = "Connect YouTube in Settings → Connections.";
     else try {
       const after = new Date(Date.now() - 90 * 864e5).toISOString();
-      const s = await fetch("https://www.googleapis.com/youtube/v3/search?" + new URLSearchParams({ part: "id", type: "video", q: f, videoDuration: "short", order: "viewCount", maxResults: "25", relevanceLanguage: lang, publishedAfter: after, key }));
-      const sj = await s.json().catch(() => ({}));
-      if (!s.ok) throw new Error("YouTube said: " + clip(sj.error?.message || s.status, 160));
+      const sj = await youtubeData("search?" + new URLSearchParams({ part: "id", type: "video", q: f, videoDuration: "short", order: "viewCount", maxResults: "25", relevanceLanguage: lang, publishedAfter: after }), auth);
       const ids = (sj.items || []).map(x => x.id?.videoId).filter(Boolean);
       if (ids.length) {
-        const v = await fetch(`https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics&id=${ids.join(",")}&key=${key}`);
-        const list = ((await v.json().catch(() => ({}))).items || []).map(x => ({ id: x.id, title: clip(x.snippet?.title, 200), channel: clip(x.snippet?.channelTitle, 100), views: +x.statistics?.viewCount || 0, url: "https://www.youtube.com/shorts/" + x.id }))
+        const v = await youtubeData(`videos?part=snippet,statistics&id=${ids.join(",")}`, auth);
+        const list = (v.items || []).map(x => ({ id: x.id, title: clip(x.snippet?.title, 200), channel: clip(x.snippet?.channelTitle, 100), views: +x.statistics?.viewCount || 0, url: "https://www.youtube.com/shorts/" + x.id }))
           .sort((p, q) => q.views - p.views);
         const top = list.slice(0, 10).map(x => x.views);
         r.median = Math.round(median(top)); r.top = top[0] || 0; r.over100k = list.filter(x => x.views >= 1e5).length; r.videos = list.slice(0, 3);
@@ -1996,14 +2003,12 @@ async function demand(key, phrases, lang) {
   return out;
 }
 // YouTube search with the channel's API key: 100 units of the 10,000 a day per search
-async function ytSearch(key, q) {
-  const s = await fetch(`https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=15&q=${encodeURIComponent(q)}&key=${key}`);
-  const sj = await s.json().catch(() => ({}));
-  if (!s.ok) throw Object.assign(new Error("YouTube said: " + clip(sj.error?.message || s.status, 160)), { status: 502 });
+async function ytSearch(auth, q) {
+  const sj = await youtubeData("search?part=snippet&type=video&maxResults=15&q=" + encodeURIComponent(q), auth);
   const ids = (sj.items || []).map(x => x.id?.videoId).filter(Boolean);
   if (!ids.length) return [];
-  const v = await fetch(`https://www.googleapis.com/youtube/v3/videos?part=statistics,contentDetails&id=${ids.join(",")}&key=${key}`);
-  const stats = new Map(((await v.json().catch(() => ({}))).items || []).map(x => [x.id, x]));
+  const v = await youtubeData("videos?part=statistics,contentDetails&id=" + ids.join(","), auth);
+  const stats = new Map((v.items || []).map(x => [x.id, x]));
   return (sj.items || []).filter(x => x.id?.videoId).map(x => {
     const st = stats.get(x.id.videoId), d = st?.contentDetails?.duration?.match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/);
     return { id: x.id.videoId, title: clip(x.snippet?.title, 200), channel: clip(x.snippet?.channelTitle, 100), published: Date.parse(x.snippet?.publishedAt) || null,

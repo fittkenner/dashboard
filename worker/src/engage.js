@@ -26,7 +26,7 @@ const REPLY_CAP = 80, REPLY_MAX = 1000, DEEP_CAP = 12, DEEP_KEEP = 25;
 const NETS = ["youtube", "facebook", "instagram", "tiktok"];
 const GRAPH = "https://graph.facebook.com/v24.0";
 
-import { googleAccess, metaPage } from "./connect.js";
+import { googleAccess, instagramAccess, metaPage } from "./connect.js";
 
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 const clip = (s, n) => String(s ?? "").slice(0, n);
@@ -171,8 +171,9 @@ async function metaPost(path, token, message, net) {
 }
 async function canReply(S, env) {
   const g = await S.get("gg:token", null), p = await metaPage(S), tt = await S.get("tt:token", null);
+  const ig = await S.get("ig:oauth", null);
   const ggOk = !!(g?.refresh && !g.broken && String(g.scope).includes("youtube.force-ssl") && env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
-  return { youtube: ggOk || !!(env.YT_CLIENT_ID && env.YT_CLIENT_SECRET && env.YT_REFRESH), facebook: !!(p || env.META_PAGE_TOKEN), instagram: !!(p?.ig || env.IG_TOKEN || env.META_PAGE_TOKEN), tiktok: !!tt };
+  return { youtube: ggOk || !!(env.YT_CLIENT_ID && env.YT_CLIENT_SECRET && env.YT_REFRESH), facebook: !!(p || env.META_PAGE_TOKEN), instagram: ig ? !ig.broken && ig.expires > Date.now() && ig.scope.includes("instagram_business_manage_comments") : !!(p?.ig || env.IG_TOKEN || env.META_PAGE_TOKEN), tiktok: !!tt };
 }
 async function publishReply(S, env, body) {
   try { return json({ ok: true, ...(await postReply(S, env, body)) }); }
@@ -207,8 +208,9 @@ async function postReply(S, env, body) {
         if (!token) throw new Error("Facebook isn't connected yet: tap Connect Facebook");
         replyId = await metaPost(raw + "/comments", { value: token }, text, net);
       } else {
-        const token = p?.ig ? { value: p.token } : env.IG_TOKEN ? { value: env.IG_TOKEN, ig: true } : env.META_PAGE_TOKEN ? { value: env.META_PAGE_TOKEN } : null;
-        if (!token) throw new Error("Instagram isn't connected yet: tap Connect Facebook (with your Instagram linked to the page)");
+        const direct = await instagramAccess(S);
+        const token = direct ? { value: direct.access, ig: true } : p?.ig ? { value: p.token } : env.IG_TOKEN ? { value: env.IG_TOKEN, ig: true } : env.META_PAGE_TOKEN ? { value: env.META_PAGE_TOKEN } : null;
+        if (!token) throw new Error("Connect Instagram in Settings → Connections.");
         replyId = await metaPost(raw + "/replies", token, text, net);
       }
     }

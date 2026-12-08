@@ -25,6 +25,8 @@ const G_SCOPES = ["youtube.readonly", "yt-analytics.readonly", "youtube.force-ss
 const GRAPH_V = "v24.0", GRAPH = "https://graph.facebook.com/" + GRAPH_V, FB_DIALOG = `https://www.facebook.com/${GRAPH_V}/dialog/oauth`;
 const M_SCOPES = ["pages_show_list", "pages_read_engagement", "pages_manage_engagement", "pages_read_user_content", "pages_manage_posts", "read_insights", "business_management",
   "instagram_basic", "instagram_manage_comments", "instagram_manage_insights", "instagram_content_publish"];
+const IG = "https://graph.instagram.com";
+const IG_SCOPES = ["instagram_business_basic", "instagram_business_manage_insights", "instagram_business_manage_comments", "instagram_business_content_publish"];
 const PUB_NETS = ["youtube", "instagram", "facebook"], PUB_CAP = 12, CHUNK = 8 * 1024 * 1024;   // 8 MiB: a multiple of 256 KiB, as YouTube asks
 const WAIT_MAX = 30 * 60e3;   // Instagram / Facebook get 30 minutes to process the video
 
@@ -33,16 +35,20 @@ const clip = (s, n) => String(s ?? "").slice(0, n);
 const b64url = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const random = n => b64url(crypto.getRandomValues(new Uint8Array(n)));
 const esc = s => String(s).replace(/[<>&"]/g, c => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;" })[c]);
-const page = (title, text, ok) => new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${esc(title)}</title>
+const page = (title, text, ok, dashboard) => new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${esc(title)}</title>
 <style>body{font:17px/1.5 system-ui,sans-serif;background:#0d0a14;color:#eee;display:grid;place-items:center;min-height:100vh;margin:0;padding:24px}main{max-width:420px}h1{font-size:22px;color:${ok ? "#7be3a5" : "#ff7aa8"}}</style></head>
-<body><main><h1>${esc(title)}</h1><p>${esc(text)}</p></main></body></html>`, { status: 200, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "referrer-policy": "no-referrer" } });
+<body><main><h1>${esc(title)}</h1><p>${esc(text)}</p>${dashboard ? `<a href="${esc(dashboard)}" style="color:#a2edff">Return to dashboard settings · Volver a Ajustes</a>` : ""}</main></body></html>`, { status: 200, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "referrer-policy": "no-referrer" } });
 async function getJ(url, opts) {
   const r = await fetch(url, opts), j = await r.json().catch(() => ({}));
   if (!r.ok || j.error) { const e = new Error(clip(j.error?.message || j.error_description || (typeof j.error === "string" ? j.error : "") || "answered " + r.status, 200)); e.code = Number(j.error?.code) || r.status; throw e; }
   return j;
 }
-const NAME = { google: "YouTube", meta: "Facebook and Instagram" };
-const ready = (env, net) => net === "google" ? !!(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET) : !!(env.META_APP_ID && env.META_APP_SECRET);
+const NAME = { google: "YouTube", meta: "Facebook", instagram: "Instagram" };
+export function oauthReady(env) {
+  return { google: !!(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET), meta: !!(env.META_APP_ID && env.META_APP_SECRET),
+    instagram: !!(env.INSTAGRAM_APP_ID && env.INSTAGRAM_APP_SECRET) };
+}
+const ready = (env, net) => oauthReady(env)[net];
 const backOf = (origin, net) => `${origin}/connect/${net}/back`;
 
 // ───────── Connect ─────────
@@ -52,24 +58,42 @@ async function link(S, env, net, origin) {
   const states = (await S.get("cx:states", [])).filter(x => x.exp > Date.now()).slice(-9);
   states.push({ state, net, verifier, back, exp: Date.now() + 15 * 60e3 });
   await S.put("cx:states", states);
-  const u = new URL(net === "google" ? GOOGLE_AUTH : FB_DIALOG);
+  const u = new URL({ google: GOOGLE_AUTH, meta: FB_DIALOG, instagram: "https://www.instagram.com/oauth/authorize" }[net]);
   const q = net === "google"
     ? { client_id: env.GOOGLE_CLIENT_ID, redirect_uri: back, response_type: "code", scope: G_SCOPES.join(" "), access_type: "offline", prompt: "consent", include_granted_scopes: "true", state,
         code_challenge: b64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))), code_challenge_method: "S256" }
-    : { client_id: env.META_APP_ID, redirect_uri: back, response_type: "code", scope: M_SCOPES.join(","), state };
+    : net === "instagram" ? { client_id: env.INSTAGRAM_APP_ID, redirect_uri: back, response_type: "code", scope: IG_SCOPES.join(","), enable_fb_login: "0", state }
+    : { client_id: env.META_APP_ID, redirect_uri: back, response_type: "code", ...(env.META_LOGIN_CONFIG_ID ? { config_id: env.META_LOGIN_CONFIG_ID } : { scope: M_SCOPES.join(",") }), state };
   for (const [k, v] of Object.entries(q)) u.searchParams.set(k, v);
   return json({ url: u.toString(), minutes: 15 });
 }
 
 export async function connectBack(S, req) {
   const env = S.env || {}, u = new URL(req.url), net = u.pathname.split("/")[2];
+  const result = (title, text, ok = false) => page(title, text, ok, env.DASHBOARD_SETTINGS_URL);
   const code = u.searchParams.get("code") || "", state = u.searchParams.get("state") || "";
-  if (u.searchParams.get("error")) return page("Not connected", `${NAME[net]} says access wasn't allowed. You can close this page and tap Connect again in the dashboard.`);
-  if (!/^[A-Za-z0-9_-]{10,80}$/.test(state) || !code || code.length > 2000) return page("Link not valid", "This link doesn't come from your dashboard, or it was already used.");
+  const denied = u.searchParams.has("error") || u.searchParams.has("error_reason");
+  if (!/^[A-Za-z0-9_-]{10,80}$/.test(state) || (!code && !denied) || code.length > 2000) return result("Link not valid", "This link doesn't come from your dashboard, or it was already used.");
   const states = await S.get("cx:states", []), hit = states.find(x => x.state === state && x.net === net && x.exp > Date.now());
-  await S.put("cx:states", states.filter(x => x.state !== state && x.exp > Date.now()));
-  if (!hit) return page("The link expired", "Links last 15 minutes and work once. Tap Connect again in the dashboard.");
+  await S.put("cx:states", states.filter(x => (x.state !== state || x.net !== net) && x.exp > Date.now()));
+  if (!hit) return result("The link expired", "Links last 15 minutes and work once. Tap Connect again in the dashboard.");
+  if (denied) return result("Not connected", "Access was cancelled. Return to Settings to try again.");
   try {
+    if (net === "instagram") {
+      const form = new FormData();
+      for (const [key, value] of Object.entries({ client_id: env.INSTAGRAM_APP_ID, client_secret: env.INSTAGRAM_APP_SECRET,
+        grant_type: "authorization_code", redirect_uri: hit.back, code })) form.set(key, value);
+      const exchange = await getJ("https://api.instagram.com/oauth/access_token", { method: "POST", body: form });
+      const short = exchange.data?.[0] || exchange;
+      if (!short.access_token) throw new Error("Instagram did not grant access. Try connecting again.");
+      const long = await getJ(IG + "/access_token?" + new URLSearchParams({ grant_type: "ig_exchange_token", client_secret: env.INSTAGRAM_APP_SECRET, access_token: short.access_token }));
+      if (!long.access_token || !(long.expires_in > 0)) throw new Error("Instagram did not grant lasting access.");
+      const user = await getJ(IG + "/me?fields=user_id,username", { headers: { authorization: "Bearer " + long.access_token } });
+      if (!user.user_id || !user.username) throw new Error("Select a professional Instagram account and try again.");
+      const scope = String(short.permissions || "").split(/[, ]+/).filter(Boolean);
+      await S.put("ig:oauth", { access: long.access_token, expires: Date.now() + long.expires_in * 1000, id: String(user.user_id), username: clip(user.username, 60), scope });
+      return result("Instagram is connected ✓", "@" + user.username + " is connected. Return to Settings to see its status.", true);
+    }
     if (net === "google") {
       const t = await getJ(GOOGLE_TOKEN, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" },
         body: new URLSearchParams({ code, client_id: env.GOOGLE_CLIENT_ID, client_secret: env.GOOGLE_CLIENT_SECRET, redirect_uri: hit.back, grant_type: "authorization_code", code_verifier: hit.verifier }) });
@@ -80,7 +104,7 @@ export async function connectBack(S, req) {
         const it = c.items?.[0]; if (it) channel = { id: it.id, title: clip(it.snippet?.title, 100) };
       } catch {}
       await S.put("gg:token", { refresh: t.refresh_token, access: t.access_token, exp: Date.now() + ((t.expires_in || 3600) - 300) * 1000, scope: clip(t.scope, 2000), since: Date.now(), channel });
-      return page("YouTube is connected ✓", `${channel ? "Channel “" + channel.title + "”. " : ""}Your dashboard can now read your YouTube Analytics, reply to comments when you tap Reply, and upload the videos you publish from the Video Hub. You can close this page.`, true);
+      return result("YouTube is connected ✓", `${channel ? "Channel “" + channel.title + "”. " : ""}Your dashboard can now read your YouTube Analytics, reply to comments when you tap Reply, and upload the videos you publish from the Video Hub. You can close this page.`, true);
     }
     // Facebook: the code → your access (1 hour) → a 60-day one → your pages' tokens, which don't expire
     const short = await getJ(`${GRAPH}/oauth/access_token?` + new URLSearchParams({ client_id: env.META_APP_ID, client_secret: env.META_APP_SECRET, redirect_uri: hit.back, code }));
@@ -92,8 +116,8 @@ export async function connectBack(S, req) {
     const old = await S.get("meta:token", null), keep = pages.find(p => p.id === old?.page);
     const pick = keep || pages.find(p => p.ig) || pages[0];
     await S.put("meta:token", { user: long.access_token, userExp: Date.now() + (Number(long.expires_in) || 5184000) * 1000, pages, page: pick.id, since: Date.now() });
-    return page("Facebook is connected ✓", `Page “${pick.name}”${pick.ig ? " and Instagram @" + pick.ig.username : " (no Instagram account is linked to it)"}. Your dashboard can now read their numbers and comments, reply when you tap Reply, and publish Reels from the Video Hub. You can close this page.`, true);
-  } catch (e) { return page("Not connected", clip(e.message || e, 300)); }
+    return result("Facebook is connected ✓", `Page “${pick.name}”${pick.ig ? " and Instagram @" + pick.ig.username : " (no Instagram account is linked to it)"}. Your dashboard can now read their numbers and comments, reply when you tap Reply, and publish Reels from the Video Hub. You can close this page.`, true);
+  } catch (e) { return result("Not connected", clip(e.message || e, 300)); }
 }
 
 // A YouTube access token (1 hour), from the sign-in kept here; null when YouTube isn't connected here
@@ -111,6 +135,28 @@ export async function googleAccess(S, env) {
   await S.put("gg:token", { ...t, access: j.access_token, exp: Date.now() + ((j.expires_in || 3600) - 300) * 1000, broken: null });
   return j.access_token;
 }
+// A direct Instagram login takes precedence over a linked Facebook Page. Refresh during the last two weeks.
+export async function instagramAccess(S) {
+  const t = await S.get("ig:oauth", null);
+  if (!t) return null;
+  if (t.broken || t.expires <= Date.now()) throw new Error("Reconnect Instagram in Settings → Connections.");
+  if (t.expires - Date.now() > 14 * 864e5) return t;
+  let next;
+  try {
+    const updated = await getJ(IG + "/refresh_access_token?" + new URLSearchParams({ grant_type: "ig_refresh_token", access_token: t.access }));
+    if (!updated.access_token || !(updated.expires_in > 0)) return t;
+    next = { ...t, access: updated.access_token, expires: Date.now() + updated.expires_in * 1000 };
+  } catch (e) {
+    if (e.code !== 190) return t;
+    next = { ...t, broken: true };
+  }
+  // A callback or disconnect may have completed while the provider was answering.
+  const current = await S.get("ig:oauth", null);
+  if (current?.access !== t.access) return current ? instagramAccess(S) : null;
+  await S.put("ig:oauth", next);
+  if (next.broken) throw new Error("Reconnect Instagram in Settings → Connections.");
+  return next;
+}
 // The Facebook page chosen here: its token, id and Instagram account; null when Facebook isn't connected here
 export async function metaPage(S) {
   const t = await S.get("meta:token", null);
@@ -118,13 +164,16 @@ export async function metaPage(S) {
   return p ? { token: p.token, id: p.id, name: p.name, ig: p.ig } : null;
 }
 async function status(S, env, origin) {
-  const g = await S.get("gg:token", null), m = await S.get("meta:token", null), p = await metaPage(S);
+  const g = await S.get("gg:token", null), m = await S.get("meta:token", null), p = await metaPage(S), ig = await S.get("ig:oauth", null);
   const scopes = String(g?.scope || "");
   return {
     google: { ready: ready(env, "google"), connected: !!g?.refresh, broken: !!g?.broken, since: g?.since || null, channel: g?.channel || null,
       canUpload: scopes.includes("youtube.upload"), canReply: scopes.includes("youtube.force-ssl"), back: backOf(origin, "google") },
     meta: { ready: ready(env, "meta"), connected: !!p, since: m?.since || null, page: p ? { id: p.id, name: p.name } : null, ig: p?.ig ? { username: p.ig.username } : null,
       pages: (m?.pages || []).map(x => ({ id: x.id, name: x.name, ig: x.ig?.username || null })), userExp: m?.userExp || null, back: backOf(origin, "meta") },
+    instagram: { ready: ready(env, "instagram"), connected: !!ig, broken: !!ig && (ig.expires <= Date.now() || !!ig.broken),
+      username: ig?.username || null, canPublish: !!ig?.scope?.includes("instagram_business_content_publish"),
+      linked: p?.ig?.username || null, back: backOf(origin, "instagram") },
     old: { youtube: !!env.YT_REFRESH, meta: !!(env.META_PAGE_TOKEN || env.IG_TOKEN) }
   };
 }
@@ -162,11 +211,11 @@ async function startPublish(S, env, X, id, body, origin) {
   const busy = nets.filter(n => ["queued", "working", "waiting"].includes(job.nets[n]?.status)), live = nets.filter(n => job.nets[n]?.status === "done");
   if (busy.length) return json({ error: "it's already being published there" }, 409);
   if (live.length) return json({ error: `it's already on ${live.map(n => n[0].toUpperCase() + n.slice(1)).join(" and ")}` }, 409);
-  const p = await metaPage(S), g = await S.get("gg:token", null);
+  const p = await metaPage(S), g = await S.get("gg:token", null), ig = await S.get("ig:oauth", null);
   for (const n of nets) {
     if (n === "youtube" && (!g?.refresh || !String(g.scope).includes("youtube.upload") || !ready(env, "google"))) return json({ error: "connect YouTube first (in Comments → Connections)" }, 400);
     if (n === "facebook" && !p) return json({ error: "connect Facebook first (in Comments → Connections)" }, 400);
-    if (n === "instagram" && !p?.ig && !env.IG_TOKEN) return json({ error: "connect Instagram first: link it to your Facebook page, then connect Facebook again" }, 400);
+    if (n === "instagram" && (ig ? (ig.broken || ig.expires <= Date.now() || !ig.scope.includes("instagram_business_content_publish")) : !p?.ig && !env.IG_TOKEN)) return json({ error: "connect Instagram in Settings and allow publishing" }, 400);
   }
   await S.cap("upload", PUB_CAP);
   const privacy = ["public", "unlisted", "private"].includes(body.privacy) ? body.privacy : "public";
@@ -220,7 +269,8 @@ async function stepYouTube(S, X, job, n) {
 }
 async function stepInstagram(S, X, job, n) {
   const env = S.env, p = await metaPage(S);
-  const acct = p?.ig ? { base: GRAPH, id: p.ig.id, token: p.token } : env.IG_TOKEN ? { base: "https://graph.instagram.com", id: "me", token: env.IG_TOKEN } : null;
+  const direct = await instagramAccess(S);
+  const acct = direct ? { base: IG, id: direct.id, token: direct.access } : p?.ig ? { base: GRAPH, id: p.ig.id, token: p.token } : env.IG_TOKEN ? { base: "https://graph.instagram.com", id: "me", token: env.IG_TOKEN } : null;
   if (!acct) throw new Error("Instagram isn't connected anymore");
   const post = (path, q) => getJ(`${acct.base}/${path}`, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ ...q, access_token: acct.token }) });
   if (!n.container) {
@@ -313,10 +363,10 @@ export async function publishAlarm(S, X) {
 export async function connectRoutes(S, req, p, m, body, X) {
   const env = S.env || {}, origin = new URL(req.url).origin;
   if (p === "/connect/status" && m === "GET") return json(await status(S, env, origin));
-  let mm = p.match(/^\/connect\/(google|meta)\/(link|disconnect)$/);
+  let mm = p.match(/^\/connect\/(google|meta|instagram)\/(link|disconnect)$/);
   if (mm && m === "POST") {
     if (mm[2] === "link") { try { return await link(S, env, mm[1], origin); } catch (e) { return json({ error: clip(e.message || e, 220) }, 502); } }
-    await S.ctx.storage.delete(mm[1] === "google" ? ["gg:token"] : ["meta:token"]);
+    await S.ctx.storage.delete({ google: "gg:token", meta: "meta:token", instagram: "ig:oauth" }[mm[1]]);
     return json(await status(S, env, origin));
   }
   if (p === "/connect/meta/page" && m === "POST") {
@@ -330,7 +380,10 @@ export async function connectRoutes(S, req, p, m, body, X) {
     let youtube = null, error = null;
     try { youtube = await googleAccess(S, env); } catch (e) { error = clip(e.message, 200); }
     const pg = await metaPage(S), g = await S.get("gg:token", null);
-    return json({ youtube: youtube ? { access: youtube, scope: g?.scope || "" } : null, youtubeError: error,
+    let instagram = null, instagramError = null;
+    try { const ig = await instagramAccess(S); if (ig) instagram = { access: ig.access, id: ig.id, username: ig.username }; }
+    catch (e) { instagramError = clip(e.message, 140); }
+    return json({ instagram, instagramError, youtube: youtube ? { access: youtube, scope: g?.scope || "" } : null, youtubeError: error,
       meta: pg ? { pageToken: pg.token, pageId: pg.id, pageName: pg.name, igId: pg.ig?.id || null, igUser: pg.ig?.username || null } : null });
   }
   mm = p.match(/^\/publish\/([\w-]+)$/);

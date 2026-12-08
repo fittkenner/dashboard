@@ -200,7 +200,17 @@ Each order shows its state: *Waiting for your Mac*, *Claude planning*, *Ready to
 
 ## Connect every network, publish from the Video Hub, automatic replies
 
-- **Connections** (Studio → Comments): Connect YouTube (Google sign-in) and Connect Facebook (Facebook + Instagram), the same way as Connect TikTok. The Studio keeps the access (never the page); the 20-minute update reads numbers and comments with it. One-time setup: your own Google app (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`; redirect URI `https://<studio>/connect/google/back`; publish the app so access doesn't expire after 7 days) and your Meta app (`META_APP_ID`, `META_APP_SECRET`; redirect URI `https://<studio>/connect/meta/back`). The card shows the exact addresses and steps.
+Open **Settings → Connections** and select YouTube, Facebook or Instagram. Sign in on the provider's website and return to Settings. The scheduled update uses that authorization for the channel's statistics and comments. YouTube trends and search also work with this authorization. Existing API-key installations can continue using their key. Facebook connects a Page you manage. Instagram supports a separate professional account login or an account linked to the selected Facebook Page.
+
+Each provider requires a registered app to identify this deployment. The owner sets this up once. Store credentials as **Secrets** in the Studio Cloudflare Worker under **Settings → Variables and Secrets**. Existing GitHub Actions secrets for Google and Facebook are also supported. Register the exact HTTPS callback shown in Settings.
+
+| Provider | App registration | Worker secret names | Callback path |
+| --- | --- | --- | --- |
+| YouTube | Web application OAuth client, with YouTube Data API v3 and YouTube Analytics API enabled. Configure the consent screen and allowed users. | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | `/connect/google/back` |
+| Facebook | Facebook Login for a Page you manage. With Facebook Login for Business, select a configuration with the required Page permissions and linked Instagram permissions if used. | `META_APP_ID`, `META_APP_SECRET`, and `META_LOGIN_CONFIG_ID` for a Business Login configuration | `/connect/meta/back` |
+| Instagram | Set up **Instagram → API setup with Instagram login**. Use the Instagram product's own app ID and secret. Add the professional account and grant access for basic data, insights, comments and publishing as needed. | `INSTAGRAM_APP_ID`, `INSTAGRAM_APP_SECRET` | `/connect/instagram/back` |
+
+The public connection status reports provider setup availability. Account names are available only after dashboard unlock. The scheduled collector authenticates separately to retrieve access tokens.
 - **Publish from here** (Video Hub → Publish): YouTube Short (resumable upload in 8 MB pieces), Instagram Reel and Facebook Reel (they fetch a signed 6-hour link), only when you tap Publish now. The Studio follows each one with Durable Object alarms and pushes the links to your phone. Uploads from an unverified Google app stay private until you make them public in YouTube Studio. TikTok: Share to TikTok opens the phone's share sheet with the video and copies the caption. At most 12 publishes a day.
 - **Automatic replies** (Studio → Comments): off until you turn a network on. After each update Alfred answers praise, and questions only when the post has the answer; never criticism, insults, spam, guesses, your own comments or ones older than 2 days. Each comment is looked at once; at most 20 a day by default (you choose, up to 60), and every one is listed under “What he answered”.
 

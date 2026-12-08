@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync, readdirSync, statSync, existsSync } from "
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
-import { ROOT, studioToken, readVault } from "./lib.mjs";
+import { ROOT, studioToken, collectorToken, readVault } from "./lib.mjs";
 
 const gh = !!process.env.GITHUB_ACTIONS, warn = m => console.log((gh ? "::warning::" : "! ") + m);
 // The account ID lives in worker/wrangler.toml (it isn't secret); only the API token is a secret
@@ -31,6 +31,7 @@ hash.update(createHash("sha256").update("kick:" + kickKey).digest("hex"));   // 
 let vault = {};
 try { vault = await readVault(process.env.DASHBOARD_PASSWORD); } catch (e) { warn("Studio: could not open the saved logins (" + e.message + "): replies wait for the next update."); }
 const REPLY = {
+  COLLECTOR_TOKEN: collectorToken(process.env.DASHBOARD_PASSWORD),
   YT_CLIENT_ID: vault.yt?.refresh ? process.env.GOOGLE_CLIENT_ID || "" : "",
   YT_CLIENT_SECRET: vault.yt?.refresh ? process.env.GOOGLE_CLIENT_SECRET || "" : "",
   YT_REFRESH: vault.yt?.refresh || "",
@@ -77,7 +78,10 @@ if (kickKey) {
 for (const [k, v] of Object.entries(REPLY)) {
   if (!v) continue;
   const r = run(["secret", "put", k], v + "\n");
-  if (r.status !== 0) warn(`Studio: could not save ${k} (replying to comments on that network waits for the next update).`);
+  if (r.status !== 0) {
+    warn(`Studio: could not save ${k}. The next deployment will retry.`);
+    process.exit(1);
+  }
 }
 writeFileSync(file, JSON.stringify({ url, hash: digest, deployed: new Date().toISOString() }, null, 2) + "\n");
 console.log(`Studio deployed: ${url}`);

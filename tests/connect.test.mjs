@@ -192,3 +192,57 @@ test("Auto-replies: off until you turn them on; only praise and sure questions, 
   await s.call("/replies/auto/run", "POST", { comments: [c("yt:8", "nice"), c("yt:9", "cool"), c("yt:10", "wow")] });
   assert.equal(posted.length, 2, "cap of 2 a day");
 });
+
+test("Instagram Login works without a Facebook Page and never returns the token in account status", async () => {
+  const s = await loadStore({ INSTAGRAM_APP_ID: "iid", INSTAGRAM_APP_SECRET: "isecret", DASHBOARD_SETTINGS_URL: "https://dashboard.test/#settings" });
+  const url = new URL((await s.call("/connect/instagram/link", "POST", {})).body.url);
+  assert.equal(url.origin, "https://www.instagram.com");
+  assert.equal(url.searchParams.get("client_id"), "iid");
+  assert.equal(url.searchParams.get("redirect_uri"), "https://studio.test/connect/instagram/back");
+  const scope = url.searchParams.get("scope");
+  const calls = fakeNet([
+    [/api\.instagram\.com\/oauth\/access_token/, () => [200, { data: [{ access_token: "short", permissions: scope }] }]],
+    [/graph\.instagram\.com\/access_token/, () => [200, { access_token: "long-secret", expires_in: 60 * 86400 }]],
+    [/graph\.instagram\.com\/me\?fields=/, () => [200, { user_id: "12345", username: "rats" }]],
+    [/graph\.instagram\.com\/refresh_access_token/, () => [200, { access_token: "renewed", expires_in: 60 * 86400 }]]
+  ]);
+  const callback = "/connect/instagram/back?code=ok&state=" + stateOf(url);
+  assert.match(html(await s.call(callback)), /Return to dashboard settings/);
+  const st = (await s.call("/connect/status")).body;
+  assert.equal(st.instagram.username, "rats"); assert.ok(st.instagram.canPublish);
+  assert.equal(st.meta.connected, false); assert.ok(!JSON.stringify(st).includes("long-secret"));
+  assert.match(html(await s.call(callback)), /expired/);
+  assert.equal((await s.call("/connect/creds")).body.instagram.access, "long-secret");
+  assert.equal(calls.filter(c => c.url.includes("refresh_access_token")).length, 0);
+  const saved = await s.storage.get("ig:oauth");
+  await s.storage.put("ig:oauth", { ...saved, expires: Date.now() + 2 * 864e5 });
+  assert.equal((await s.call("/connect/creds")).body.instagram.access, "renewed");
+  assert.equal((await s.call("/connect/instagram/disconnect", "POST", {})).body.instagram.connected, false);
+  assert.equal((await s.call("/connect/creds")).body.instagram, null);
+});
+
+test("private collector credentials and browser connections have separate audiences", async () => {
+  const { mod } = await loadStore();
+  const env = { STUDIO_TOKEN: "browser", COLLECTOR_TOKEN: "scheduled", STORE: { idFromName: () => "main", get: () => ({ fetch: () => Response.json({ ok: true }) }) } };
+  const call = (path, token) => mod.default.fetch(new Request("https://studio.test" + path, { headers: { authorization: "Bearer " + token } }), env);
+  assert.equal((await call("/connect/creds", "browser")).status, 401);
+  assert.equal((await call("/connect/creds/", "scheduled")).status, 200);
+  assert.equal((await call("/connect/status", "scheduled")).status, 401);
+  assert.equal((await call("/connect/status", "browser")).status, 200);
+});
+
+test("YouTube search and scheduled trends use the connected account without a key", async () => {
+  const { collectTrending } = await import("../scripts/trending.mjs");
+  const s = await loadStore(G);
+  await s.storage.put("gg:token", { access: "connected", refresh: "r", exp: Date.now() + 3600e3 });
+  const calls = fakeNet([[/youtube\/v3\//, () => [200, { items: [] }]]]);
+  const res = await s.call("/tools/youtube", "POST", { q: "rats" });
+  assert.equal(res.status, 200); assert.deepEqual(res.body.results, []);
+  const { warnings } = await collectTrending({ access: "connected", settings: {}, now: Date.now() });
+  assert.deepEqual(warnings, []);
+  assert.ok(calls.length >= 2);
+  for (const c of calls) {
+    assert.equal(c.headers.authorization, "Bearer connected");
+    assert.equal(new URL(c.url).searchParams.has("key"), false);
+  }
+});

@@ -120,6 +120,7 @@ export async function writeVault(vault, password) {
 }
 
 // The Studio backend's access token: derived from the dashboard password, so it never has to be stored
+export const collectorToken = password => createHmac("sha256", password).update("social-collector-v1").digest("base64url");
 export const studioToken = password => createHmac("sha256", password).update("studio-token-v1").digest("base64url");
 export const readStudio = () => readJSON(path.join(ROOT, "studio.json"), null);
 
