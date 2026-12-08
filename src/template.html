@@ -2233,6 +2233,53 @@
   .bk-prop p { margin: 0; }
   #sheet-view { display: grid; gap: 14px; }
   #sheet-view[hidden] { display: none; }
+
+  /* ═════════ PHONE, COMPACT (8-dic-2026) ═════════
+     On a phone everything was too big: 30 px titles, 20 px of padding in every card, 46 px buttons, a 60 px top bar and
+     a 64 px tab bar. Here it's all about 15-25% smaller, so more fits on one screen; taps stay at least 30 px tall. */
+  @media (max-width: 600px) {
+    html body { font-size: 14px; line-height: 1.42; }
+    html body main#app { padding-left: 10px; padding-right: 10px; padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+    /* top bar and tab bar */
+    html body header.topbar { padding: 6px 14px !important; min-height: 0 !important; }
+    html body header.topbar h1#title, html body header.topbar h1#title span { font-size: 15px !important; }
+    html body header.topbar .lcd-times, html body header.topbar #lcd-t { font-size: 14px !important; }
+    html body nav.views { padding: 4px 6px !important; }
+    html body nav.views a { padding: 5px 6px !important; font-size: 10px !important; gap: 2px !important; }
+    html body nav.views a svg { width: 19px !important; height: 19px !important; }
+    /* page titles and the line under them */
+    html body .view-title, html body h2.view-title, html body .vh-title { font-size: 22px !important; line-height: 1.15 !important; margin-bottom: 2px !important; }
+    html body .view-title + p, html body .view-sub, html body .vh-top p { font-size: 12.5px !important; }
+    /* cards */
+    html body .card, html body main .card { padding: 12px 12px 11px !important; border-radius: 16px !important; }
+    html body .card + .card, html body .p2-stack > * + * { margin-top: 10px !important; }
+    html body .card strong, html body .card h3 { font-size: 15px; }
+    html body .card .note, html body .note { font-size: 12.5px; }
+    /* buttons, chips and segmented controls */
+    html body .btn, html body main .card .btn { padding: 6px 12px !important; font-size: 13px !important; min-height: 32px !important; border-radius: 12px !important; }
+    html body .btn.primary { padding: 7px 14px !important; }
+    html body .ibtn { padding: 0 !important; }
+    html body .chip, html body .vh-chip { padding: 4px 10px !important; font-size: 12px !important; }
+    html body .seg button, html body .subtabs button { padding: 5px 10px !important; font-size: 12.5px !important; }
+    html body .p2-acts, html body .row { gap: 6px !important; }
+    /* inputs */
+    html body textarea, html body input[type=text], html body input[type=number], html body input[type=date], html body input[type=datetime-local], html body input[type=search], html body select {
+      font-size: 16px; padding: 7px 10px !important; }   /* 16 px: iPhone doesn't zoom in when you type */
+    /* Home: Alfred's core and the big numbers */
+    html body .core-box { padding: 8px 10px !important; }
+    html body .core-ring { width: 112px !important; height: 112px !important; }
+    html body .core-sweep { width: 122px !important; height: 122px !important; }
+    html body .core-orb { width: 46px !important; height: 46px !important; }
+    html body .big.num { font-size: 36px !important; }
+    html body .mx-dial .ring { width: 54px !important; height: 54px !important; }
+    /* Video Hub */
+    html body .vh-ring { width: 40px !important; height: 40px !important; }
+    html body .vh-mando strong { font-size: 16px !important; }
+    /* chat and comments */
+    html body .msg { font-size: 14px; padding: 8px 11px !important; }
+    html body .p3-cm { padding: 9px 10px !important; }
+    html body .p3-cmt { font-size: 14px; margin: 4px 0 !important; }
+  }
 </style>
 </head>
 <body>
