@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-08T05:32:49.356Z",
+  "updated": "2026-12-08T06:02:47.062Z",
   "channels": [
     {
       "id": "youtube",
@@ -9,8 +9,7 @@
     {
       "id": "tiktok",
       "platform": "tiktok",
-      "ok": false,
-      "error": "not signed in yet: open the TikTok login link and save the address you land on as TIKTOK_AUTH_CODE"
+      "ok": true
     },
     {
       "id": "instagram",
