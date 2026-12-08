@@ -37,6 +37,9 @@ const REPLY = {
   META_PAGE_TOKEN: process.env.META_PAGE_TOKEN || vault.meta?.pageToken || "",
   IG_TOKEN: !vault.meta?.igId && vault.ig?.token ? vault.ig.token : ""
 };
+// Your Google app and Meta app, for the Connect buttons in the dashboard (the Studio does the sign-in itself)
+Object.assign(REPLY, { GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID || "", GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET || "",
+  META_APP_ID: process.env.META_APP_ID || "", META_APP_SECRET: process.env.META_APP_SECRET || "" });
 for (const [k, v] of Object.entries(REPLY)) hash.update(createHash("sha256").update(k + ":" + v).digest("hex"));
 const digest = hash.digest("hex").slice(0, 16);
 const prev = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};

@@ -54,11 +54,12 @@ export async function collectComments({ config, state, prev, ytKey, graph, metaT
       } else if (ch.platform === "instagram") {
         const tk = igToken();
         if (!tk) throw new Error("Instagram isn't connected yet");
+        const own = ((state.channels.find(c => c.id === ch.id)?.url || "").match(/instagram\.com\/([\w.]+)/)?.[1] || "").toLowerCase();
         for (const v of changed.slice(0, 6)) {
           const r = await getJSON(`${tk.base}/${v.id}/comments?fields=id,text,username,timestamp,like_count&limit=20&access_token=${tk.token}`);
           refreshed.add(v.id);
           for (const c of r.data || []) items.push({ id: "ig:" + c.id, platform: "instagram", channel: ch.id, post: { id: v.id, title: v.title, url: v.url }, author: clip(c.username || "someone", 60),
-            text: clip(c.text, 600), t: Date.parse(c.timestamp), likes: c.like_count || 0, url: v.url });
+            text: clip(c.text, 600), t: Date.parse(c.timestamp), likes: c.like_count || 0, url: v.url, mine: !!own && String(c.username || "").toLowerCase() === own });
         }
         status[ch.id] = "ok";
       } else if (ch.platform === "tiktok") {
