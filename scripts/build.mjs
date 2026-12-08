@@ -16,7 +16,11 @@ const old = readPublishedBox(SITE);
 if (old) { try { await decrypt(old, password); salt = old.salt; } catch { console.log("Password changed: new salt, every device will ask for it again."); } }
 
 const box = await encrypt(state, password, salt);
+// Embed the portrait once so the lock screen and the offline dashboard use the same artwork.
+const artwork = "data:image/webp;base64," + readFileSync(path.join(ROOT, "src", "alfred-headset.webp")).toString("base64");
+const inlineArt = file => readFileSync(path.join(ROOT, "src", file), "utf8").replace('href="alfred-headset.webp"', () => `href="${artwork}"`);
 let html = readFileSync(path.join(ROOT, "src", "template.html"), "utf8")
+  .replace("<!-- Alfred portrait -->", () => inlineArt("alfred.svg"))
   .replaceAll("__TITLE__", () => (state.title || "Creator Dashboard").replace(/[<&]/g, ""))
   .replace("const BOX = __BOX__;", () => `const BOX = ${JSON.stringify(box)};`)
   // The Spanish texts for «Español» in the gear menu (src/es.json: [English, Spanish] pairs; {} is a number or a name)
@@ -35,7 +39,8 @@ html = html.replace("__CSP__", csp);
 mkdirSync(SITE, { recursive: true });
 writeFileSync(path.join(SITE, "index.html"), html);
 // The Atomic Studio letters (Chakra Petch and Nunito, OFL license with its text) go next to the page
-for (const f of ["sw.js", "manifest.webmanifest", "icon.svg", "apple-touch-icon.png", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "favicon-32.png", "callback.html", "privacy.html", "terms.html", "Nunito.ttf", "ChakraPetch-Medium.ttf", "ChakraPetch-SemiBold.ttf", "ChakraPetch-Bold.ttf", "OFL-nunito.txt", "OFL-chakrapetch.txt"]) copyFileSync(path.join(ROOT, "src", f), path.join(SITE, f));
+for (const f of ["sw.js", "manifest.webmanifest", "apple-touch-icon.png", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "favicon-32.png", "callback.html", "privacy.html", "terms.html", "Nunito.ttf", "ChakraPetch-Medium.ttf", "ChakraPetch-SemiBold.ttf", "ChakraPetch-Bold.ttf", "OFL-nunito.txt", "OFL-chakrapetch.txt"]) copyFileSync(path.join(ROOT, "src", f), path.join(SITE, f));
+writeFileSync(path.join(SITE, "icon.svg"), inlineArt("icon.svg"));
 writeFileSync(path.join(SITE, ".nojekyll"), "");
 
 // A public status file with no numbers in it: which channels updated and why the others didn't
@@ -87,5 +92,8 @@ if (config.siteUrl) {
 // GitHub Pages serves the repo root (index.html there redirects to docs/): public pages that other
 // sites link to (TikTok/Meta login, legal pages) must also live at the root, with their exact address
 if (!process.env.OUT_DIR) for (const f of ["callback.html", "privacy.html", "terms.html", "connect-tiktok.html", "yt-callback.html", "connect-youtube.html"])
-  if (existsSync(path.join(SITE, f))) copyFileSync(path.join(SITE, f), path.join(ROOT, f));
+  if (existsSync(path.join(SITE, f))) {
+    const publicPage = readFileSync(path.join(SITE, f), "utf8").replace('href="favicon-32.png', 'href="docs/favicon-32.png');
+    writeFileSync(path.join(ROOT, f), publicPage);
+  }
 console.log(`Built ${path.relative(ROOT, SITE)}/index.html (${(html.length / 1024).toFixed(0)} KB, encrypted)`);

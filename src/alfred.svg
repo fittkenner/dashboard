@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1254 1254" class="alfred-source" aria-hidden="true">
+  <defs>
+    <image id="alfred-art" href="alfred-headset.webp" width="1254" height="1254"/>
+    <!-- Apertures follow the inked upper brows. The larger lid masks include the lower ink outlines. -->
+    <clipPath id="alfred-eye-left"><path d="M399 455 Q431 537 469 616 C379 654 299 550 399 455Z"/></clipPath>
+    <clipPath id="alfred-eye-right"><path d="M589 646 Q665 591 755 537 C779 638 669 728 589 646Z"/></clipPath>
+    <filter id="alfred-feather"><feGaussianBlur stdDeviation="3"/></filter>
+    <mask id="alfred-lid-left" maskUnits="userSpaceOnUse" x="325" y="400" width="185" height="260">
+      <path d="M393 420 Q427 529 480 631 L470 623 C383 654 298 559 394 452Z" fill="white" stroke="white" stroke-width="17" filter="url(#alfred-feather)"/>
+    </mask>
+    <mask id="alfred-lid-right" maskUnits="userSpaceOnUse" x="547" y="495" width="254" height="205">
+      <path d="M568 659 Q665 583 782 516 L762 536 C787 649 663 732 584 650Z" fill="white" stroke="white" stroke-width="17" filter="url(#alfred-feather)"/>
+    </mask>
+    <clipPath id="alfred-pupil-left"><rect x="429" y="540" width="24" height="48"/></clipPath>
+    <clipPath id="alfred-pupil-right"><rect x="637" y="595" width="19" height="43"/></clipPath>
+    <linearGradient id="alfred-skin" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="155" y2="55">
+      <stop stop-color="#7b65a8"/><stop offset=".55" stop-color="#765fa2"/><stop offset="1" stop-color="#705a9c"/>
+    </linearGradient>
+    <!-- Both eyelids meet at the same curved crease, in each eye's own tilted coordinate system. -->
+    <path id="alfred-upper" d="M-25 -170H235V-14 Q103 81 -25 -12Z"/>
+    <path id="alfred-lower" d="M-25 -13 Q103 80 235 -15V170H-25Z"/>
+    <path id="alfred-crease" d="M0 0 Q82 64 183 0 Q83 77 0 0Z" fill="#261632"/>
+  </defs>
+  <g id="alfred-face" class="ph-float">
+    <use href="#alfred-art"/>
+    <!-- Borrow nearby pink from the illustration underneath the movable pupils. -->
+    <g clip-path="url(#alfred-eye-left)">
+      <g clip-path="url(#alfred-pupil-left)"><use href="#alfred-art" transform="translate(20 10)"/></g>
+      <path class="ph-look" fill="#100910" d="M441 533 C437 546 429 573 433 583 Q436 590 442 571 L452 544Z"/>
+    </g>
+    <g clip-path="url(#alfred-eye-right)">
+      <g clip-path="url(#alfred-pupil-right)"><use href="#alfred-art" transform="translate(-21 10)"/></g>
+      <path class="ph-look" fill="#100910" d="M645 586 C643 603 637 630 643 635 Q649 638 653 607 L656 589Z"/>
+    </g>
+    <g mask="url(#alfred-lid-left)">
+      <g transform="translate(399 450) rotate(66.5)" fill="url(#alfred-skin)">
+        <use class="ph-lower" transform="translate(0 135)" href="#alfred-lower"/>
+        <g class="ph-upper" transform="translate(0 -135)"><use href="#alfred-upper"/><use href="#alfred-crease"/></g>
+      </g>
+    </g>
+    <g mask="url(#alfred-lid-right)">
+      <g transform="translate(585 646) rotate(-33.7) scale(1.12 1)" fill="url(#alfred-skin)">
+        <use class="ph-lower" transform="translate(0 135)" href="#alfred-lower"/>
+        <g class="ph-upper" transform="translate(0 -135)"><use href="#alfred-upper"/><use href="#alfred-crease"/></g>
+      </g>
+    </g>
+    <g fill="none" stroke="#004f61" stroke-width="16" stroke-linecap="round">
+      <path class="ph-bar" d="M886 542 L885 562"/>
+      <path class="ph-bar b2" d="M911 525 L910 559"/>
+      <path class="ph-bar b3" d="M934 507 L932 557"/>
+    </g>
+    <path class="ph-mic" d="M758 733 L785 724" fill="none" stroke="#9dfffa" stroke-width="8" stroke-linecap="round"/>
+  </g>
+</svg>
