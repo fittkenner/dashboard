@@ -2306,6 +2306,65 @@
   #fx .n1, #fx .n3 { opacity: .45; }
   #fx .n2, #fx .n4 { opacity: .4; }
   #fx .via { opacity: .5; }
+  /* ═════════ OBSIDIAN GLASS (8-dic-2026) · like Atomic Studio's bar and tabs, in deep plum and rose ═════════
+     Graphite glass everywhere, the color only on what's selected. Fluid: only the top bar and the tabs blur what's behind
+     them (blurring every card again on each scrolled frame is what made the page lag); the cards are glass made of light
+     (see-through tint, a lit top edge, a soft shadow), the background stands still apart from a few twinkling stars, and
+     sections off the screen aren't drawn until you scroll to them. */
+  :root {
+    --glass-tint: rgba(19, 18, 23, .74);
+    --glass: linear-gradient(160deg, rgba(255,255,255,.085), rgba(255,255,255,.018) 38%, rgba(255,255,255,.01) 70%, rgba(255,255,255,.035)), var(--glass-tint);
+    --glass-soft: linear-gradient(160deg, rgba(255,255,255,.06), rgba(255,255,255,.012) 45%), rgba(22, 21, 26, .66);
+    --crystal: linear-gradient(180deg, rgba(255,255,255,.075) 0%, rgba(255,255,255,.02) 55%, rgba(255,255,255,.01) 100%), rgba(24, 23, 28, .62);
+    --crystal-edge: 0 0 0 1px rgba(255,255,255,.04) inset, 0 1px 0 rgba(255,255,255,.14) inset, 0 16px 36px -18px rgba(0,0,0,.85);
+    --edge: rgba(255,255,255,.095); --edge-hi: rgba(255,255,255,.2);
+    --glow: 0 0 0 1px rgba(255,255,255,.035) inset, 0 1px 0 rgba(255,255,255,.12) inset, 0 20px 44px -22px rgba(0,0,0,.9);
+    --plum: #6a35a8; --rose: #b13f84;
+  }
+  /* The top bar: graphite glass, a thin grey line under it */
+  header.top.topbar { background: linear-gradient(180deg, rgba(40, 39, 45, .78), rgba(20, 19, 24, .84)) !important;
+    border-bottom: 1px solid rgba(255,255,255,.09) !important; box-shadow: 0 1px 0 rgba(255,255,255,.05) inset, 0 10px 30px -12px rgba(0,0,0,.8) !important; }
+  header.top.topbar::after { background: linear-gradient(90deg, transparent, rgba(255,255,255,.10) 30%, rgba(255,255,255,.10) 70%, transparent) !important; }
+  .topbar .short-name .first { color: #e45cae !important; background: none !important; -webkit-text-fill-color: currentColor !important; text-shadow: none !important; }
+  .topbar .btn.ibtn, .topbar .emblem { background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.02)), rgba(24, 23, 28, .9) !important; border: 1px solid rgba(255,255,255,.10) !important; box-shadow: 0 1px 0 rgba(255,255,255,.08) inset !important; }
+  .lcd { background: #0a0a0c !important; border-color: rgba(255,255,255,.07) !important; }
+  /* The tabs: a graphite glass pill; the open tab glows in deep plum and rose */
+  nav.views, nav.views.tabs4 { background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.015)), rgba(22, 21, 26, .72) !important;
+    border: 1px solid rgba(255,255,255,.11) !important; box-shadow: 0 1px 0 rgba(255,255,255,.08) inset, 0 18px 40px -18px rgba(0,0,0,.9) !important; }
+  nav.views a { color: #c8c5cf !important; text-shadow: none !important; }
+  nav.views a:hover { color: #fff !important; text-shadow: none !important; }
+  nav.views a[aria-current="page"] { background: linear-gradient(180deg, rgba(255,255,255,.16), rgba(255,255,255,0) 60%), linear-gradient(135deg, var(--plum), var(--rose)) !important; color: #fff !important;
+    text-shadow: none !important; box-shadow: 0 0 0 1px rgba(255,255,255,.14) inset, 0 8px 22px -10px rgba(177, 63, 132, .85) !important; }
+  nav.views a[aria-current="page"] svg { filter: none !important; }
+  @media (min-width: 700px) {
+    nav.views.tabs4 { border-radius: 999px !important; padding: 6px !important; gap: 6px !important; }
+    nav.views.tabs4 a { border-radius: 999px !important; padding: 9px 20px !important; font-size: 15px; }
+    nav.views.tabs4 a[aria-current="page"]::before { display: none !important; }
+  }
+  /* Glass on the whole page: every card, list item, menu and box */
+  .card, .item, .more-card, .more-card.waiting, .seg, details[data-fold] > summary, .p3-cm, .hv-pub, .cx-setup, .opts-menu, #buddy .say {
+    background: var(--glass) !important; border-color: var(--edge) !important; box-shadow: var(--glow) !important; }
+  .card .card, .card .item, .card .p3-cm, .card .seg { background: var(--glass-soft) !important; box-shadow: 0 1px 0 rgba(255,255,255,.06) inset !important; }
+  .more-card.more-ai { background: radial-gradient(120% 140% at 0% 0%, rgba(106, 53, 168, .28), transparent 60%), var(--glass) !important; }
+  .card:hover, .item:hover, .more-card:hover { border-color: var(--edge-hi) !important; }
+  .opts-menu { background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.015) 40%), rgba(20, 19, 24, .97) !important; }
+  /* Fluid: no blur except the bar and the tabs (they're small and stay put) */
+  body *:not(header.top.topbar):not(nav.views) { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+  header.top.topbar, nav.views, nav.views.tabs4 { backdrop-filter: blur(14px) saturate(140%) !important; -webkit-backdrop-filter: blur(14px) saturate(140%) !important; }
+  /* The background stands still: no drifting clouds, turning milky way, rising sparks, running floor or 3D cubes */
+  #fx .nube, #fx .via, #fx .rejilla::before { animation: none !important; will-change: auto !important; }
+  #fx .spark, #fx .rejilla, #fx .fugaz, #fx .prism, .prism { display: none !important; }
+  #fx .star:nth-of-type(n+9) { animation: none !important; opacity: .45; }
+  /* Sections off the screen aren't drawn until you get near them */
+  main > section, .view > section, .view > details, .view > .card { content-visibility: auto; contain-intrinsic-size: auto 480px; }
+  /* Obsidian, finishing touches: grey glass rims, and the same deep plum-rose on every selected or main button */
+  :root { --g3-iri: linear-gradient(135deg, rgba(255,255,255,.32) 0%, rgba(255,255,255,.10) 22%, rgba(255,255,255,.03) 50%, rgba(255,255,255,.05) 78%, rgba(177, 63, 132, .28) 100%) !important; }
+  :is(.card:not(#mixer), .core-box, .vh-card:not(.work), .vh-tile, .more-card)::after { opacity: .7 !important; }
+  .btn.primary { background: linear-gradient(180deg, rgba(255,255,255,.16), rgba(255,255,255,0) 60%), linear-gradient(135deg, var(--plum), var(--rose)) !important;
+    border-color: rgba(255,255,255,.16) !important; box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 8px 20px -10px rgba(177, 63, 132, .8) !important; color: #fff !important; }
+  .seg button[aria-pressed=true], .seg button[aria-pressed="true"] { background: linear-gradient(180deg, rgba(255,255,255,.14), rgba(255,255,255,0) 60%), linear-gradient(135deg, var(--plum), var(--rose)) !important;
+    color: #fff !important; box-shadow: inset 0 1px 0 rgba(255,255,255,.18) !important; text-shadow: none !important; }
+  .chip.on { background: rgba(106, 53, 168, .35) !important; border-color: rgba(200, 150, 230, .4) !important; }
 </style>
 </head>
 <body>
@@ -7347,13 +7406,7 @@ function cap(w) { return w ? w[0].toUpperCase() + w.slice(1) : ""; }
     e.style.animationDuration = 2.5 + Math.random() * 5 + "s"; e.style.animationDelay = -Math.random() * 6 + "s";
     fx.append(e);
   }
-  if (still) return;
-  for (let i = 0; i < (small ? 6 : 14); i++) {
-    const e = document.createElement("i"); e.className = "spark" + (Math.random() < .35 ? " pink" : "");
-    e.style.left = Math.random() * 100 + "vw"; e.style.animationDuration = 10 + Math.random() * 14 + "s"; e.style.animationDelay = -Math.random() * 20 + "s";
-    e.style.setProperty("--dx", (Math.random() * 80 - 40) + "px");
-    fx.append(e);
-  }
+  // (no rising sparks: the background stands still so scrolling stays fluid)
   // Changing tabs: the background holds still while the new tab is drawn, so all the power goes to it
   let go; addEventListener("hashchange", () => { document.documentElement.classList.add("fx-still"); clearTimeout(go); go = setTimeout(() => document.documentElement.classList.remove("fx-still"), 450); });
 })();
